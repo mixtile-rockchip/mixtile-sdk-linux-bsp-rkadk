@@ -1152,17 +1152,53 @@ static void AoVolumeControl(RKADK_PLAYER_HANDLE_S *pstPlayer) {
   RK_MPI_AO_SetVolume(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.u32SpeakerVolume);
 }
 
+static void SendDataDebugLevel1(RKADK_PLAYER_HANDLE_S *pstPlayer, VIDEO_FRAME_INFO_S sFrame) {
+  RK_U64 debugCount = 0;
+  RK_U32 ret = 0, costtime = 0;
+  struct timespec t_begin, t_end;
+
+  ret = RK_MPI_VDEC_GetFrame(pstPlayer->stVdecCtx.chnIndex, &sFrame, -1);
+  if (ret == 0) {
+    debugCount++;
+    clock_gettime(CLOCK_MONOTONIC, &t_begin);
+  }
+
+  while (1) {
+    ret = RK_MPI_VDEC_GetFrame(pstPlayer->stVdecCtx.chnIndex, &sFrame, -1);
+    if (ret == 0) {
+      debugCount++;
+      clock_gettime(CLOCK_MONOTONIC, &t_end);
+      costtime = (t_end.tv_sec - t_begin.tv_sec) * 1000000 + (t_end.tv_nsec - t_begin.tv_nsec) / 1000;
+      if (debugCount % 100 == 0)
+        RKADK_LOGI("vdec get frame rate : %lld.", debugCount * 1000000 / costtime);
+
+      pstPlayer->videoTimeStamp = sFrame.stVFrame.u64PTS;
+      if ((sFrame.stVFrame.u32FrameFlag & (RKADK_U32)FRAME_FLAG_SNAP_END) == (RKADK_U32)FRAME_FLAG_SNAP_END) {
+        costtime = (t_end.tv_sec - t_begin.tv_sec) * 1000000 + (t_end.tv_nsec - t_begin.tv_nsec) / 1000;
+        RK_MPI_VDEC_ReleaseFrame(pstPlayer->stVdecCtx.chnIndex, &sFrame);
+        RKADK_LOGI("chn %d reach eos frame.", pstPlayer->stVdecCtx.chnIndex);
+        break;
+      }
+      RK_MPI_VDEC_ReleaseFrame(pstPlayer->stVdecCtx.chnIndex, &sFrame);
+    }
+  }
+  return;
+}
+
 static void SendVideoData(RKADK_VOID *ptr) {
   RKADK_PLAYER_HANDLE_S *pstPlayer = (RKADK_PLAYER_HANDLE_S *)ptr;
   VIDEO_FRAME_INFO_S sFrame;
   VIDEO_FRAME_INFO_S tFrame;
 
   struct timespec t_begin, t_end;
+  struct timespec t_begin_debug, t_end_debug;
   RKADK_S32 ret = 0;
   RKADK_S32 flagGetTframe = 0;
   RKADK_S32 voSendTime = 0, frameTime = 0, costtime = 0;
   VDEC_CHN_STATUS_S stStatus;
   bool bWaterline = true;
+  RKADK_S32 enableSendDataDebug = 0;
+  RK_U64 debugCount = 0;
 
   if (pstPlayer->stDemuxerParam.videoAvgFrameRate <= 0) {
     RKADK_LOGE("Invalid video framerate[%d]", pstPlayer->stDemuxerParam.videoAvgFrameRate);
@@ -1173,7 +1209,18 @@ static void SendVideoData(RKADK_VOID *ptr) {
   memset(&sFrame, 0, sizeof(VIDEO_FRAME_INFO_S));
   memset(&tFrame, 0, sizeof(VIDEO_FRAME_INFO_S));
 
+  if (getenv("send_data_debug_level")) {
+    enableSendDataDebug = atoi(getenv("send_data_debug_level"));
+    RKADK_LOGI("enableSendDataDebug value : %d, env %s.", enableSendDataDebug, getenv("send_data_debug_level"));
+  }
+
+  clock_gettime(CLOCK_MONOTONIC, &t_begin_debug);
   while (!pstPlayer->bStopSendStream) {
+    if (enableSendDataDebug == 1) {
+      SendDataDebugLevel1(pstPlayer, sFrame);
+      break;
+    }
+
     ret = RK_MPI_VDEC_QueryStatus(pstPlayer->stVdecCtx.chnIndex, &stStatus);
     if (ret == RK_SUCCESS) {
       if ((stStatus.u32LeftStreamFrames + stStatus.u32LeftPics) < pstPlayer->u32VdecWaterline)
@@ -1247,6 +1294,13 @@ static void SendVideoData(RKADK_VOID *ptr) {
         if (pstPlayer->bEnableBlackBackground)
           tFrame.stVFrame.pMbBlk = sFrame.stVFrame.pMbBlk;
 
+        if (enableSendDataDebug == 3) {
+          debugCount++;
+          clock_gettime(CLOCK_MONOTONIC, &t_end_debug);
+          costtime = (t_end_debug.tv_sec - t_begin_debug.tv_sec) * 1000000 + (t_end_debug.tv_nsec - t_begin_debug.tv_nsec) / 1000;
+          if (debugCount % 100 == 0)
+            RKADK_LOGI("vdec get frame rate : %lld.", debugCount * 1000000 / costtime);
+        }
         ret = RKADK_PLAYER_SendVoFrame(pstPlayer, &sFrame, -1);
         if (ret != RK_SUCCESS)
           RKADK_LOGE("send vo failed[%x]", ret);
@@ -1347,39 +1401,6 @@ static void SendAudioData(RKADK_VOID *ptr) {
     RK_MPI_AO_WaitEos(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, s32MilliSec);
   }
 
-  return;
-}
-
-static void SendDataDebugLevel1(RKADK_PLAYER_HANDLE_S *pstPlayer, VIDEO_FRAME_INFO_S sFrame) {
-  RK_U64 debugCount = 0;
-  RK_U32 ret = 0, costtime = 0;
-  struct timespec t_begin, t_end;
-
-  ret = RK_MPI_VDEC_GetFrame(pstPlayer->stVdecCtx.chnIndex, &sFrame, -1);
-  if (ret == 0) {
-    debugCount++;
-    clock_gettime(CLOCK_MONOTONIC, &t_begin);
-  }
-
-  while (1) {
-    ret = RK_MPI_VDEC_GetFrame(pstPlayer->stVdecCtx.chnIndex, &sFrame, -1);
-    if (ret == 0) {
-      debugCount++;
-      clock_gettime(CLOCK_MONOTONIC, &t_end);
-      costtime = (t_end.tv_sec - t_begin.tv_sec) * 1000000 + (t_end.tv_nsec - t_begin.tv_nsec) / 1000;
-      if (debugCount % 100 == 0)
-        RKADK_LOGI("vdec get frame rate : %lld.", debugCount * 1000000 / costtime);
-
-      pstPlayer->videoTimeStamp = sFrame.stVFrame.u64PTS;
-      if ((sFrame.stVFrame.u32FrameFlag & (RKADK_U32)FRAME_FLAG_SNAP_END) == (RKADK_U32)FRAME_FLAG_SNAP_END) {
-        costtime = (t_end.tv_sec - t_begin.tv_sec) * 1000000 + (t_end.tv_nsec - t_begin.tv_nsec) / 1000;
-        RK_MPI_VDEC_ReleaseFrame(pstPlayer->stVdecCtx.chnIndex, &sFrame);
-        RKADK_LOGI("chn %d reach eos frame.", pstPlayer->stVdecCtx.chnIndex);
-        break;
-      }
-      RK_MPI_VDEC_ReleaseFrame(pstPlayer->stVdecCtx.chnIndex, &sFrame);
-    }
-  }
   return;
 }
 
