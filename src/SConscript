@@ -28,7 +28,7 @@ process = subprocess.Popen([git_executable, 'log', '-1', '--oneline', '--pretty=
 stdout, stderr = process.communicate()
 if process.returncode != 0:
     print("git ret", process.returncode)
-    print("error:", err.decode('utf-8').strip())
+    print("error:", stderr.decode('utf-8').strip())
 else:
     version_info = stdout.decode('utf-8').strip()
     print("git current version:", version_info)
