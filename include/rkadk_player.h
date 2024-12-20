@@ -273,6 +273,11 @@ typedef struct {
   RKADK_PPLAYER_SNAPSHOT_RECV_FN pfnDataCallback;
 } RKADK_PLAYER_SNAPSHOT_CFG_S;
 
+typedef struct {
+  RKADK_U32 u32FadeInFrames;
+  RKADK_U32 u32VoChn;
+} RKADK_PLAYER_FADEIN_CFG_S;
+
 typedef RKADK_S32 (*RKADK_MPI_MB_FREE_CB)(void *);
 
 typedef struct {
@@ -319,6 +324,7 @@ typedef struct {
   RKADK_PLAYER_SNAPSHOT_CFG_S stSnapshotCfg;
   RKADK_BOOL bEnableBlackBackground;
   RKADK_PLAYER_EVENT_FN pfnPlayerCallback;
+  RKADK_PLAYER_FADEIN_CFG_S stFadeInCfg;
 } RKADK_PLAYER_CFG_S;
 
 /**
@@ -446,6 +452,13 @@ RKADK_S32 RKADK_PLAYER_SetVdecWaterline(RKADK_MW_PTR pPlayer, RKADK_U32 u32VdecW
  */
 RKADK_S32 RKADK_PLAYER_SetAoVolume(RKADK_MW_PTR pPlayer, RKADK_S32 s32Volume);
 
+/**
+ * @brief set vo fade in frames
+ * @param[in] pPlayer : RKADK_MW_PTR: handle of the player
+ * @param[in] u32FadeInFrames : vo u32FadeInFrames
+ * @retval  0 success, others failed
+ */
+RKADK_S32 RKADK_PLAYER_SetFadeInFrames(RKADK_MW_PTR pPlayer, RKADK_U32 u32FadeInFrames);
 #ifdef __cplusplus
 }
 #endif

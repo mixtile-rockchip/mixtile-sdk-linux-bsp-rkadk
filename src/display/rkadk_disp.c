@@ -69,6 +69,7 @@ static int RKADK_DISP_CreateVo(RKADK_U32 VoLayer, RKADK_U32 VoDev,
   stChnAttr.u32BgAlpha = 0;
   stChnAttr.enMirror = MIRROR_NONE;
   stChnAttr.enRotation = (ROTATION_E)pstDispCfg->rotation;
+  stChnAttr.u32Priority = pstDispCfg->vo_chn;
 
   // DispBufLen set to 3 to resolve display frame rate insufficiency
   if (pstDispCfg->layer_buflen <= 0)

@@ -42,7 +42,7 @@ extern int optind;
 extern char *optarg;
 static bool is_quit = false;
 static bool is_destroy = false;
-static RKADK_CHAR optstr[] = "i:x:y:W:H:r:a:s:P:I:t:F:T:l:c:d:O:S:V:R:w:C:A:M:N:mfvbDh";
+static RKADK_CHAR optstr[] = "i:x:y:W:H:r:a:s:P:I:t:F:T:l:c:d:O:S:V:R:w:C:A:M:N:B:mfvbDh";
 
 static RKADK_VOID *mDemuxerCfg = NULL;
 static void print_usage(const RKADK_CHAR *name) {
@@ -80,6 +80,7 @@ static void print_usage(const RKADK_CHAR *name) {
   printf("\t-V: ao volume, Default: 70\n");
   printf("\t-A: ao sound card samplerate, Default: 16000\n");
   printf("\t-N: ao sound card channel index, Default: 0\n");
+  printf("\t-B: fade in config frames, Default: 0\n");
   printf("\t-h: help\n");
 }
 
@@ -415,6 +416,7 @@ int main(int argc, char *argv[]) {
   RKADK_U32 u32Waterline = 0;
   RKADK_U32 u32DecodeMode = 0;
   RKADK_U32 u32SeekTime = 3000;
+  RKADK_U32 fadeInFrames = 0;
 
   memset(&stPlayCfg, 0, sizeof(RKADK_PLAYER_CFG_S));
   param_init(&stPlayCfg.stFrmInfo);
@@ -517,6 +519,10 @@ int main(int argc, char *argv[]) {
       break;
     case 'N':
       stPlayCfg.stAudioCfg.u32AoChnId = atoi(optarg);
+      break;
+    case 'B':
+      stPlayCfg.stFadeInCfg.u32FadeInFrames = atoi(optarg);
+      stPlayCfg.stFadeInCfg.u32VoChn = 2;
       break;
     case 'h':
     default:
@@ -803,6 +809,27 @@ int main(int argc, char *argv[]) {
         RKADK_PLAYER_Seek(pPlayer, seekTimeInMs);
       } else if (strstr(cmd, "snap")) {
         RKADK_PLAYER_Snapshot(pPlayer);
+      } else if (strstr(cmd, "fade")) {
+        fgets(cmd, sizeof(cmd), stdin);
+        fadeInFrames = atoi(cmd);
+        RKADK_PLAYER_SetFadeInFrames(pPlayer, fadeInFrames);
+        RKADK_PLAYER_Stop(pPlayer);
+        ret = RKADK_PLAYER_SetDataSource(pPlayer, file);
+        if (ret) {
+          RKADK_LOGE("SetDataSource failed, ret = %d", ret);
+          break;
+        }
+        ret = RKADK_PLAYER_Prepare(pPlayer);
+        if (ret) {
+          RKADK_LOGE("Prepare failed, ret = %d", ret);
+          break;
+        }
+        ret = RKADK_PLAYER_Play(pPlayer);
+        if (ret) {
+          RKADK_LOGE("Play failed, ret = %d", ret);
+          break;
+        }
+        RKADK_PLAYER_GetDuration(pPlayer, &duration);
       }
 
       usleep(500000);

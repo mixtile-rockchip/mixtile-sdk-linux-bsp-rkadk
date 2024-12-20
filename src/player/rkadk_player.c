@@ -132,6 +132,7 @@ typedef struct {
   ROTATION_E  enRotation;
   RKADK_VO_SPLICE_MODE_E enVoSpliceMode;
   RKADK_U32  u32DispBufLen;
+  RKADK_U32  u32ChnPriority;
 } RKADK_PLAYER_VO_CTX_S;
 
 typedef struct {
@@ -200,6 +201,14 @@ typedef struct {
 } RKADK_PLAYER_SNAPSHOT_PARAM_S;
 
 typedef struct {
+  RKADK_BOOL bEnableFadeIn;
+  RKADK_U32 u32FadeInFrames;
+  RKADK_U32 u32VoChn;
+  RKADK_U32 u32SetDataSourceCnt;
+  RKADK_U32 u32Priority;
+} RKADK_PLAYER_FADEIN_PARAM_S;
+
+typedef struct {
   RKADK_CHAR pFilePath[RKADK_PATH_LEN];
   RKADK_PLAYER_STATE_E enStatus;
   pthread_mutex_t mutex;
@@ -240,6 +249,7 @@ typedef struct {
   RKADK_PLAYER_SNAPSHOT_PARAM_S stSnapshotParam;
 
   RKADK_U32 u32VdecWaterline; /* frames = left frames waiting for decode + pics waiting for output */
+  RKADK_PLAYER_FADEIN_PARAM_S stFadeInParam;
 } RKADK_PLAYER_HANDLE_S;
 
 static void RKADK_PLAYER_ProcessEvent(RKADK_PLAYER_HANDLE_S *pstPlayer,
@@ -2418,6 +2428,85 @@ __RETRY:
   return 0;
 }
 
+static void FadeInInit(RKADK_PLAYER_HANDLE_S *pstPlayer, RKADK_PLAYER_FADEIN_CFG_S stFadeInCfg) {
+  memset(&pstPlayer->stFadeInParam, 0, sizeof(RKADK_PLAYER_FADEIN_PARAM_S));
+  pstPlayer->stFadeInParam.bEnableFadeIn = RKADK_TRUE;
+  pstPlayer->stFadeInParam.u32FadeInFrames = stFadeInCfg.u32FadeInFrames;
+  pstPlayer->stFadeInParam.u32VoChn = stFadeInCfg.u32VoChn;
+  pstPlayer->stFadeInParam.u32Priority = stFadeInCfg.u32VoChn;
+  return;
+}
+
+static int FadeChangeVoChn(RKADK_PLAYER_HANDLE_S *pstPlayer) {
+  RKADK_U32 tmpChn;
+  RKADK_U32 tmpChnPriority;
+  VO_CHN_ATTR_S stChnAttr;
+  RKADK_S32 ret = 0;
+  RKADK_BOOL bChangePriority = RKADK_FALSE;
+
+  // exchange vo chn id
+  tmpChn = pstPlayer->stVoCtx.u32VoChn;
+  pstPlayer->stVoCtx.u32VoChn = pstPlayer->stFadeInParam.u32VoChn;
+  pstPlayer->stFadeInParam.u32VoChn = tmpChn;
+
+  // if last player display chn u32ChnPriority less than stFadeInParam chn priority, exchange
+  if (pstPlayer->stVoCtx.u32ChnPriority < pstPlayer->stFadeInParam.u32Priority) {
+    tmpChnPriority = pstPlayer->stVoCtx.u32ChnPriority;
+    pstPlayer->stVoCtx.u32ChnPriority = pstPlayer->stFadeInParam.u32Priority;
+    pstPlayer->stFadeInParam.u32Priority = tmpChnPriority;
+    bChangePriority = RKADK_TRUE;
+  }
+
+  stChnAttr.stRect.s32X = pstPlayer->stVoCtx.x;
+  stChnAttr.stRect.s32Y = pstPlayer->stVoCtx.y;
+  stChnAttr.stRect.u32Width = pstPlayer->stVoCtx.dispWidth;
+  stChnAttr.stRect.u32Height = pstPlayer->stVoCtx.dispHeight;
+  stChnAttr.u32FgAlpha = 255;
+  stChnAttr.u32BgAlpha = 0;
+  stChnAttr.enMirror = pstPlayer->stVoCtx.enMirror;
+  stChnAttr.enRotation = pstPlayer->stVoCtx.enRotation;
+  stChnAttr.u32Priority = pstPlayer->stVoCtx.u32ChnPriority;
+  RKADK_LOGD("VO player chn %d, priority %d\n", pstPlayer->stVoCtx.u32VoChn, stChnAttr.u32Priority);
+#if defined(RV1126B) || defined(RK3506)
+  if (pstPlayer->stFadeInParam.u32FadeInFrames)
+    stChnAttr.u32FadeInFrames = pstPlayer->stFadeInParam.u32FadeInFrames;
+#endif
+
+  // set new player display chn attr to fade in
+  ret = RK_MPI_VO_SetChnAttr(pstPlayer->stVoCtx.u32VoLay, pstPlayer->stVoCtx.u32VoChn, &stChnAttr);
+  if (ret) {
+    RKADK_LOGE("New display chn set RK_MPI_VO_SetChnAttr[%d, %d] failed[%x]", pstPlayer->stVoCtx.u32VoLay, pstPlayer->stVoCtx.u32VoChn, ret);
+    goto fadein_err;
+  }
+
+  stChnAttr.u32Priority = pstPlayer->stFadeInParam.u32Priority;
+#if defined(RV1126B) || defined(RK3506)
+  stChnAttr.u32FadeInFrames = 0;
+#endif
+  RKADK_LOGD("VO stFadeInParam chn %d, priority %d\n", pstPlayer->stFadeInParam.u32VoChn, stChnAttr.u32Priority);
+  // set last player display chn as background
+  ret = RK_MPI_VO_SetChnAttr(pstPlayer->stVoCtx.u32VoLay, pstPlayer->stFadeInParam.u32VoChn, &stChnAttr);
+  if (ret) {
+    RKADK_LOGE("Background chn set RK_MPI_VO_SetChnAttr[%d, %d] failed[%x]", pstPlayer->stVoCtx.u32VoLay, pstPlayer->stFadeInParam.u32VoChn, ret);
+    goto fadein_err;
+  }
+
+  return 0;
+
+fadein_err:
+  tmpChn = pstPlayer->stVoCtx.u32VoChn;
+  pstPlayer->stVoCtx.u32VoChn = pstPlayer->stFadeInParam.u32VoChn;
+  pstPlayer->stFadeInParam.u32VoChn = tmpChn;
+  if (bChangePriority) {
+    tmpChnPriority = pstPlayer->stVoCtx.u32ChnPriority;
+    pstPlayer->stVoCtx.u32ChnPriority = pstPlayer->stFadeInParam.u32Priority;
+    pstPlayer->stFadeInParam.u32Priority = tmpChnPriority;
+    bChangePriority = RKADK_FALSE;
+  }
+
+  return -1;
+}
+
 static RKADK_S32 CreateDeviceVo(RKADK_PLAYER_HANDLE_S *pstPlayer, RKADK_PLAYER_FRAME_INFO_S *pstFrameInfo) {
   RKADK_S32 ret = 0;
   VO_VIDEO_LAYER_ATTR_S    stLayerAttr;
@@ -2451,6 +2540,16 @@ static RKADK_S32 CreateDeviceVo(RKADK_PLAYER_HANDLE_S *pstPlayer, RKADK_PLAYER_F
   stChnAttr.u32BgAlpha = 0;
   stChnAttr.enMirror = pstPlayer->stVoCtx.enMirror;
   stChnAttr.enRotation = pstPlayer->stVoCtx.enRotation;
+  pstPlayer->stVoCtx.u32ChnPriority = pstPlayer->stVoCtx.u32VoChn;
+  if (pstPlayer->stFadeInParam.u32FadeInFrames) {
+    RKADK_U32 tmpChnPriority;
+    if (pstPlayer->stVoCtx.u32ChnPriority < pstPlayer->stFadeInParam.u32Priority) {
+      tmpChnPriority = pstPlayer->stVoCtx.u32ChnPriority;
+      pstPlayer->stVoCtx.u32ChnPriority = pstPlayer->stFadeInParam.u32Priority;
+      pstPlayer->stFadeInParam.u32Priority = tmpChnPriority;
+    }
+  }
+
   RKADK_LOGE("rect: [%d %d %d %d]",
             stChnAttr.stRect.s32X, stChnAttr.stRect.s32Y = pstPlayer->stVoCtx.y,
             stChnAttr.stRect.u32Width, stChnAttr.stRect.u32Height);
@@ -2458,6 +2557,8 @@ static RKADK_S32 CreateDeviceVo(RKADK_PLAYER_HANDLE_S *pstPlayer, RKADK_PLAYER_F
   // DispBufLen set to 3 to resolve display frame rate insufficiency
   if (pstFrameInfo->u32DispBufLen <= 0)
     pstFrameInfo->u32DispBufLen = 3;
+
+  stChnAttr.u32Priority = pstPlayer->stVoCtx.u32ChnPriority;
   ret = RKADK_MPI_VO_Init(pstPlayer->stVoCtx.u32VoLay, pstPlayer->stVoCtx.u32VoDev,
                         pstPlayer->stVoCtx.u32VoChn, &stPubAttr, &stLayerAttr, &stChnAttr,
                         pstFrameInfo->enVoSpliceMode, pstFrameInfo->u32DispBufLen);
@@ -2466,12 +2567,38 @@ static RKADK_S32 CreateDeviceVo(RKADK_PLAYER_HANDLE_S *pstPlayer, RKADK_PLAYER_F
     return ret;
   }
 
+  if (pstPlayer->stFadeInParam.u32FadeInFrames) {
+    stChnAttr.u32Priority = pstPlayer->stFadeInParam.u32Priority;
+#if defined(RV1126B) || defined(RK3506)
+    stChnAttr.u32FadeInFrames = 0;
+#endif
+    ret = RKADK_MPI_VO_Init(pstPlayer->stVoCtx.u32VoLay, pstPlayer->stVoCtx.u32VoDev,
+                        pstPlayer->stFadeInParam.u32VoChn, &stPubAttr, &stLayerAttr, &stChnAttr,
+                        pstFrameInfo->enVoSpliceMode, pstFrameInfo->u32DispBufLen);
+    if (ret) {
+      RKADK_LOGE("RKADK_MPI_Vo_Init for Player fade in config failed[%x]", ret);
+      ret = RKADK_MPI_VO_DeInit(pstPlayer->stVoCtx.u32VoLay, pstPlayer->stVoCtx.u32VoDev,
+                                pstPlayer->stVoCtx.u32VoChn);
+      if (ret)
+        RKADK_LOGE("RKADK_MPI_Vo_DeInit failed[%x]", ret);
+      return RKADK_FAILURE;
+    }
+  }
+
   return RKADK_SUCCESS;
 }
 
 static RKADK_S32 DestroyDeviceVo(RKADK_PLAYER_HANDLE_S *pstPlayer) {
   RKADK_CHECK_POINTER(pstPlayer, RKADK_FAILURE);
   RKADK_S32 ret = 0;
+
+  if (pstPlayer->stFadeInParam.bEnableFadeIn) {
+    ret = RKADK_MPI_VO_DeInit(pstPlayer->stVoCtx.u32VoLay, pstPlayer->stVoCtx.u32VoDev,
+                          pstPlayer->stFadeInParam.u32VoChn);
+    if (ret != RKADK_SUCCESS)
+      RKADK_LOGE("RK_MPI_VO_DisableChn failed[%x]", ret);
+    pstPlayer->stFadeInParam.bEnableFadeIn = RKADK_FALSE;
+  }
 
   ret = RKADK_MPI_VO_DeInit(pstPlayer->stVoCtx.u32VoLay, pstPlayer->stVoCtx.u32VoDev,
                         pstPlayer->stVoCtx.u32VoChn);
@@ -2544,6 +2671,11 @@ RKADK_S32 RKADK_PLAYER_Create(RKADK_MW_PTR *pPlayer,
     if (VdecCtxInit(&pstPlayer->stVdecCtx, pstPlayCfg->stVdecCfg)) {
       RKADK_LOGE("Create VDEC ctx failed");
       goto __FAILED;
+    }
+
+    pstPlayer->stFadeInParam.bEnableFadeIn = RKADK_FALSE;
+    if (pstPlayCfg->stFadeInCfg.u32FadeInFrames) {
+      FadeInInit(pstPlayer, pstPlayCfg->stFadeInCfg);
     }
 
     if (SetVoCtx(&(pstPlayer->stVoCtx), &pstPlayCfg->stFrmInfo)) {
@@ -2736,6 +2868,7 @@ RKADK_S32 RKADK_PLAYER_SetDataSource(RKADK_MW_PTR pPlayer,
   const char *suffix = NULL;
   RKADK_PLAYER_HANDLE_S *pstPlayer;
   RKADK_CODEC_TYPE_E eAudioCodecType = RKADK_CODEC_TYPE_BUTT;
+  int ret;
 
   RKADK_CHECK_POINTER(pszfilePath, RKADK_FAILURE);
   RKADK_CHECK_POINTER(pPlayer, RKADK_FAILURE);
@@ -2779,6 +2912,18 @@ RKADK_S32 RKADK_PLAYER_SetDataSource(RKADK_MW_PTR pPlayer,
   if (pstPlayer->enSeekStatus != RKADK_PLAYER_SEEK_WAIT) {
     memset(pstPlayer->pFilePath, 0, RKADK_PATH_LEN);
     memcpy(pstPlayer->pFilePath, pszfilePath, strlen(pszfilePath));
+  }
+
+  if (pstPlayer->stFadeInParam.u32FadeInFrames > 0) {
+    if (pstPlayer->stFadeInParam.u32SetDataSourceCnt > 0) {
+      ret = FadeChangeVoChn(pstPlayer);
+      if (ret) {
+        RKADK_LOGE("Fade in change vo chn fail");
+        goto __FAILED;
+      }
+      pstPlayer->stFadeInParam.u32FadeInFrames = 0;
+    }
+    pstPlayer->stFadeInParam.u32SetDataSourceCnt++;
   }
 
   if((suffix && !strcmp(suffix, ".mp4")) || pstPlayer->bIsNetRTStream) {
@@ -3582,5 +3727,13 @@ RKADK_S32 RKADK_PLAYER_SetAoVolume(RKADK_MW_PTR pPlayer, RKADK_S32 s32Volume) {
   pstPlayer->stAoCtx.u32SpeakerVolume = s32Volume;
   if (pstPlayer->bEnableAudio)
     RK_MPI_AO_SetVolume(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.u32SpeakerVolume);
+  return 0;
+}
+
+RKADK_S32 RKADK_PLAYER_SetFadeInFrames(RKADK_MW_PTR pPlayer, RKADK_U32 u32FadeInFrames) {
+  RKADK_CHECK_POINTER(pPlayer, RKADK_FAILURE);
+  RKADK_PLAYER_HANDLE_S *pstPlayer = (RKADK_PLAYER_HANDLE_S *)pPlayer;
+
+  pstPlayer->stFadeInParam.u32FadeInFrames = u32FadeInFrames;
   return 0;
 }
