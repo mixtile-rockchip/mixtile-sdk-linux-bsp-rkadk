@@ -3137,6 +3137,7 @@ RKADK_S32 RKADK_PLAYER_Stop(RKADK_MW_PTR pPlayer) {
   pthread_mutex_lock(&pstPlayer->mutex);
   if (pstPlayer->enStatus == RKADK_PLAYER_STATE_IDLE
       || pstPlayer->enStatus == RKADK_PLAYER_STATE_INIT) {
+    pstPlayer->enStatus = RKADK_PLAYER_STATE_STOP;
     pthread_mutex_unlock(&pstPlayer->mutex);
     return RKADK_SUCCESS;
   }
@@ -3249,7 +3250,7 @@ RKADK_S32 RKADK_PLAYER_Pause(RKADK_MW_PTR pPlayer) {
   pstPlayer = (RKADK_PLAYER_HANDLE_S *)pPlayer;
 
   pthread_mutex_lock(&pstPlayer->mutex);
-  if (pstPlayer->enStatus != RKADK_PLAYER_STATE_PLAY) {
+  if (pstPlayer->enStatus != RKADK_PLAYER_STATE_PLAY && pstPlayer->enStatus != RKADK_PLAYER_STATE_EOF) {
     RKADK_LOGW("Err state[%d]", pstPlayer->enStatus);
     pthread_mutex_unlock(&pstPlayer->mutex);
     return RKADK_STATE_ERR;
