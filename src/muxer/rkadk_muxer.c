@@ -501,12 +501,14 @@ static void RKADK_MUXER_ListInit(MUXER_HANDLE_S *pstMuxerHandle) {
   INIT_LIST_HEAD(&pstMuxerHandle->stPreRecParam.stVList);
 
   for (unsigned int i = 0; i < ARRAY_SIZE(pstMuxerHandle->stVCell); i++) {
+    memset(&pstMuxerHandle->stVCell[i], 0, sizeof(MUXER_BUF_CELL_S));
     INIT_LIST_HEAD(&pstMuxerHandle->stVCell[i].mark);
     pstMuxerHandle->stVCell[i].pool = &pstMuxerHandle->stVFree;
     list_add_tail(&pstMuxerHandle->stVCell[i].mark, &pstMuxerHandle->stVFree);
   }
 
   for (unsigned int i = 0; i < ARRAY_SIZE(pstMuxerHandle->stACell); i++) {
+    memset(&pstMuxerHandle->stACell[i], 0, sizeof(MUXER_BUF_CELL_S));
     INIT_LIST_HEAD(&pstMuxerHandle->stACell[i].mark);
     pstMuxerHandle->stACell[i].pool = &pstMuxerHandle->stAFree;
     list_add_tail(&pstMuxerHandle->stACell[i].mark, &pstMuxerHandle->stAFree);
@@ -678,6 +680,7 @@ static void RKADK_MUXER_PreRecPush(MUXER_HANDLE_S *pstMuxerHandle,
     RKADK_LOGE("Stream[%d]: malloc pre_record cell failed", pstMuxerHandle->u32VencChn);
     return;
   }
+  memset(pstPreRecCell, 0, sizeof(MUXER_BUF_CELL_S));
 
   INIT_LIST_HEAD(&pstPreRecCell->mark);
   pstPreRecCell->buf = one->buf;
@@ -687,6 +690,7 @@ static void RKADK_MUXER_PreRecPush(MUXER_HANDLE_S *pstMuxerHandle,
   pstPreRecCell->bIsPool = false;
   pstPreRecCell->pool = one->pool;
   pstPreRecCell->pMbBlk = one->pMbBlk;
+  pstPreRecCell->seq = one->seq;
   pstPreRecCell->pfnCellReleaseBuf = RKADK_MUXER_CellReleaseBuf;
   RK_MPI_MB_AddUserCnt(one->pMbBlk);
 
@@ -895,9 +899,9 @@ int RKADK_MUXER_WriteVideoFrame(RKADK_MEDIA_VENC_DATA_S stData, void *handle) {
   pstCell->seq = cell.seq;
   pstCell->pfnCellReleaseBuf = RKADK_MUXER_CellReleaseBuf;
   RK_MPI_MB_AddUserCnt(stData.stFrame.pstPack->pMbBlk);
+
   RKADK_MUXER_CellPush(pstMuxerHandle, &pstMuxerHandle->stProcList, pstCell);
   RKADK_SIGNAL_Give(pstMuxerHandle->pSignal);
-
   return 0;
 }
 
