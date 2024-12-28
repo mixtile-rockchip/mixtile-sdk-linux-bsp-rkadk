@@ -318,10 +318,6 @@ static RKADK_S32 VdecCtxInit(RKADK_PLAYER_VDEC_CTX_S *pstVdecCtx, RKADK_PLAYER_V
   if (pstVdecCtx->streamBufferCnt <= 0)
     pstVdecCtx->streamBufferCnt = 8;
 
-#ifdef RK3576
-  pstVdecCtx->bEnableMbPool = true;
-#endif
-
   return RKADK_SUCCESS;
 }
 
