@@ -665,8 +665,10 @@ static void RKADK_MUXER_PreRecPush(MUXER_HANDLE_S *pstMuxerHandle,
 
   //lapse record unsupport prerecord
   if (pstMuxer->enRecType != RKADK_REC_TYPE_NORMAL) {
+    RKADK_MUTEX_LOCK(pstMuxerHandle->stPreRecParam.mutex);
     if (RKADK_MUXER_GetListSize(pstList) > 0)
       RKADK_MUXER_ListRelease(pstMuxerHandle, pstList);
+    RKADK_MUTEX_UNLOCK(pstMuxerHandle->stPreRecParam.mutex);
 
     return;
   }
@@ -1227,7 +1229,9 @@ static int RKADK_MUXER_PreRecProc(MUXER_HANDLE_S *pstMuxerHandle) {
   if (pstMuxer->enRecType != RKADK_REC_TYPE_NORMAL)
     return 0;
 
+  RKADK_MUTEX_LOCK(pstMuxerHandle->stPreRecParam.mutex);
   size = RKADK_MUXER_GetListSize(&pstMuxerHandle->stPreRecParam.stVList);
+  RKADK_MUTEX_UNLOCK(pstMuxerHandle->stPreRecParam.mutex);
   if (size < pstMuxerHandle->stVideo.frame_rate_num)
     return 0;
 
