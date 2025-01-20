@@ -459,6 +459,28 @@ RKADK_S32 RKADK_PLAYER_SetAoVolume(RKADK_MW_PTR pPlayer, RKADK_S32 s32Volume);
  * @retval  0 success, others failed
  */
 RKADK_S32 RKADK_PLAYER_SetFadeInFrames(RKADK_MW_PTR pPlayer, RKADK_U32 u32FadeInFrames);
+
+/**
+ * @brief set smooth loop enable
+ * @param[in] pPlayer : RKADK_MW_PTR: handle of the player
+ * @retval  0 success, others failed
+ */
+RKADK_S32 RKADK_PLAYER_SmoothPlayEnable(RKADK_MW_PTR pPlayer);
+
+/**
+ * @brief set smooth loop disable
+ * @param[in] pPlayer : RKADK_MW_PTR: handle of the player
+ * @retval  0 success, others failed
+ */
+RKADK_S32 RKADK_PLAYER_SmoothPlayDisable(RKADK_MW_PTR pPlayer);
+
+/**
+ * @brief set smooth loop
+ * @param[in] pPlayer : RKADK_MW_PTR: handle of the player
+ * @param[in] filePath : RKADK_CHAR: media file path
+ * @retval  0 success, others failed
+ */
+RKADK_S32 RKADK_PLAYER_SmoothPlay(RKADK_MW_PTR pPlayer, const RKADK_CHAR *pszfilePath);
 #ifdef __cplusplus
 }
 #endif

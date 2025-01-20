@@ -209,6 +209,11 @@ typedef struct {
 } RKADK_PLAYER_FADEIN_PARAM_S;
 
 typedef struct {
+  bool bEnableSmoothPlay;
+  void *pSignal;
+} RKADK_PLAYER_SMOOTHPLAY_PARAM_S;
+
+typedef struct {
   RKADK_CHAR pFilePath[RKADK_PATH_LEN];
   RKADK_PLAYER_STATE_E enStatus;
   pthread_mutex_t mutex;
@@ -250,6 +255,7 @@ typedef struct {
 
   RKADK_U32 u32VdecWaterline; /* frames = left frames waiting for decode + pics waiting for output */
   RKADK_PLAYER_FADEIN_PARAM_S stFadeInParam;
+  RKADK_PLAYER_SMOOTHPLAY_PARAM_S stSmoothPlayParam;
 } RKADK_PLAYER_HANDLE_S;
 
 static void RKADK_PLAYER_ProcessEvent(RKADK_PLAYER_HANDLE_S *pstPlayer,
@@ -1680,7 +1686,7 @@ __RETRY:
                     continue;
                 }
 
-                if (pstPlayer->positionTimeStamp - pstPlayer->videoTimeStamp >= 0.5 * frameTime) {
+                if (pstPlayer->positionTimeStamp - pstPlayer->videoTimeStamp >= 0.5 * frameTime || (pstPlayer->stSmoothPlayParam.bEnableSmoothPlay == true)) {
 __GETVDEC:
                   ret = RK_MPI_VDEC_GetFrame(pstPlayer->stVdecCtx.chnIndex, &sFrame, 0);
                   if (ret == 0) {
@@ -2024,6 +2030,17 @@ static RKADK_VOID DoPullDemuxerVideoPacket(RKADK_VOID* pHandle) {
       pstPlayer->enSeekStatus = RKADK_PLAYER_SEEK_VIDEO_DONE;
     }
 
+    if (pstDemuxerPacket->s8EofFlag && pstPlayer->stSmoothPlayParam.bEnableSmoothPlay && pstPlayer->stSmoothPlayParam.pSignal) {
+      if (!pstPlayer->bEnableAudio) {
+        RKADK_SIGNAL_Give(pstPlayer->stSmoothPlayParam.pSignal);
+      }
+      if (pstDemuxerPacket->s8PacketData) {
+        free(pstDemuxerPacket->s8PacketData);
+        pstDemuxerPacket->s8PacketData = NULL;
+      }
+      return;
+    }
+
     if (!pstPlayer->bAudioExist && pstPlayer->enSeekStatus == RKADK_PLAYER_SEEK_DONE) {
       pstPlayer->enSeekStatus = RKADK_PLAYER_SEEK_NO;
       RKADK_PLAYER_ProcessEvent(pstPlayer, RKADK_PLAYER_EVENT_SEEK_END, NULL);
@@ -2141,6 +2158,14 @@ static RKADK_VOID DoPullDemuxerAudioPacket(RKADK_VOID* pHandle) {
     if (pstPlayer->enStatus != RKADK_PLAYER_STATE_STOP)
       RKADK_LOGI("read eos packet, send eos to adec!");
 
+    if (pstPlayer->stSmoothPlayParam.bEnableSmoothPlay && pstPlayer->stSmoothPlayParam.pSignal) {
+      RKADK_SIGNAL_Give(pstPlayer->stSmoothPlayParam.pSignal);
+      if (pstDemuxerPacket->s8PacketData) {
+        free(pstDemuxerPacket->s8PacketData);
+        pstDemuxerPacket->s8PacketData = NULL;
+      }
+      return;
+    }
     RK_MPI_ADEC_SendEndOfStream(pstPlayer->stAdecCtx.chnIndex, RK_FALSE);
   } else {
     stAudioStream.u32Len = pstDemuxerPacket->s32PacketSize;
@@ -3736,4 +3761,67 @@ RKADK_S32 RKADK_PLAYER_SetFadeInFrames(RKADK_MW_PTR pPlayer, RKADK_U32 u32FadeIn
 
   pstPlayer->stFadeInParam.u32FadeInFrames = u32FadeInFrames;
   return 0;
+}
+
+RKADK_S32 RKADK_PLAYER_SmoothPlayEnable(RKADK_MW_PTR pPlayer) {
+  RKADK_CHECK_POINTER(pPlayer, RKADK_FAILURE);
+  RKADK_PLAYER_HANDLE_S *pstPlayer = (RKADK_PLAYER_HANDLE_S *)pPlayer;
+
+  pstPlayer->stSmoothPlayParam.bEnableSmoothPlay = true;
+  if (!pstPlayer->stSmoothPlayParam.pSignal) {
+    pstPlayer->stSmoothPlayParam.pSignal = RKADK_SIGNAL_Create(0, 1);
+    if (!pstPlayer->stSmoothPlayParam.pSignal) {
+      RKADK_LOGE("Create smooth loop signal failed");
+      return -1;
+    }
+  }
+
+  return 0;
+}
+
+RKADK_S32 RKADK_PLAYER_SmoothPlayDisable(RKADK_MW_PTR pPlayer) {
+  RKADK_CHECK_POINTER(pPlayer, RKADK_FAILURE);
+  RKADK_PLAYER_HANDLE_S *pstPlayer = (RKADK_PLAYER_HANDLE_S *)pPlayer;
+
+  pstPlayer->stSmoothPlayParam.bEnableSmoothPlay = false;
+  if (pstPlayer->stSmoothPlayParam.pSignal) {
+    RKADK_SIGNAL_Destroy(pstPlayer->stSmoothPlayParam.pSignal);
+    pstPlayer->stSmoothPlayParam.pSignal = RKADK_NULL;
+  }
+
+  return 0;
+}
+
+RKADK_S32 RKADK_PLAYER_SmoothPlay(RKADK_MW_PTR pPlayer, const RKADK_CHAR *pszfilePath) {
+  RKADK_S32 ret = 0;
+  RKADK_CHECK_POINTER(pPlayer, RKADK_FAILURE);
+  RKADK_PLAYER_HANDLE_S *pstPlayer = (RKADK_PLAYER_HANDLE_S *)pPlayer;
+
+  if (!pstPlayer->stSmoothPlayParam.bEnableSmoothPlay) {
+    RKADK_LOGI("SmoothPlay is disable");
+    return ret;
+  }
+
+  if ((strlen(pszfilePath) <= 0) || (strlen(pszfilePath) >= RKADK_PATH_LEN)) {
+    RKADK_LOGE("Invalid pszfilePath[%s] lenght[%d]", pszfilePath, strlen(pszfilePath));
+    return -1;
+  }
+
+  RKADK_SIGNAL_Wait(pstPlayer->stSmoothPlayParam.pSignal, -1);
+
+  if (pstPlayer->pDemuxerCfg)
+    ret = RKADK_DEMUXER_ReadPacketStop(pstPlayer->pDemuxerCfg);
+
+  pstPlayer->positionTimeStamp = 0;
+
+  if (RKADK_DEMUXER_GetParam(pstPlayer->pDemuxerCfg, pszfilePath, &pstPlayer->stDemuxerParam)) {
+    RKADK_LOGE("RKADK_DEMUXER_GetParam failed");
+  }
+
+  ret = RKADK_DEMUXER_ReadPacketStart(pstPlayer->pDemuxerCfg, 0);
+  if (ret != 0) {
+    RKADK_LOGE("RKADK_DEMUXER_ReadPacketStart failed");
+  }
+
+  return ret;
 }

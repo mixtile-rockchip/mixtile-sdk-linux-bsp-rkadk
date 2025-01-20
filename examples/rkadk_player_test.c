@@ -42,7 +42,7 @@ extern int optind;
 extern char *optarg;
 static bool is_quit = false;
 static bool is_destroy = false;
-static RKADK_CHAR optstr[] = "i:x:y:W:H:r:a:s:P:I:t:F:T:l:c:d:O:S:V:R:w:C:A:M:N:B:mfvbDh";
+static RKADK_CHAR optstr[] = "i:x:y:W:H:r:a:s:P:I:t:F:T:l:c:d:O:S:V:R:w:C:A:M:N:B:mfvbDhE";
 
 static RKADK_VOID *mDemuxerCfg = NULL;
 static void print_usage(const RKADK_CHAR *name) {
@@ -81,6 +81,7 @@ static void print_usage(const RKADK_CHAR *name) {
   printf("\t-A: ao sound card samplerate, Default: 16000\n");
   printf("\t-N: ao sound card channel index, Default: 0\n");
   printf("\t-B: fade in config frames, Default: 0\n");
+  printf("\t-E: enable smooth loop play, need config loop play count when enable, Default: disable\n");
   printf("\t-h: help\n");
 }
 
@@ -417,6 +418,7 @@ int main(int argc, char *argv[]) {
   RKADK_U32 u32DecodeMode = 0;
   RKADK_U32 u32SeekTime = 3000;
   RKADK_U32 fadeInFrames = 0;
+  RKADK_U32 smooth_loop = 0;
 
   memset(&stPlayCfg, 0, sizeof(RKADK_PLAYER_CFG_S));
   param_init(&stPlayCfg.stFrmInfo);
@@ -524,6 +526,9 @@ int main(int argc, char *argv[]) {
       stPlayCfg.stFadeInCfg.u32FadeInFrames = atoi(optarg);
       stPlayCfg.stFadeInCfg.u32VoChn = 2;
       break;
+    case 'E':
+      smooth_loop = 1;
+      break;
     case 'h':
     default:
       print_usage(argv[0]);
@@ -598,6 +603,9 @@ int main(int argc, char *argv[]) {
     return -1;
   }
 
+  if (smooth_loop)
+    RKADK_PLAYER_SmoothPlayEnable(pPlayer);
+
   if (u32Waterline > 0)
     RKADK_PLAYER_SetVdecWaterline(pPlayer, u32Waterline);
 
@@ -653,6 +661,27 @@ int main(int argc, char *argv[]) {
          "peress any other key to capture one picture to file\n");
   while (!is_quit) {
     if (loop_count >= 0 && !stPlayCfg.bEnableThirdDemuxer) {
+      if (smooth_loop) {
+        if (loop_count == 0) {
+          RKADK_PLAYER_GetPlayStatus(pPlayer, &enState);
+          if (loop_duration > 0) {
+            sleep(loop_duration);
+          } else if (enState != RKADK_PLAYER_STATE_EOF) {
+            sleep(1);
+            continue;
+          }
+          RKADK_PLAYER_SmoothPlayDisable(pPlayer);
+          RKADK_LOGP("smooth loop play end!");
+          is_quit = true;
+          goto __EXIT;
+        }
+
+        RKADK_PLAYER_SmoothPlay(pPlayer, file);
+        RKADK_LOGP("smooth loop play test, loop_count: %d", loop_count);
+        loop_count--;
+        continue;
+      }
+
       RKADK_PLAYER_GetPlayStatus(pPlayer, &enState);
       if (loop_duration > 0) {
         sleep(loop_duration);
@@ -883,6 +912,8 @@ static void playerMain(void *arg) {
   RKADK_PLAYER_STATE_E enState = RKADK_PLAYER_STATE_BUTT;
   RKADK_U32 u32Waterline = 0;
   rt_thread_t tid = RT_NULL;
+  int smooth_loop = 0;
+  int tmp_loop_count = 0;
 
   memset(&stPlayCfg, 0, sizeof(RKADK_PLAYER_CFG_S));
   param_init(&stPlayCfg.stFrmInfo);
@@ -982,6 +1013,9 @@ static void playerMain(void *arg) {
     case 'R':
       stPlayCfg.stAudioCfg.u32AoSampleRate = atoi(optarg);
       break;
+    case 'E':
+      smooth_loop = 1;
+      break;
     case 'h':
     default:
       print_usage(argCfg->argv[0]);
@@ -1042,11 +1076,36 @@ static void playerMain(void *arg) {
   stPlayCfg.stSnapshotCfg.u32VencChn = 15;
   stPlayCfg.stSnapshotCfg.pfnDataCallback = SnapshotDataRecv;
 
+  tmp_loop_count = loop_count;
   while (loop_count) {
+    if (smooth_loop && loop_count < tmp_loop_count) {
+      if (loop_count == 0) {
+        RKADK_PLAYER_GetPlayStatus(pPlayer, &enState);
+        if (loop_duration > 0) {
+          sleep(loop_duration);
+        } else if (enState != RKADK_PLAYER_STATE_EOF) {
+          sleep(1);
+          continue;
+        }
+        RKADK_PLAYER_SmoothPlayDisable(pPlayer);
+        RKADK_LOGP("smooth loop play end!");
+        is_quit = true;
+        goto __EXIT;
+      }
+
+      RKADK_PLAYER_SmoothPlay(pPlayer, file);
+      RKADK_LOGP("smooth loop play test, loop_count: %d", loop_count);
+      loop_count--;
+      continue;
+    }
+
     if (RKADK_PLAYER_Create(&pPlayer, &stPlayCfg)) {
       RKADK_LOGE("RKADK_PLAYER_Create failed");
       goto __EXIT;
     }
+
+    if (smooth_loop && loop_count == tmp_loop_count)
+      RKADK_PLAYER_SmoothPlayEnable(pPlayer);
 
     if (u32Waterline > 0)
       RKADK_PLAYER_SetVdecWaterline(pPlayer, u32Waterline);
@@ -1106,12 +1165,17 @@ static void playerMain(void *arg) {
     printf("\n#Usage: input 'quit' to exit programe!\n"
           "peress any other key to capture one picture to file\n");
 
-    while (!is_quit) {
-      rkos_msleep(1000);
-    }
+    if (!smooth_loop) {
+      while (!is_quit) {
+        rkos_msleep(1000);
+      }
 
-    RKADK_PLAYER_Destroy(pPlayer);
-    pPlayer = NULL;
+      RKADK_PLAYER_Destroy(pPlayer);
+      pPlayer = NULL;
+    } else {
+      if (loop_count == tmp_loop_count)
+        rkos_msleep(loop_duration);
+    }
   }
 
 __EXIT:

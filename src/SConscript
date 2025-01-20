@@ -108,6 +108,7 @@ if GetDepend('RT_RKADK_ENABLE_DISPLAY'):
     src += ['display/rkadk_disp.c']
 
 if GetDepend('RT_RKADK_ENABLE_PLAYER'):
+    src += ['common/rkadk_signal.c']
     src += ['audio/decoder/rkadk_audio_decoder_mp3.c']
     src += ['audio/decoder/rkadk_audio_decoder.c']
     src += ['demuxer/rkadk_demuxer.c']
