@@ -395,6 +395,9 @@ int main(int argc, char *argv[]) {
   printf("\n#Usage: input 'quit' to exit programe!\n"
          "input 'set' key to write config param to ini file\n"
          "input 'get' key to read config param from ini file\n");
+
+  RKADK_MPI_SYS_Init();
+
   while (!is_quit) {
     fgets(cmd, sizeof(cmd), stdin);
     if (strstr(cmd, "quit") || is_quit) {
@@ -446,6 +449,8 @@ int main(int argc, char *argv[]) {
 
     usleep(500000);
   }
+
+  RKADK_MPI_SYS_Exit();
 
   return 0;
 }
