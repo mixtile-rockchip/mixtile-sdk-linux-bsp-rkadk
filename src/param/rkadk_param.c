@@ -941,6 +941,11 @@ static void RKADK_PARAM_DefRecAttr(RKADK_U32 u32CamId,
 
   pstAttr->venc_param.max_qp = -1;
   pstAttr->venc_param.min_qp = -1;
+  pstAttr->venc_param.i_min_qp = -1;
+  pstAttr->venc_param.frame_min_qp = -1;
+  pstAttr->venc_param.frame_max_qp = -1;
+  pstAttr->venc_param.i_frame_min_qp = -1;
+  pstAttr->venc_param.i_frame_max_qp = -1;
 
   RKADK_PARAM_SaveRecAttr(path, u32CamId, enStrmType);
 }
@@ -1016,6 +1021,11 @@ static void RKADK_PARAM_DefStreamCfg(RKADK_U32 u32CamId, char *path,
 
   pstStreamCfg->attribute.venc_param.max_qp = -1;
   pstStreamCfg->attribute.venc_param.min_qp = -1;
+  pstStreamCfg->attribute.venc_param.i_min_qp = -1;
+  pstStreamCfg->attribute.venc_param.frame_min_qp = -1;
+  pstStreamCfg->attribute.venc_param.frame_max_qp = -1;
+  pstStreamCfg->attribute.venc_param.i_frame_min_qp = -1;
+  pstStreamCfg->attribute.venc_param.i_frame_max_qp = -1;
 
   RKADK_PARAM_SaveStreamCfg(path, u32CamId, enStrmType);
 }
@@ -1191,8 +1201,12 @@ static void RKADK_PARAM_Dump() {
              pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.i_min_qp);
       printf("\t\tsensor[%d] stRecCfg[%d] i_frame_min_qp: %d\n", i, j,
              pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.i_frame_min_qp);
+      printf("\t\tsensor[%d] stRecCfg[%d] i_frame_max_qp: %d\n", i, j,
+             pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.i_frame_max_qp);
       printf("\t\tsensor[%d] stRecCfg[%d] frame_min_qp: %d\n", i, j,
              pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.frame_min_qp);
+      printf("\t\tsensor[%d] stRecCfg[%d] frame_max_qp: %d\n", i, j,
+             pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.frame_max_qp);
       printf("\t\tsensor[%d] stRecCfg[%d] hier_qp_en: %d\n", i, j,
              pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.hier_qp_en);
       printf("\t\tsensor[%d] stRecCfg[%d] hier_qp_delta: %s\n", i, j,
@@ -1283,8 +1297,12 @@ static void RKADK_PARAM_Dump() {
            pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.i_min_qp);
     printf("\t\tsensor[%d] stStreamCfg i_frame_min_qp: %d\n", i,
            pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.i_frame_min_qp);
+    printf("\t\tsensor[%d] stStreamCfg i_frame_max_qp: %d\n", i,
+           pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.i_frame_max_qp);
     printf("\t\tsensor[%d] stStreamCfg frame_min_qp: %d\n", i,
            pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.frame_min_qp);
+    printf("\t\tsensor[%d] stStreamCfg frame_max_qp: %d\n", i,
+           pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.frame_max_qp);
     printf("\t\tsensor[%d] stStreamCfg hier_qp_en: %d\n", i,
            pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.hier_qp_en);
     printf("\t\tsensor[%d] stStreamCfg hier_qp_delta: %s\n", i,
@@ -1339,8 +1357,12 @@ static void RKADK_PARAM_Dump() {
            pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.i_min_qp);
     printf("\t\tsensor[%d] stLiveCfg i_frame_min_qp: %d\n", i,
            pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.i_frame_min_qp);
+    printf("\t\tsensor[%d] stLiveCfg i_frame_max_qp: %d\n", i,
+           pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.i_frame_max_qp);
     printf("\t\tsensor[%d] stLiveCfg frame_min_qp: %d\n", i,
            pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.frame_min_qp);
+    printf("\t\tsensor[%d] stLiveCfg frame_max_qp: %d\n", i,
+           pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.frame_max_qp);
     printf("\t\tsensor[%d] stLiveCfg hier_qp_en: %d\n", i,
            pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.hier_qp_en);
     printf("\t\tsensor[%d] stLiveCfg hier_qp_delta: %s\n", i,
@@ -2595,7 +2617,8 @@ static RKADK_S32 RKADK_PARAM_SetRcParam(RKADK_PARAM_VENC_ATTR_S stVencAttr) {
   bool bSetRcParam = false;
   int ret = 0;
   RKADK_S32 u32StepQp, u32MinQp, u32MaxQp;
-  RKADK_S32 u32FrmMinQp, u32FrmMinIQp;
+  RKADK_S32 u32FrmMinQp, u32FrmMaxQp;
+  RKADK_S32 u32FrmMinIQp, u32FrmMaxIQp;
   RKADK_S32 u32MinIQp, u32MaxIQp;
   VENC_RC_PARAM_S stRcParam;
 
@@ -2610,7 +2633,9 @@ static RKADK_S32 RKADK_PARAM_SetRcParam(RKADK_PARAM_VENC_ATTR_S stVencAttr) {
     u32MaxQp = stRcParam.stParamH264.u32MaxQp;
     u32MinQp= stRcParam.stParamH264.u32MinQp;
     u32FrmMinQp = stRcParam.stParamH264.u32FrmMinQp;
+    u32FrmMaxQp = stRcParam.stParamH264.u32FrmMaxQp;
     u32FrmMinIQp = stRcParam.stParamH264.u32FrmMinIQp;
+    u32FrmMaxIQp = stRcParam.stParamH264.u32FrmMaxIQp;
     u32MinIQp = stRcParam.stParamH264.u32MinIQp;
     u32MaxIQp = stRcParam.stParamH264.u32MaxIQp;
   } else if (stVencAttr.codec_type == RKADK_CODEC_TYPE_H265) {
@@ -2618,7 +2643,9 @@ static RKADK_S32 RKADK_PARAM_SetRcParam(RKADK_PARAM_VENC_ATTR_S stVencAttr) {
     u32MaxQp = stRcParam.stParamH265.u32MaxQp;
     u32MinQp= stRcParam.stParamH265.u32MinQp;
     u32FrmMinQp = stRcParam.stParamH265.u32FrmMinQp;
+    u32FrmMaxQp = stRcParam.stParamH265.u32FrmMaxQp;
     u32FrmMinIQp = stRcParam.stParamH265.u32FrmMinIQp;
+    u32FrmMaxIQp = stRcParam.stParamH265.u32FrmMaxIQp;
     u32MinIQp = stRcParam.stParamH265.u32MinIQp;
     u32MaxIQp = stRcParam.stParamH265.u32MaxIQp;
   } else {
@@ -2646,6 +2673,11 @@ static RKADK_S32 RKADK_PARAM_SetRcParam(RKADK_PARAM_VENC_ATTR_S stVencAttr) {
     bSetRcParam = true;
   }
 
+  if (stVencAttr.venc_param.i_frame_max_qp >= 0 && stVencAttr.venc_param.i_frame_max_qp <= 51) {
+    u32FrmMaxIQp = stVencAttr.venc_param.i_frame_max_qp;
+    bSetRcParam = true;
+  }
+
   if (stVencAttr.venc_param.i_min_qp >= 0 && stVencAttr.venc_param.i_min_qp < u32MaxIQp) {
     u32MinIQp = stVencAttr.venc_param.i_min_qp;
     bSetRcParam = true;
@@ -2653,6 +2685,11 @@ static RKADK_S32 RKADK_PARAM_SetRcParam(RKADK_PARAM_VENC_ATTR_S stVencAttr) {
 
   if (stVencAttr.venc_param.frame_min_qp >= 0 && stVencAttr.venc_param.frame_min_qp <= 51) {
     u32FrmMinQp = stVencAttr.venc_param.frame_min_qp;
+    bSetRcParam = true;
+  }
+
+  if (stVencAttr.venc_param.frame_max_qp >= 0 && stVencAttr.venc_param.frame_max_qp <= 51) {
+    u32FrmMaxQp = stVencAttr.venc_param.frame_max_qp;
     bSetRcParam = true;
   }
 
@@ -2671,7 +2708,9 @@ static RKADK_S32 RKADK_PARAM_SetRcParam(RKADK_PARAM_VENC_ATTR_S stVencAttr) {
     stRcParam.stParamH264.u32MaxQp = u32MaxQp;
     stRcParam.stParamH264.u32MinQp = u32MinQp;
     stRcParam.stParamH264.u32FrmMinQp = u32FrmMinQp;
+    stRcParam.stParamH264.u32FrmMaxQp = u32FrmMaxQp;
     stRcParam.stParamH264.u32FrmMinIQp = u32FrmMinIQp;
+    stRcParam.stParamH264.u32FrmMaxIQp = u32FrmMaxIQp;
     stRcParam.stParamH264.u32MinIQp = u32MinIQp;
     break;
   case RKADK_CODEC_TYPE_H265:
@@ -2679,7 +2718,9 @@ static RKADK_S32 RKADK_PARAM_SetRcParam(RKADK_PARAM_VENC_ATTR_S stVencAttr) {
     stRcParam.stParamH265.u32MaxQp = u32MaxQp;
     stRcParam.stParamH265.u32MinQp = u32MinQp;
     stRcParam.stParamH265.u32FrmMinQp = u32FrmMinQp;
+    stRcParam.stParamH265.u32FrmMaxQp = u32FrmMaxQp;
     stRcParam.stParamH265.u32FrmMinIQp = u32FrmMinIQp;
+    stRcParam.stParamH265.u32FrmMaxIQp = u32FrmMaxIQp;
     stRcParam.stParamH265.u32MinIQp = u32MinIQp;
     break;
   default:
