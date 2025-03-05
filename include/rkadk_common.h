@@ -25,6 +25,7 @@ extern "C" {
 #include "rkadk_log.h"
 #include <pthread.h>
 #include <stdbool.h>
+#include "rkadk_type.h"
 
 // dump isp process result
 //#define RKADK_DUMP_ISP_RESULT
@@ -48,41 +49,7 @@ extern "C" {
 #define RKADK_PATH_LEN 128
 #define RKADK_RC_MODE_LEN 5
 
-typedef unsigned char RKADK_U8;
-typedef unsigned short RKADK_U16;
-typedef unsigned int RKADK_U32;
-
-typedef char RKADK_S8;
-typedef short RKADK_S16;
-typedef int RKADK_S32;
-
-typedef unsigned long RKADK_UL;
-typedef signed long RKADK_SL;
-
-typedef float RKADK_FLOAT;
-typedef double RKADK_DOUBLE;
-
-#ifndef _M_IX86
-typedef unsigned long long RKADK_U64;
-typedef long long RKADK_S64;
-#else
-typedef unsigned __int64 RKADK_U64;
-typedef __int64 RKADK_S64;
-#endif
-
-typedef char RKADK_CHAR;
-#define RKADK_VOID void
-
-typedef unsigned int RKADK_HANDLE;
-
-typedef RKADK_VOID *RKADK_MW_PTR;
-
 typedef char (*ARRAY_FILE_NAME)[RKADK_MAX_FILE_PATH_LEN];
-
-typedef enum {
-  RKADK_FALSE = 0,
-  RKADK_TRUE = 1,
-} RKADK_BOOL;
 
 typedef enum {
   RKADK_THUMB_TYPE_NV12 = 0,
@@ -158,31 +125,6 @@ typedef enum {
   RKADK_STREAM_TYPE_THUMB,
   RKADK_STREAM_TYPE_BUTT
 } RKADK_STREAM_TYPE_E;
-
-typedef enum {
-  RKADK_FMT_ARGB1555,                                   /* 16-bit RGB               */
-  RKADK_FMT_ABGR1555,                                   /* 16-bit RGB               */
-  RKADK_FMT_RGBA5551,                                   /* 16-bit RGB               */
-  RKADK_FMT_BGRA5551,                                   /* 16-bit RGB               */
-  RKADK_FMT_ARGB4444,                                   /* 16-bit RGB               */
-  RKADK_FMT_ABGR4444,                                   /* 16-bit RGB               */
-  RKADK_FMT_RGBA4444,                                   /* 16-bit RGB               */
-  RKADK_FMT_BGRA4444,                                   /* 16-bit RGB               */
-  RKADK_FMT_ARGB8888,                                   /* 32-bit RGB               */
-  RKADK_FMT_ABGR8888,                                   /* 32-bit RGB               */
-  RKADK_FMT_RGBA8888,                                   /* 32-bit RGB               */
-  RKADK_FMT_BGRA8888,                                   /* 32-bit RGB               */
-  RKADK_FMT_RGB565,                                     /* 16-bit RGB               */
-  RKADK_FMT_BGR565,                                     /* 16-bit RGB               */
-  RKADK_FMT_2BPP,
-  RKADK_FMT_YUV420SP,
-  RKADK_FMT_YUV420SP_10BIT,
-  RKADK_FMT_YUV422SP,
-  RKADK_FMT_YUV420SP_VU,
-  RKADK_FMT_YUV422_UYVY,
-  RKADK_FMT_YUV422_VYUY,
-  RKADK_FMT_BUTT,
-} RKADK_FORMAT_E;
 
 typedef enum {
   VO_FORMAT_ARGB8888 = 0,
@@ -269,18 +211,6 @@ typedef struct {
   RKADK_U32 u32ViChn;
   VI_CHN_ATTR_S stChnAttr;
 } RKADK_PRAAM_VI_ATTR_S;
-
-#ifndef NULL
-#define NULL 0L
-#endif
-
-#define RKADK_NULL 0L
-#define RKADK_SUCCESS 0
-#define RKADK_FAILURE (-1)
-#define RKADK_PARAM_NOT_EXIST (-2)
-#define RKADK_STATE_ERR (-3)
-
-#define RKADK_ABS(x)              ((x) < (0) ? -(x) : (x))
 
 #ifndef UPALIGNTO
 #define UPALIGNTO(value, align) (((value) + (align) - 1) / (align) * (align))
