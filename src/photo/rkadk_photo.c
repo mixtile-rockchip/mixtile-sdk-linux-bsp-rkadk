@@ -1027,6 +1027,9 @@ static int RKADK_PHOTO_CreateFmtChangeChn(RKADK_PHOTO_HANDLE_S *pHandle, RKADK_U
   stVencAttr.stRcAttr.stH264Cbr.fr32DstFrameRateNum = framerate;
   stVencAttr.stRcAttr.stH264Cbr.u32SrcFrameRateDen = 1;
   stVencAttr.stRcAttr.stH264Cbr.u32SrcFrameRateNum = framerate;
+  stVencAttr.stRcAttr.stH264FixQp.u32IQp = 20;
+  stVencAttr.stRcAttr.stH264FixQp.u32PQp = 20;
+  stVencAttr.stRcAttr.stH264FixQp.u32BQp = 20;
   stVencAttr.stVencAttr.enType = RK_VIDEO_ID_AVC;
   stVencAttr.stVencAttr.enPixelFormat = pstPhotoCfg->vi_attr.stChnAttr.enPixelFormat;
   stVencAttr.stVencAttr.u32MaxPicWidth = pstPhotoCfg->vi_attr.stChnAttr.stIspOpt.stMaxSize.u32Width;
