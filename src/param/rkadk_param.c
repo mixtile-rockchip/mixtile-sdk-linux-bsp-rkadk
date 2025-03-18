@@ -772,7 +772,6 @@ static void RKADK_PARAM_DefCommCfg(char *path) {
 
   memset(pstCommCfg, 0, sizeof(RKADK_PARAM_COMM_CFG_S));
   pstCommCfg->sensor_count = 1;
-  pstCommCfg->rec_mute = false;
   pstCommCfg->speaker_volume = 70;
   pstCommCfg->mic_volume = 70;
   pstCommCfg->vpss_devcie = 1;
@@ -812,6 +811,8 @@ static void RKADK_PARAM_DefSensorCfg(RKADK_U32 u32CamId, char *path) {
   pstSensorCfg->mirror = false;
   pstSensorCfg->enable_wrap = false;
   pstSensorCfg->wrap_buf_line = SENSOR_MAX_HEIGHT / 4;
+  pstSensorCfg->aenc_chn = 0;
+  pstSensorCfg->mute = false;
   RKADK_PARAM_SaveSensorCfg(path, u32CamId);
 }
 
@@ -1084,7 +1085,6 @@ static void RKADK_PARAM_Dump() {
 
   printf("Common Config\n");
   printf("\tsensor_count: %d\n", pstCfg->stCommCfg.sensor_count);
-  printf("\trec_mute: %d\n", pstCfg->stCommCfg.rec_mute);
   printf("\tspeaker_volume: %d\n", pstCfg->stCommCfg.speaker_volume);
   printf("\tmic_volume: %d\n", pstCfg->stCommCfg.mic_volume);
   printf("\tvpss_devcie: %d\n", pstCfg->stCommCfg.vpss_devcie);
@@ -1113,6 +1113,8 @@ static void RKADK_PARAM_Dump() {
     printf("\tsensor[%d] mirror: %d\n", i, pstCfg->stSensorCfg[i].mirror);
     printf("\tsensor[%d] enable_wrap: %d\n", i, pstCfg->stSensorCfg[i].enable_wrap);
     printf("\tsensor[%d] wrap_buf_line: %d\n", i, pstCfg->stSensorCfg[i].wrap_buf_line);
+    printf("\tsensor[%d] aenc_chn: %d\n", i, pstCfg->stSensorCfg[i].aenc_chn);
+    printf("\tsensor[%d] mute: %d\n", i, pstCfg->stSensorCfg[i].mute);
 
     printf("\tVI Config\n");
     for (j = 0; j < RKADK_ISPP_VI_NODE_CNT; j++) {
@@ -2548,7 +2550,7 @@ static void RKADK_PARAM_SetSpeakerVolume(RKADK_U32 volume) {
   RK_MPI_AO_SetVolume(0, volume);
 }
 
-static void RKADK_PARAM_RecMute(bool mute, RKADK_U32 volume) {
+static void RKADK_PARAM_RecMute(bool mute, RKADK_U32 volume, RKADK_U32 u32AencChn) {
   char buffer[RKADK_VOLUME_LEN];
   volume = (int)(volume * 2.55 + 0.5);
   memset(buffer, 0, RKADK_VOLUME_LEN);
@@ -2558,13 +2560,13 @@ static void RKADK_PARAM_RecMute(bool mute, RKADK_U32 volume) {
 
 #ifndef OS_RTT
   if (mute) {
-    RK_MPI_AENC_SetMute(RECORD_AENC_CHN, (RK_BOOL)mute);
+    RK_MPI_AENC_SetMute(u32AencChn, (RK_BOOL)mute);
   } else {
 #if defined(RV1106_1103) || defined(RV1103B)
     RK_MPI_AMIX_SetControl(0, "ADC Digital Left Volume", buffer);
     RK_MPI_AMIX_SetControl(0, "ADC Digital Right Volume", buffer);
 #endif
-    RK_MPI_AENC_SetMute(RECORD_AENC_CHN, (RK_BOOL)mute);
+    RK_MPI_AENC_SetMute(u32AencChn, (RK_BOOL)mute);
   }
 #endif
 }
@@ -4014,12 +4016,10 @@ RKADK_S32 RKADK_PARAM_SetCamParam(RKADK_S32 s32CamId,
 
   RKADK_MUTEX_LOCK(g_stPARAMCtx.mutexLock);
 
-  RKADK_PARAM_REC_CFG_S *pstRecCfg =
-      &g_stPARAMCtx.stCfg.stMediaCfg[s32CamId].stRecCfg;
-  RKADK_PARAM_SENSOR_CFG_S *pstSensorCfg =
-      &g_stPARAMCtx.stCfg.stSensorCfg[s32CamId];
-  RKADK_PARAM_PHOTO_CFG_S *pstPhotoCfg =
-      &g_stPARAMCtx.stCfg.stMediaCfg[s32CamId].stPhotoCfg;
+  RKADK_PARAM_COMM_CFG_S *pstCommCfg = &g_stPARAMCtx.stCfg.stCommCfg;
+  RKADK_PARAM_REC_CFG_S *pstRecCfg = &g_stPARAMCtx.stCfg.stMediaCfg[s32CamId].stRecCfg;
+  RKADK_PARAM_SENSOR_CFG_S *pstSensorCfg = &g_stPARAMCtx.stCfg.stSensorCfg[s32CamId];
+  RKADK_PARAM_PHOTO_CFG_S *pstPhotoCfg = &g_stPARAMCtx.stCfg.stMediaCfg[s32CamId].stPhotoCfg;
 
   switch (enParamType) {
   case RKADK_PARAM_TYPE_FPS:
@@ -4061,6 +4061,15 @@ RKADK_S32 RKADK_PARAM_SetCamParam(RKADK_S32 s32CamId,
                       g_stPARAMCtx.mutexLock, RKADK_SUCCESS);
     pstSensorCfg->hdr = *(RKADK_U32 *)pvParam;
     bSaveSensorCfg = true;
+    break;
+  case RKADK_PARAM_TYPE_MUTE:
+    RKADK_CHECK_EQUAL(pstSensorCfg->mute, *(bool *)pvParam,
+                      g_stPARAMCtx.mutexLock, RKADK_SUCCESS);
+    pstSensorCfg->mute = *(bool *)pvParam;
+#ifndef OS_RTT
+    RKADK_PARAM_RecMute((RK_BOOL)pstSensorCfg->mute, pstCommCfg->mic_volume, pstSensorCfg->aenc_chn);
+    bSaveSensorCfg = true;
+#endif
     break;
   case RKADK_PARAM_TYPE_RES:
     stResCfg.enStreamType = RKADK_STREAM_TYPE_VIDEO_MAIN;
@@ -4178,6 +4187,8 @@ RKADK_S32 RKADK_PARAM_SetCamParam(RKADK_S32 s32CamId,
 
 RKADK_S32 RKADK_PARAM_SetCommParam(RKADK_PARAM_TYPE_E enParamType,
                                    const RKADK_VOID *pvParam) {
+  RKADK_PARAM_SENSOR_CFG_S *pstSensorCfg = NULL;
+
   RKADK_CHECK_POINTER(pvParam, RKADK_FAILURE);
   RKADK_CHECK_INIT(g_stPARAMCtx.bInit, RKADK_FAILURE);
 
@@ -4189,11 +4200,16 @@ RKADK_S32 RKADK_PARAM_SetCommParam(RKADK_PARAM_TYPE_E enParamType,
   RKADK_LOGI("RKADK_PARAM_SetCommParam enParamType = %d", enParamType);
   switch (enParamType) {
   case RKADK_PARAM_TYPE_REC_MUTE:
-    RKADK_CHECK_EQUAL(pstCommCfg->rec_mute, *(bool *)pvParam,
-                      g_stPARAMCtx.mutexLock, RKADK_SUCCESS);
-
-    pstCommCfg->rec_mute = *(bool *)pvParam;
-    RKADK_PARAM_RecMute(pstCommCfg->rec_mute, pstCommCfg->mic_volume);
+    for(int i = 0; i < pstCommCfg->sensor_count; i++) {
+      pstSensorCfg = &g_stPARAMCtx.stCfg.stSensorCfg[i];
+      RKADK_CHECK_EQUAL(pstSensorCfg->mute, *(bool *)pvParam,
+                        g_stPARAMCtx.mutexLock, RKADK_SUCCESS);
+      pstSensorCfg->mute = *(bool *)pvParam;
+#ifndef OS_RTT
+      RKADK_PARAM_RecMute((RK_BOOL)pstSensorCfg->mute, pstCommCfg->mic_volume, pstSensorCfg->aenc_chn);
+      RKADK_PARAM_SaveSensorCfg(g_stPARAMCtx.sensorPath[i], i);
+#endif
+    }
     break;
   case RKADK_PARAM_TYPE_VOLUME:
     RKADK_CHECK_EQUAL(pstCommCfg->speaker_volume, *(bool *)pvParam,
@@ -4231,9 +4247,6 @@ RKADK_S32 RKADK_PARAM_GetCommParam(RKADK_PARAM_TYPE_E enParamType,
   RKADK_MUTEX_LOCK(g_stPARAMCtx.mutexLock);
   RKADK_PARAM_COMM_CFG_S *pstCommCfg = &g_stPARAMCtx.stCfg.stCommCfg;
   switch (enParamType) {
-  case RKADK_PARAM_TYPE_REC_MUTE:
-    *(bool *)pvParam = pstCommCfg->rec_mute;
-    break;
   case RKADK_PARAM_TYPE_VOLUME:
     *(RKADK_U32 *)pvParam = pstCommCfg->speaker_volume;
     break;

@@ -220,6 +220,7 @@ int main(int argc, char *argv[]) {
   RKADK_U32 u32AvsBufCnt = 2;
   bool bEnableAudio = true;
   RKADK_U32 u32GetThumbTime = 0;
+  bool bMute = true;
 
 #ifdef ENABLE_EIS
   bool bEnableEis = false;
@@ -698,6 +699,12 @@ record:
       RKADK_PARAM_SetCamParam(s32CamId, RKADK_PARAM_TYPE_ENABLE_AUDIO, &bEnableAudio);
 
       goto record;
+    } else if (strstr(cmd, "unmute")) {
+      bMute = false;
+      RKADK_PARAM_SetCamParam(s32CamId, RKADK_PARAM_TYPE_MUTE, &bMute);
+    } else if (strstr(cmd, "mute")) {
+      bMute = true;
+      RKADK_PARAM_SetCamParam(s32CamId, RKADK_PARAM_TYPE_MUTE, &bMute);
     }
 
     usleep(500000);

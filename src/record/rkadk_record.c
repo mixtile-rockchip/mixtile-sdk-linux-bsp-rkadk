@@ -337,15 +337,23 @@ static void RKADK_RECORD_SetVideoChn(int index, RKADK_U32 u32CamId,
   pstDstVpssChn->s32ChnId = 0; //When vpss is dst, chn is equal to 0
 }
 
-static void RKADK_RECORD_SetAudioChn(MPP_CHN_S *pstAiChn,
+static void RKADK_RECORD_SetAudioChn(RKADK_U32 u32CamId, MPP_CHN_S *pstAiChn,
                                      MPP_CHN_S *pstAencChn) {
+  RKADK_PARAM_SENSOR_CFG_S *pstSensorCfg = NULL;
+
+  pstSensorCfg = RKADK_PARAM_GetSensorCfg(u32CamId);
+  if (!pstSensorCfg) {
+    RKADK_LOGE("RKADK_PARAM_GetSensorCfg failed");
+    return;
+  }
+
   pstAiChn->enModId = RK_ID_AI;
   pstAiChn->s32DevId = 0;
   pstAiChn->s32ChnId = RECORD_AI_CHN;
 
   pstAencChn->enModId = RK_ID_AENC;
   pstAencChn->s32DevId = 0;
-  pstAencChn->s32ChnId = RECORD_AENC_CHN;
+  pstAencChn->s32ChnId = pstSensorCfg->aenc_chn;
 }
 
 static int RKADK_RECORD_SetVideoAttr(int index, RKADK_U32 u32CamId,
@@ -838,13 +846,13 @@ static int RKADK_RECORD_CreateAudioChn(RKADK_U32 u32CamId) {
   AUDIO_SOUND_MODE_E soundMode;
   AIO_ATTR_S stAiAttr;
   AENC_CHN_ATTR_S stAencAttr;
-  RKADK_PARAM_COMM_CFG_S *pstCommCfg = NULL;
+  RKADK_PARAM_SENSOR_CFG_S *pstSensorCfg = NULL;
   RKADK_PARAM_AUDIO_CFG_S *pstAudioParam = NULL;
   int bytes = 2; // if the requirement is 16bit
 
-  pstCommCfg = RKADK_PARAM_GetCommCfg();
-  if (!pstCommCfg) {
-    RKADK_LOGE("RKADK_PARAM_GetCommCfg failed");
+  pstSensorCfg = RKADK_PARAM_GetSensorCfg(u32CamId);
+  if (!pstSensorCfg) {
+    RKADK_LOGE("RKADK_PARAM_GetSensorCfg failed");
     return -1;
   }
 
@@ -907,9 +915,9 @@ static int RKADK_RECORD_CreateAudioChn(RKADK_U32 u32CamId) {
     stAencAttr.stCodecAttr.u32Resv[1] = pstAudioParam->bitrate;
   }
 
-  stAencAttr.stCodecAttr.u32Resv[3] = pstCommCfg->rec_mute;
+  stAencAttr.stCodecAttr.u32Resv[3] = pstSensorCfg->mute;
 
-  ret = RKADK_MPI_AENC_Init(RECORD_AENC_CHN, &stAencAttr);
+  ret = RKADK_MPI_AENC_Init(pstSensorCfg->aenc_chn, &stAencAttr);
   if (ret) {
     RKADK_LOGE("RKADK_MPI_AENC_Init failed(%d)", ret);
     RKADK_MPI_AI_DeInit(0, RECORD_AI_CHN, pstAudioParam->vqe_mode);
@@ -919,9 +927,16 @@ static int RKADK_RECORD_CreateAudioChn(RKADK_U32 u32CamId) {
   return 0;
 }
 
-static int RKADK_RECORD_DestoryAudioChn() {
+static int RKADK_RECORD_DestoryAudioChn(RKADK_U32 u32CamId) {
   int ret;
   RKADK_PARAM_AUDIO_CFG_S *pstAudioParam = NULL;
+  RKADK_PARAM_SENSOR_CFG_S *pstSensorCfg = NULL;
+
+  pstSensorCfg = RKADK_PARAM_GetSensorCfg(u32CamId);
+  if (!pstSensorCfg) {
+    RKADK_LOGE("RKADK_PARAM_GetSensorCfg failed");
+    return -1;
+  }
 
   pstAudioParam = RKADK_PARAM_GetAudioCfg();
   if (!pstAudioParam) {
@@ -929,7 +944,7 @@ static int RKADK_RECORD_DestoryAudioChn() {
     return -1;
   }
 
-  ret = RKADK_MPI_AENC_DeInit(RECORD_AENC_CHN);
+  ret = RKADK_MPI_AENC_DeInit(pstSensorCfg->aenc_chn);
   if (ret) {
     RKADK_LOGE("RKADK_MPI_AENC_DeInit failed(%d)", ret);
     return ret;
@@ -1035,7 +1050,7 @@ static int RKADK_RECORD_BindChn(RKADK_RECORD_ATTR_S *pstRecAttr, RKADK_MW_PTR pR
 
   if (pstRecCfg->record_type == RKADK_REC_TYPE_NORMAL &&
       RKADK_MUXER_EnableAudio(pstRecAttr->s32CamID)) {
-    RKADK_RECORD_SetAudioChn(&stSrcChn, &stDestChn);
+    RKADK_RECORD_SetAudioChn(pstRecAttr->s32CamID, &stSrcChn, &stDestChn);
 
     // Get aenc data
     ret = RKADK_MEDIA_GetAencBuffer(&stDestChn, RKADK_RECORD_AencOutCb, pRecorder);
@@ -1176,7 +1191,7 @@ static int RKADK_RECORD_UnBindChn(RKADK_U32 u32CamId,
 
   if (pstRecorder->enRecType == RKADK_REC_TYPE_NORMAL &&
       RKADK_MUXER_EnableAudio(u32CamId)) {
-    RKADK_RECORD_SetAudioChn(&stSrcChn, &stDestChn);
+    RKADK_RECORD_SetAudioChn(u32CamId, &stSrcChn, &stDestChn);
 
     // Stop get aenc data
     RKADK_MEDIA_StopGetAencBuffer(&stDestChn, RKADK_RECORD_AencOutCb, pstRecorder);
@@ -1708,7 +1723,7 @@ static RKADK_S32 RKADK_RECORD_ResetAudio(RKADK_PARAM_REC_CFG_S *pstRecCfg,
 
   if (pstRecCfg->record_type != RKADK_REC_TYPE_NORMAL &&
       RKADK_MUXER_EnableAudio(pstRecorder->u32CamId)) {
-    RKADK_RECORD_SetAudioChn(&stSrcChn, &stDestChn);
+    RKADK_RECORD_SetAudioChn(pstRecorder->u32CamId, &stSrcChn, &stDestChn);
 
     // Stop get aenc data
     RKADK_MEDIA_StopGetAencBuffer(&stDestChn, RKADK_RECORD_AencOutCb, pstRecorder);
@@ -1722,7 +1737,7 @@ static RKADK_S32 RKADK_RECORD_ResetAudio(RKADK_PARAM_REC_CFG_S *pstRecCfg,
       return ret;
     }
 
-    RKADK_RECORD_DestoryAudioChn();
+    RKADK_RECORD_DestoryAudioChn(pstRecorder->u32CamId);
   } else if (pstRecCfg->record_type == RKADK_REC_TYPE_NORMAL &&
              RKADK_MUXER_EnableAudio(pstRecorder->u32CamId)){
     if (RKADK_RECORD_CreateAudioChn(pstRecorder->u32CamId)) {
@@ -1730,7 +1745,7 @@ static RKADK_S32 RKADK_RECORD_ResetAudio(RKADK_PARAM_REC_CFG_S *pstRecCfg,
       return -1;
     }
 
-    RKADK_RECORD_SetAudioChn(&stSrcChn, &stDestChn);
+    RKADK_RECORD_SetAudioChn(pstRecorder->u32CamId, &stSrcChn, &stDestChn);
 
     // Get aenc data
     RKADK_MEDIA_GetAencBuffer(&stDestChn, RKADK_RECORD_AencOutCb, pstRecorder);
@@ -1740,7 +1755,7 @@ static RKADK_S32 RKADK_RECORD_ResetAudio(RKADK_PARAM_REC_CFG_S *pstRecCfg,
     if (ret) {
       RKADK_LOGE("RKADK_MPI_SYS_Bind failed(%d)", ret);
       RKADK_MEDIA_StopGetAencBuffer(&stDestChn, RKADK_RECORD_AencOutCb, pstRecorder);
-      RKADK_RECORD_DestoryAudioChn();
+      RKADK_RECORD_DestoryAudioChn(pstRecorder->u32CamId);
       return ret;
     }
   }
@@ -1834,7 +1849,7 @@ failed:
   RKADK_RECORD_DestoryVideoChn(pstRecAttr->s32CamID, bUseVpss, NULL, pstRecAttr->stPipAttr);
 
   if (pstRecCfg->record_type == RKADK_REC_TYPE_NORMAL && bEnableAudio)
-    RKADK_RECORD_DestoryAudioChn();
+    RKADK_RECORD_DestoryAudioChn(pstRecAttr->s32CamID);
 
   return -1;
 }
@@ -1885,7 +1900,7 @@ RKADK_S32 RKADK_RECORD_Destroy(RKADK_MW_PTR pRecorder) {
 
   if (stRecorder->enRecType == RKADK_REC_TYPE_NORMAL &&
       RKADK_MUXER_EnableAudio(u32CamId)) {
-    ret = RKADK_RECORD_DestoryAudioChn();
+    ret = RKADK_RECORD_DestoryAudioChn(u32CamId);
     if (ret) {
       RKADK_LOGE("RKADK_RECORD_DestoryAudioChn failed, ret = %d", ret);
       return ret;
@@ -2089,7 +2104,17 @@ RKADK_RECORD_ManualSplit(RKADK_MW_PTR pRecorder,
   return RKADK_MUXER_ManualSplit(pRecorder, pstSplitAttr);
 }
 
-RKADK_S32 RKADK_RECORD_GetAencChn() { return RECORD_AENC_CHN; }
+RKADK_S32 RKADK_RECORD_GetAencChn(RKADK_U32 u32CamId) {
+  RKADK_PARAM_SENSOR_CFG_S *pstSensorCfg = NULL;
+
+  pstSensorCfg = RKADK_PARAM_GetSensorCfg(u32CamId);
+  if (!pstSensorCfg) {
+    RKADK_LOGE("RKADK_PARAM_GetSensorCfg failed");
+    return -1;
+  }
+
+  return pstSensorCfg->aenc_chn;
+}
 
 RKADK_S32 RKADK_RECORD_ToggleMirror(RKADK_MW_PTR pRecorder,
                                     RKADK_STREAM_TYPE_E enStrmType,

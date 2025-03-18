@@ -835,6 +835,13 @@ static RKADK_S32 RKADK_STREAM_SetAencConfig(RKADK_U32 u32CamId,
                                             STREAM_AUDIO_HANDLE_S *pstHandle,
                                             AENC_CHN_ATTR_S *pstAencAttr) {
   RKADK_PARAM_AUDIO_CFG_S *pstAudioParam = NULL;
+  RKADK_PARAM_SENSOR_CFG_S *pstSensorCfg = NULL;
+
+  pstSensorCfg = RKADK_PARAM_GetSensorCfg(u32CamId);
+  if (!pstSensorCfg) {
+    RKADK_LOGE("RKADK_PARAM_GetSensorCfg failed");
+    return -1;
+  }
 
   RKADK_CHECK_POINTER(pstHandle, RKADK_FAILURE);
   RKADK_CHECK_POINTER(pstAencAttr, RKADK_FAILURE);
@@ -864,7 +871,7 @@ static RKADK_S32 RKADK_STREAM_SetAencConfig(RKADK_U32 u32CamId,
 
   pstHandle->stAencChn.enModId = RK_ID_AENC;
   pstHandle->stAencChn.s32DevId = 0;
-  pstHandle->stAencChn.s32ChnId = PREVIEW_AENC_CHN;
+  pstHandle->stAencChn.s32ChnId = pstSensorCfg->aenc_chn;
   return 0;
 }
 

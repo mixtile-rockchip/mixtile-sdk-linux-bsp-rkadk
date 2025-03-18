@@ -58,7 +58,6 @@ static void SetCommCfg() {
 
   memset(&stParamCommCfg, 0, sizeof(RKADK_PARAM_COMM_CFG_S));
   stParamCommCfg.sensor_count = 1;
-  stParamCommCfg.rec_mute = false;
   stParamCommCfg.speaker_volume = 100;
   stParamCommCfg.mic_volume = 100;
   stParamCommCfg.vpss_devcie = 1;
@@ -80,6 +79,7 @@ static void SetSensorCfg() {
   stSensorCfg.mirror = false;
   stSensorCfg.enable_wrap = false;
   stSensorCfg.wrap_buf_line = SENSOR_MAX_HEIGHT / 4;
+  stSensorCfg.mute = false;
 
   memset(sensorPath, 0, RKADK_PATH_LEN);
   sprintf(sensorPath, "%s_%d.ini", RKADK_PARAM_PATH_SENSOR_PREFIX, 0);

@@ -150,7 +150,7 @@ RKADK_S32 RKADK_RECORD_ManualSplit(RKADK_MW_PTR pRecorder,
  * @return aenc chn id success
  * @return -1 failure
  */
-RKADK_S32 RKADK_RECORD_GetAencChn();
+RKADK_S32 RKADK_RECORD_GetAencChn(RKADK_U32 u32CamId);
 
 /**
  * @brief toggle mirror implemented by VPSS

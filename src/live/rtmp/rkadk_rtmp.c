@@ -32,14 +32,22 @@ typedef struct {
   AudioParam stAudio;
 } RKADK_RTMP_HANDLE_S;
 
-static void RKADK_RTMP_AudioSetChn(MPP_CHN_S *pstAiChn, MPP_CHN_S *pstAencChn) {
+static void RKADK_RTMP_AudioSetChn(RKADK_U32 u32CamId, MPP_CHN_S *pstAiChn, MPP_CHN_S *pstAencChn) {
+  RKADK_PARAM_SENSOR_CFG_S *pstSensorCfg = NULL;
+
+  pstSensorCfg = RKADK_PARAM_GetSensorCfg(u32CamId);
+  if (!pstSensorCfg) {
+    RKADK_LOGE("RKADK_PARAM_GetSensorCfg failed");
+    return;
+  }
+
   pstAiChn->enModId = RK_ID_AI;
   pstAiChn->s32DevId = 0;
   pstAiChn->s32ChnId = LIVE_AI_CHN;
 
   pstAencChn->enModId = RK_ID_AENC;
   pstAencChn->s32DevId = 0;
-  pstAencChn->s32ChnId = LIVE_AENC_CHN;
+  pstAencChn->s32ChnId = pstSensorCfg->aenc_chn;
 }
 
 static RKADK_S32 RKADK_RTMP_SetAiAttr(AIO_ATTR_S *pstAiAttr,
@@ -659,7 +667,7 @@ RKADK_S32 RKADK_RTMP_Init(RKADK_U32 u32CamId, const char *path,
   }
 
   if (bEnableAudio) {
-    RKADK_RTMP_AudioSetChn(&stAiChn, &stAencChn);
+    RKADK_RTMP_AudioSetChn(u32CamId, &stAiChn, &stAencChn);
     ret = RKADK_RTMP_EnableAudio(u32CamId, stAiChn, stAencChn, pstAudioParam);
     if (ret) {
       RKADK_LOGE("RKADK_RTMP_EnableAudio failed[%d]", ret);
@@ -768,8 +776,7 @@ RKADK_S32 RKADK_RTMP_DeInit(RKADK_MW_PTR pHandle) {
     return ret;
   }
 
-  bDisableAudio =
-      pstAudioParam->codec_type == RKADK_CODEC_TYPE_ACC ? true : false;
+  bDisableAudio = pstAudioParam->codec_type == RKADK_CODEC_TYPE_ACC ? true : false;
 
   RKADK_RTMP_SetVideoChn(pstLiveCfg, pstHandle->u32CamId, &stViChn, &stVencChn,
                          &stSrcVpssChn, &stDstVpssChn);
@@ -779,7 +786,7 @@ RKADK_S32 RKADK_RTMP_DeInit(RKADK_MW_PTR pHandle) {
 
    // Stop get aenc data
   if (bDisableAudio) {
-    RKADK_RTMP_AudioSetChn(&stAiChn, &stAencChn);
+    RKADK_RTMP_AudioSetChn(pstHandle->u32CamId, &stAiChn, &stAencChn);
     RKADK_MEDIA_StopGetAencBuffer(&stAencChn, RKADK_RTMP_AencOutCb, pstHandle);
   }
 
@@ -833,7 +840,7 @@ RKADK_S32 RKADK_RTMP_DeInit(RKADK_MW_PTR pHandle) {
 
   // Disable Audio
   if (bDisableAudio) {
-    RKADK_RTMP_AudioSetChn(&stAiChn, &stAencChn);
+    RKADK_RTMP_AudioSetChn(pstHandle->u32CamId, &stAiChn, &stAencChn);
     ret = RKADK_RTMP_DisableAudio(stAiChn, stAencChn, pstAudioParam);
     if (ret) {
       RKADK_LOGE("RKADK_RTMP_DisableAudio failed(%d)", ret);

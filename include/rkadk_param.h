@@ -78,13 +78,8 @@ extern "C" {
 #define THUMB_VPSS_CHN 0
 
 #define RECORD_AI_CHN 0
-#define RECORD_AENC_CHN 0
-
 #define PREVIEW_AI_CHN RECORD_AI_CHN
-#define PREVIEW_AENC_CHN RECORD_AENC_CHN
-
 #define LIVE_AI_CHN RECORD_AI_CHN
-#define LIVE_AENC_CHN RECORD_AENC_CHN
 
 /* vo default parameters */
 #define VO_DEVICE 0
@@ -195,6 +190,7 @@ typedef enum {
   RKADK_PARAM_TYPE_INPUT_FMT,       /* set vi input format */
   RKADK_PARAM_TYPE_INPUT_BUFCNT,    /* set vi input format */
   RKADK_PARAM_TYPE_ENABLE_AUDIO,    /* enable record audio */
+  RKADK_PARAM_TYPE_MUTE,            /* mute specifies sensor, bool */
 
   // COMM Dependent Param
   RKADK_PARAM_TYPE_REC_MUTE,        /* record audio mute, bool */
@@ -262,7 +258,6 @@ typedef struct tagRKADK_PARAM_VI_CFG_S {
 
 typedef struct tagRKADK_PARAM_COMM_CFG_S {
   RKADK_U32 sensor_count;
-  bool rec_mute;          /* false:disable record audio, true:enable */
   RKADK_U32 speaker_volume; /* speaker volume, [0,100] */
   RKADK_U32 mic_volume;     /* mic input volume, [0,100] */
   RKADK_U32 vpss_devcie; /* 0: GPU device, 1: RGA device */
@@ -281,6 +276,9 @@ typedef struct tagRKADK_PARAM_SENSOR_CFG_S {
   RKADK_U32 wdr;      /* WDR level, [0,10] */
   RKADK_U32 hdr;      /* hdr, [0: normal, 1: HDR2, 2: HDR3] */
   RKADK_U32 antifog;  /* antifog value, [0,10] */
+
+  RKADK_U32 aenc_chn;
+  bool mute;
 } RKADK_PARAM_SENSOR_CFG_S;
 
 typedef struct tagRKADK_PARAM_AUDIO_CFG_S {

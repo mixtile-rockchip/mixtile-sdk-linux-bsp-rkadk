@@ -59,7 +59,6 @@ static RKADK_SI_CONFIG_MAP_S g_stVersionMapTable[] = {
 /* common map table */
 static RKADK_SI_CONFIG_MAP_S g_stCommCfgMapTable[] = {
     DEFINE_MAP(common, tagRKADK_PARAM_COMM_CFG_S, int_e, sensor_count),
-    DEFINE_MAP(common, tagRKADK_PARAM_COMM_CFG_S, bool_e, rec_mute),
     DEFINE_MAP(common, tagRKADK_PARAM_COMM_CFG_S, int_e, speaker_volume),
     DEFINE_MAP(common, tagRKADK_PARAM_COMM_CFG_S, int_e, mic_volume),
     DEFINE_MAP(common, tagRKADK_PARAM_COMM_CFG_S, int_e, vpss_devcie),
@@ -94,6 +93,8 @@ static RKADK_SI_CONFIG_MAP_S g_stSensorCfgMapTable[] = {
     DEFINE_MAP(sensor, tagRKADK_PARAM_SENSOR_CFG_S, int_e, wdr),
     DEFINE_MAP(sensor, tagRKADK_PARAM_SENSOR_CFG_S, int_e, hdr),
     DEFINE_MAP(sensor, tagRKADK_PARAM_SENSOR_CFG_S, int_e, antifog),
+    DEFINE_MAP(sensor, tagRKADK_PARAM_SENSOR_CFG_S, int_e, aenc_chn),
+    DEFINE_MAP(sensor, tagRKADK_PARAM_SENSOR_CFG_S, bool_e, mute),
 };
 
 /* record map table */
