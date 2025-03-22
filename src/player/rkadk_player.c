@@ -1115,6 +1115,7 @@ static RKADK_S32 RKADK_PLAYER_SendVoFrame(RKADK_PLAYER_HANDLE_S *pstPlayer, VIDE
 
   RKADK_CHECK_POINTER(pstPlayer, RKADK_FAILURE);
   RKADK_CHECK_POINTER(sFrame, RKADK_FAILURE);
+  RKADK_CHECK_POINTER(sFrame->stVFrame.pMbBlk, RKADK_FAILURE);
 
   ret = RK_MPI_SYS_MmzFlushCache(sFrame->stVFrame.pMbBlk, false);
   if (ret != RK_SUCCESS)
@@ -1123,12 +1124,18 @@ static RKADK_S32 RKADK_PLAYER_SendVoFrame(RKADK_PLAYER_HANDLE_S *pstPlayer, VIDE
   // save snapshot frame info
   if (pstPlayer->stSnapshotParam.pfnDataCallback) {
     pthread_mutex_lock(&pstPlayer->stSnapshotParam.mutex);
+    if (pstPlayer->stSnapshotParam.stFrame.u32Width && pstPlayer->stSnapshotParam.stFrame.u32Height
+      && pstPlayer->stSnapshotParam.stFrame.pMbBlk) {
+      RK_MPI_MB_ReleaseMB(pstPlayer->stSnapshotParam.stFrame.pMbBlk);
+      memset(&pstPlayer->stSnapshotParam.stFrame, 0, sizeof(PLAYER_SNAPSHOT_FRAME_S));
+    }
     pstPlayer->stSnapshotParam.stFrame.u32Width = sFrame->stVFrame.u32Width;
     pstPlayer->stSnapshotParam.stFrame.u32Height = sFrame->stVFrame.u32Height;
     pstPlayer->stSnapshotParam.stFrame.u32VirWidth = sFrame->stVFrame.u32VirWidth;
     pstPlayer->stSnapshotParam.stFrame.u32VirHeight = sFrame->stVFrame.u32VirHeight;
     pstPlayer->stSnapshotParam.stFrame.pMbBlk = sFrame->stVFrame.pMbBlk;
     pstPlayer->stSnapshotParam.stFrame.enPixelFormat = sFrame->stVFrame.enPixelFormat;
+    RK_MPI_MB_AddUserCnt(pstPlayer->stSnapshotParam.stFrame.pMbBlk);
     pthread_mutex_unlock(&pstPlayer->stSnapshotParam.mutex);
   }
 
@@ -1325,6 +1332,12 @@ static void SendVideoData(RKADK_VOID *ptr) {
       rkos_msleep(1);
 #endif
     }
+  }
+
+  if (pstPlayer->stSnapshotParam.stFrame.u32Width && pstPlayer->stSnapshotParam.stFrame.u32Height
+    && pstPlayer->stSnapshotParam.stFrame.pMbBlk) {
+    RK_MPI_MB_ReleaseMB(pstPlayer->stSnapshotParam.stFrame.pMbBlk);
+    memset(&pstPlayer->stSnapshotParam.stFrame, 0, sizeof(PLAYER_SNAPSHOT_FRAME_S));
   }
 
   return;
@@ -1835,6 +1848,12 @@ __GETVDEC:
       rkos_msleep(1);
 #endif
     }
+  }
+
+  if (pstPlayer->stSnapshotParam.stFrame.u32Width && pstPlayer->stSnapshotParam.stFrame.u32Height
+    && pstPlayer->stSnapshotParam.stFrame.pMbBlk) {
+    RK_MPI_MB_ReleaseMB(pstPlayer->stSnapshotParam.stFrame.pMbBlk);
+    memset(&pstPlayer->stSnapshotParam.stFrame, 0, sizeof(PLAYER_SNAPSHOT_FRAME_S));
   }
 
   RK_MPI_MB_ReleaseMB(stFrmCache.pMbBlk);
