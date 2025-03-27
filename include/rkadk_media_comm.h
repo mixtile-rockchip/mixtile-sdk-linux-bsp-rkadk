@@ -38,7 +38,7 @@ extern "C" {
 #include "rk_mpi_vdec.h"
 #include "rk_mpi_avs.h"
 
-#if defined(RV1106_1103) || defined(RV1103B)
+#if defined(RV1106_1103) || defined(RV1103B) || defined(RV1126B)
 #include "rk_mpi_amix.h"
 #endif
 

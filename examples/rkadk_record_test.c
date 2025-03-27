@@ -502,7 +502,7 @@ record:
 
       ret = RKADK_RECORD_Reset(&pRecorder);
       if (ret < 0) {
-#if !defined(RV1106_1103) && !defined(RV1103B)
+#if !defined(RV1106_1103) && !defined(RV1103B) && !defined(RV1126B)
         RKADK_RECORD_Stop(pRecorder);
         RKADK_RECORD_Destroy(pRecorder);
         pRecorder = NULL;
@@ -523,7 +523,7 @@ record:
 
       ret = RKADK_RECORD_Reset(&pRecorder);
       if (ret < 0) {
-#if !defined(RV1106_1103) && !defined(RV1103B)
+#if !defined(RV1106_1103) && !defined(RV1103B) && !defined(RV1126B)
         RKADK_RECORD_Stop(pRecorder);
         RKADK_RECORD_Destroy(pRecorder);
         pRecorder = NULL;
@@ -539,7 +539,7 @@ record:
       RKADK_PARAM_SetCamParam(s32CamId, RKADK_PARAM_TYPE_RES, &type);
       ret = RKADK_RECORD_Reset(&pRecorder);
       if (ret < 0) {
-#if !defined(RV1106_1103) && !defined(RV1103B)
+#if !defined(RV1106_1103) && !defined(RV1103B) && !defined(RV1126B)
         RKADK_RECORD_Stop(pRecorder);
         RKADK_RECORD_Destroy(pRecorder);
         pRecorder = NULL;
@@ -555,7 +555,7 @@ record:
       RKADK_PARAM_SetCamParam(s32CamId, RKADK_PARAM_TYPE_RES, &type);
       ret = RKADK_RECORD_Reset(&pRecorder);
       if (ret < 0) {
-#if !defined(RV1106_1103) && !defined(RV1103B)
+#if !defined(RV1106_1103) && !defined(RV1103B) && !defined(RV1126B)
         RKADK_RECORD_Stop(pRecorder);
         RKADK_RECORD_Destroy(pRecorder);
         pRecorder = NULL;

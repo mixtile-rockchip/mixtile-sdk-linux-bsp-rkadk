@@ -91,7 +91,8 @@ endif()
 
 if(ENABLE_STORAGE)
 	target_link_libraries(rkadk rkfsmk)
-	if(${RKADK_CHIP} STREQUAL "rv1106" OR ${RKADK_CHIP} STREQUAL "rv1103b" OR ${RKADK_CHIP} STREQUAL "rv1126")
+	# only uclibc over link iconv
+	if(${RKADK_CHIP} STREQUAL "rv1106" OR ${RKADK_CHIP} STREQUAL "rv1103b")
                 target_link_libraries(rkadk iconv)
         endif()
 endif()
@@ -134,7 +135,8 @@ endif()
 
 if(ENABLE_STORAGE)
 	target_link_libraries(rkadk_static rkfsmk)
-	if(${RKADK_CHIP} STREQUAL "rv1106" OR ${RKADK_CHIP} STREQUAL "rv1103b" OR ${RKADK_CHIP} STREQUAL "rv1126")
+	# only uclibc over link iconv
+	if(${RKADK_CHIP} STREQUAL "rv1106" OR ${RKADK_CHIP} STREQUAL "rv1103b")
 		target_link_libraries(rkadk_static iconv)
 	endif()
 endif()

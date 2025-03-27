@@ -296,7 +296,7 @@ rtsp:
       RKADK_PARAM_SetCamParam(u32CamId, RKADK_PARAM_TYPE_STREAM_RES, &stResCfg);
       ret = RKADK_RTSP_VideoReset(pHandle);
       if (ret < 0) {
-#if !defined(RV1106_1103) && !defined(RV1103B)
+#if !defined(RV1106_1103) && !defined(RV1103B) && !defined(RV1126B)
         RKADK_RTSP_Stop(pHandle);
         RKADK_RTSP_DeInit(pHandle);
         pHandle = NULL;
@@ -313,7 +313,7 @@ rtsp:
       RKADK_PARAM_SetCamParam(u32CamId, RKADK_PARAM_TYPE_STREAM_RES, &stResCfg);
       ret = RKADK_RTSP_VideoReset(pHandle);
       if (ret < 0) {
-#if !defined(RV1106_1103) && !defined(RV1103B)
+#if !defined(RV1106_1103) && !defined(RV1103B) && !defined(RV1126B)
         RKADK_RTSP_Stop(pHandle);
         RKADK_RTSP_DeInit(pHandle);
         pHandle = NULL;

@@ -48,7 +48,7 @@ extern "C" {
 #define DEF_WIDTH_VI_2 1280
 #define DEF_HEIGHT_VI_2 720
 
-#elif RK3576
+#elif defined(RK3576) || defined(RV1126B)
 // rkisp_mainpath rkisp_selfpath
 #define RKADK_ISPP_VI_NODE_CNT 2
 

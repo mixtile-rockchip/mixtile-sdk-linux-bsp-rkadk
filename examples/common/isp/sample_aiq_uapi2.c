@@ -118,7 +118,7 @@ static int SAMPLE_ISP_Init(RKADK_U32 u32CamId, SAMPLE_ISP_PARAM stIspParam) {
     return ret;
   }
 
-#if defined(RV1106_1103)
+#ifdef RV1106_1103
   rk_aiq_tb_info_t tb_info;
   memset(&tb_info, 0, sizeof(rk_aiq_tb_info_t));
   tb_info.magic = sizeof(rk_aiq_tb_info_t) - 2;
@@ -185,7 +185,7 @@ static int SAMPLE_ISP_Run(RKADK_U32 u32CamId, rk_aiq_working_mode_t WDRMode) {
   return 0;
 }
 
-#if defined(RV1106_1103) || defined(RV1103B)
+#ifdef RV1106_1103
 int SAMPLE_ISP_SET_FrameRate(RKADK_U32 u32CamId, RKADK_U32 uFps) {
   int ret = 0;
   Uapi_ExpSwAttrV2_t expSwAttr;
@@ -347,7 +347,7 @@ int SAMPLE_ISP_GetAINrParams(RKADK_U32 u32CamId, rk_ainr_param *param) {
   return 0;
 }
 
-#if defined(RV1106_1103) || defined(RV1103B) || defined(RV1126_1109)
+#if defined(RV1106_1103) || defined(RV1126_1109)
 int SAMPLE_ISP_UpdateIq(RKADK_U32 u32CamId, char *iqfile) {
   int ret = 0;
 

@@ -30,7 +30,7 @@
 #define RKADK_ALIGN(x, a)         (((x) + (a) - 1) & ~((a) - 1))
 #define RKADK_RECORD_AVS_PIPE_NUM 2
 
-#if defined(RV1106_1103) || defined(RV1103B) || defined(RV1126)
+#if defined(RV1106_1103) || defined(RV1103B) || defined(RV1126_1109)
 #define RKADK_AVS_WIDTH_ALIGN 4
 #define RKADK_AVS_HEIGHT_ALIGN 2
 #else
@@ -1990,7 +1990,7 @@ static int RKADK_RECORD_ResetCheck(RKADK_U32 u32CamId,
         return -1;
       }
 
-#if !defined(RV1106_1103) && !defined(RV1103B)
+#if !defined(RV1106_1103) && !defined(RV1103B) && !defined(RV1126B)
       RKADK_LOGE("nonsupport dynamic setting resolution");
       return -1;
 #endif
@@ -1999,7 +1999,7 @@ static int RKADK_RECORD_ResetCheck(RKADK_U32 u32CamId,
     enType = RKADK_MEDIA_GetRkCodecType(pstRecCfg->attribute[index].codec_type);
     if (stVencAttr.stVencAttr.enType != enType) {
 #if !defined(RV1106_1103) && !defined(RV1103B)
-      RKADK_LOGD("rv1126/1109 nonsupport dynamic setting code type, Old type [%d], new type [%d]",
+      RKADK_LOGD("only rv1106/rv1103b support dynamic setting code type, Old type [%d], new type [%d]",
                 stVencAttr.stVencAttr.enType, enType);
       return -1;
 #else

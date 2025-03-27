@@ -62,7 +62,7 @@ static void print_usage(const RKADK_CHAR *name) {
   printf("\t-v: video enable, Default: disable\n");
   printf("\t-s: vo layer splice mode, option: 0(RGA), 1(GPU), 2(ByPass); Default: 0\n");
   printf("\t-P: display pixel type, option: 0(RGB888), 1(NV12), 2(RGB565), 3(RGB444); Default: 0\n");
-  printf("\t-I: Type of a VO interface, option: 0(DEFAILT), 1(MIPI), 2(LCD); Default: 1106: 0, other chip: 1\n");
+  printf("\t-I: Type of a VO interface, option: 0(DEFAILT), 1(MIPI), 2(LCD); Default: RV1106/RK3506: 0, other chip: 1\n");
   printf("\t-F: vo display framerete, Default: 30\n");
   printf("\t-t: rtsp transport protocol, option: 0(udp), 1(tcp); Default: udp\n");
   printf("\t-b: Black Backgound enable, Default: disable\n");
@@ -76,7 +76,7 @@ static void print_usage(const RKADK_CHAR *name) {
   printf("\t-D: enable third-party demuxer, Default: disable\n");
   printf("\t-A: adec buffer len, Default: 4\n");
   printf("\t-M: vdec decode mode, option: 0(frame mode), 1(stream mode), 2(send frame decode slice), 3(send slice decode slice), Default: 0\n");
-  printf("\t-C: Ao sound card name, Default: RV1106/RV1103/RK3506 = hw:0,0, other chip = default\n");
+  printf("\t-C: Ao sound card name, Default: RV1106/RV1103B/RK3506/RV1126B = hw:0,0, other chip = default\n");
   printf("\t-V: ao volume, Default: 70\n");
   printf("\t-A: ao sound card samplerate, Default: 16000\n");
   printf("\t-N: ao sound card channel index, Default: 0\n");
@@ -133,7 +133,7 @@ void param_init(RKADK_PLAYER_FRAME_INFO_S *pstFrmInfo) {
 
   memset(pstFrmInfo, 0, sizeof(RKADK_PLAYER_FRAME_INFO_S));
 #ifndef OS_RTT
-#ifdef RK3576
+#if defined(RK3576) || defined(RV1126B)
   pstFrmInfo->u32DispWidth = 1080;
   pstFrmInfo->u32DispHeight = 1920;
 #else
@@ -419,7 +419,7 @@ int main(int argc, char *argv[]) {
   memset(&stPlayCfg, 0, sizeof(RKADK_PLAYER_CFG_S));
   param_init(&stPlayCfg.stFrmInfo);
 
-#if defined(RK3506) || defined(RV1106_1103) || defined(RV1103B)
+#if defined(RK3506) || defined(RV1106_1103) || defined(RV1103B) || defined(RV1126B)
   stPlayCfg.stAudioCfg.pSoundCard = "hw:0,0";
 #else
   stPlayCfg.stAudioCfg.pSoundCard = "default";

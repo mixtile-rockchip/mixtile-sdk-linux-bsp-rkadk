@@ -45,8 +45,8 @@ static void print_usage(const RKADK_CHAR *name) {
          "without this option aiq should run in other application\n");
   printf("\t-I: camera id, Default 0\n");
   printf("\t-p: param ini directory path, Default:/data/rkadk\n");
-  printf("\t-W: display width, default rk3576 = 1080, other chip = 720\n");
-  printf("\t-H: display height, default rk3576 = 1920, other chip = 1280\n");
+  printf("\t-W: display width, default rk3576/rv1126b = 1080, other chip = 720\n");
+  printf("\t-H: display height, default rk3576/rv1126b = 1920, other chip = 1280\n");
   printf("\t-f: display pixel format, option: 0(RGB888), 1(NV12), 2(RGB565), 3(RGB444); Default: 0\n");
   printf("\t-l: ui vo layer id, Default: rk3576 = 5, other chip = 0\n");
   printf("\t-d: ui vo device id, Default: rk3576 = 1, other chip = 0\n");
@@ -82,14 +82,17 @@ int main(int argc, char *argv[]) {
 
   memset(&stUiAttr, 0, sizeof(RKADK_UI_ATTR_S));
 
-#ifdef RK3576
+#if defined(RK3576) || defined(RV1126B)
   u32Width = 1080;
   u32Height = 1920;
-  stUiAttr.u32VoDev = 1;
-  stUiAttr.u32VoLay = 5;
 #else
   u32Width = 720;
   u32Height = 1280;
+#endif
+
+#ifdef RK3576
+  stUiAttr.u32VoDev = 1;
+  stUiAttr.u32VoLay = 5;
 #endif
 
   while ((c = getopt(argc, argv, optstr)) != -1) {

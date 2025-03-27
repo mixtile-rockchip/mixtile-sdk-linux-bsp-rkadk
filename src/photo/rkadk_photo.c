@@ -895,7 +895,7 @@ static bool RKADK_PHOTO_IsUseVpss(RKADK_U32 u32CamId,
     return true;
   }
 
-#if !defined(RV1106_1103) && !defined(RV1103B)
+#ifdef RV1126_1109
   if (pstPhotoCfg->vi_attr.stChnAttr.enPixelFormat == RK_FMT_YUV422SP) {
     if (u32VpssBufCnt)
       *u32VpssBufCnt = 1;
@@ -1825,7 +1825,7 @@ RKADK_S32 RKADK_PHOTO_Reset(RKADK_MW_PTR *pHandle) {
   pstHandle = (RKADK_PHOTO_HANDLE_S *)*pHandle;
   RKADK_CHECK_CAMERAID(pstHandle->u32CamId, RKADK_FAILURE);
 
-#if !defined(RV1106_1103) && !defined(RV1103B)
+#if !defined(RV1106_1103) && !defined(RV1103B) && !defined(RV1126B)
   RKADK_LOGE("nonsupport dynamic setting resolution, please recreate!");
   return -1;
 #endif

@@ -269,7 +269,7 @@ stream:
       RKADK_PARAM_SetCamParam(u32CamId, RKADK_PARAM_TYPE_STREAM_RES, &stResCfg);
       ret = RKADK_STREAM_VideoReset(pHandle);
       if (ret < 0) {
-#if !defined(RV1106_1103) && !defined(RV1103B)
+#if !defined(RV1106_1103) && !defined(RV1103B) && !defined(RV1126B)
         RKADK_STREAM_VencStop(pHandle);
         RKADK_STREAM_VideoDeInit(pHandle);
         pHandle = NULL;
@@ -286,7 +286,7 @@ stream:
       RKADK_PARAM_SetCamParam(u32CamId, RKADK_PARAM_TYPE_STREAM_RES, &stResCfg);
       ret = RKADK_STREAM_VideoReset(pHandle);
       if (ret < 0) {
-#if !defined(RV1106_1103) && !defined(RV1103B)
+#if !defined(RV1106_1103) && !defined(RV1103B) && !defined(RV1126B)
         RKADK_STREAM_VencStop(pHandle);
         RKADK_STREAM_VideoDeInit(pHandle);
         pHandle = NULL;

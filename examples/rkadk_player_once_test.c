@@ -59,14 +59,14 @@ static void print_usage(const RKADK_CHAR *name) {
   printf("\t-v: video enable, Default: disable\n");
   printf("\t-s: vo layer splice mode, option: 0(RGA), 1(GPU), 2(ByPass); Default: 0\n");
   printf("\t-P: display pixel type, option: 0(RGB888), 1(NV12), 2(RGB565), 3(RGB444); Default: 0\n");
-  printf("\t-I: Type of a VO interface, option: 0(DEFAILT), 1(MIPI), 2(LCD); Default: 1106: 0, other chip: 1\n");
+  printf("\t-I: Type of a VO interface, option: 0(DEFAILT), 1(MIPI), 2(LCD); Default: RV1106/RK3506: 0, other chip: 1\n");
   printf("\t-F: vo display framerete, Default: 30\n");
   printf("\t-b: Black Backgound enable, Default: disable\n");
   printf("\t-l: vo layer id, Default: 0\n");
   printf("\t-O: Vdec output buffer count, Default: 3\n");
   printf("\t-S: Vdec stream(input) buffer count, Default: 3\n");
   printf("\t-w: Vdec waterline(frames), Default: 0\n");
-  printf("\t-C: Ao sound card name, Default: RV1106/RV1103/RK3506 = hw:0,0, other chip = default\n");
+  printf("\t-C: Ao sound card name, Default: RV1106/RV1103B/RK3506/RV1126B = hw:0,0, other chip = default\n");
   printf("\t-h: help\n");
 }
 
@@ -179,7 +179,7 @@ int main(int argc, char *argv[]) {
   memset(&stPlayCfg, 0, sizeof(RKADK_PLAYER_CFG_S));
   param_init(&stPlayCfg.stFrmInfo);
 
-#if defined(RK3506) || defined(RV1106_1103)
+#if defined(RK3506) || defined(RV1106_1103) || defined(RV1126B)
   stPlayCfg.stAudioCfg.pSoundCard = "hw:0,0";
 #else
   stPlayCfg.stAudioCfg.pSoundCard = "default";

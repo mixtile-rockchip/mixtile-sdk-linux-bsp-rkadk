@@ -524,6 +524,12 @@ RKADK_S32 RKADK_DISP_SetAttr(RKADK_U32 u32CamId, RKADK_DISP_ATTR_S *pstAttr) {
     return ret;
   }
 
+  ret = RK_MPI_VO_SetLayerFlush(pstDispCfg->vo_layer);
+  if (ret) {
+    RKADK_LOGE("flush vo [layer: %d, chn: %d] failed!, ret: %x", pstDispCfg->vo_layer, ret);
+    return ret;
+  }
+
   RKADK_LOGD("Set attr vpss rect: [%d, %d, %d, %d], vo rect: [%d, %d, %d, %d]",
               pstAttr->stVpssCropRect.u32X, pstAttr->stVpssCropRect.u32Y,
               pstAttr->stVpssCropRect.u32Width, pstAttr->stVpssCropRect.u32Height,
