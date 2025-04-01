@@ -23,6 +23,24 @@
 #endif
 
 #ifdef JPEG_SLICE
+enum ScalerFormat_e RKADK_ScalerGetFormat(RKADK_FORMAT_E format) {
+    enum ScalerFormat_e enFormat = SCALER_FMT_YUV420SP;
+
+    switch (format) {
+        case RKADK_FMT_YUV420SP:
+            enFormat = SCALER_FMT_YUV420SP;
+            break;
+        case RKADK_FMT_YUV422SP:
+            enFormat = SCALER_FMT_YUV422SP;
+            break;
+        default:
+            RKADK_LOGE("Unsupported format[%d], default to SCALER_FMT_YUV420SP", format);
+            break;
+    }
+
+    return enFormat;
+}
+
 RKADK_S32 RKADK_ScalerInit(void **pCtx, RKADK_S32 cores) {
     if (*pCtx) {
         RKADK_LOGE("ctx has been created");
@@ -35,49 +53,49 @@ RKADK_S32 RKADK_ScalerInit(void **pCtx, RKADK_S32 cores) {
 RKADK_S32 RKADK_ScalerProcessor(RKADK_SCALER_PARAMS *pScalerParams) {
     RkScalerContext context = NULL;
     RkScalerParams scalerParam;
-    RK_U32 format;
-
-    if (!pScalerParams)
-        return RKADK_FAILURE;
 
     context = (RkScalerContext)pScalerParams->context;
-    if (!context)
+    if (!context) {
+        RKADK_LOGE("context is NULL");
         return RKADK_FAILURE;
+    }
 
-    if (pScalerParams->format == RKADK_SCALER_FMT_YUV420SP)
-        format = SCALER_FMT_YUV420SP;
-    else if (pScalerParams->format == RKADK_SCALER_FMT_YUV422SP)
-        format = SCALER_FMT_YUV422SP;
-    else {
-        RKADK_LOGE("Unsupported format[%d]", pScalerParams->format);
+    if (!pScalerParams) {
+        RKADK_LOGE("pScalerParams is NULL");
+        return RKADK_FAILURE;
+    }
+
+    if (RKADK_SCALER_MAX_YUV_PLANE_NUM != RKSCALER_MAX_YUV_PLANE_NUM) {
+        RKADK_LOGE("RKADK_SCALER_MAX_YUV_PLANE_NUM[%d] != RKSCALER_MAX_YUV_PLANE_NUM[%d]", RKADK_SCALER_MAX_YUV_PLANE_NUM, RKSCALER_MAX_YUV_PLANE_NUM);
+        return RKADK_FAILURE;
+    }
+
+    if (pScalerParams->nCores > RKADK_SCALER_MAX_CORE_NUM) {
+        RKADK_LOGE("nCores[%d] > RKADK_SCALER_MAX_CORE_NUM[%d]", pScalerParams->nCores, RKADK_SCALER_MAX_CORE_NUM);
         return RKADK_FAILURE;
     }
 
     memset(&scalerParam, 0, sizeof(RkScalerParams));
-    scalerParam.nMethodLuma = SCALER_METHOD_BILINEAR;
-    scalerParam.nMethodChrm = SCALER_METHOD_NEAREST;
-    scalerParam.nCores = 1;
+    scalerParam.nMethodLuma = (RK_U32)pScalerParams->nMethodLuma;
+    scalerParam.nMethodChrm = (RK_U32)pScalerParams->nMethodChrm;
+    scalerParam.nCores = (RK_U32)pScalerParams->nCores;
     scalerParam.nCallCnt = (RK_U32)pScalerParams->nCallCnt;
-    scalerParam.nSrcFmt = format;
+    scalerParam.nSrcFmt = RKADK_ScalerGetFormat(pScalerParams->nSrcFmt);
     scalerParam.nSrcWid = (RK_U32)pScalerParams->nSrcWid;
     scalerParam.nSrcHgt = (RK_U32)pScalerParams->nSrcHgt;
-    scalerParam.nSrcWStrides[0] = (RK_U32)pScalerParams->nSrcWStrides[0];
-    scalerParam.nSrcWStrides[1] = (RK_U32)pScalerParams->nSrcWStrides[1];
-    scalerParam.nSrcHStrides[0] = (RK_U32)pScalerParams->nSrcHStrides[0];
-    scalerParam.nSrcHStrides[1] = (RK_U32)pScalerParams->nSrcHStrides[1];
-    scalerParam.pSrcBufs[0] = (RK_U8*)pScalerParams->pSrcBufs[0];
-    scalerParam.pSrcBufs[1] = (RK_U8*)pScalerParams->pSrcBufs[1];
-    scalerParam.pSrcBufs[2] = NULL;
-    scalerParam.nDstFmt = format;
+    scalerParam.nDstFmt = RKADK_ScalerGetFormat(pScalerParams->nDstFmt);;
     scalerParam.nDstWid = (RK_U32)pScalerParams->nDstWid;
     scalerParam.nDstHgt = (RK_U32)pScalerParams->nDstHgt;
-    scalerParam.nDstWStrides[0] = (RK_U32)pScalerParams->nDstWStrides[0];
-    scalerParam.nDstWStrides[1] = (RK_U32)pScalerParams->nDstWStrides[1];
-    scalerParam.nDstHStrides[0] = (RK_U32)pScalerParams->nDstHStrides[0];
-    scalerParam.nDstHStrides[1] = (RK_U32)pScalerParams->nDstHStrides[1];
-    scalerParam.pDstBufs[0] = (RK_U8*)pScalerParams->pDstBufs[0];
-    scalerParam.pDstBufs[1] = (RK_U8*)pScalerParams->pDstBufs[1];
-    scalerParam.pDstBufs[2] = NULL;
+
+    for (int i = 0; i < RKSCALER_MAX_YUV_PLANE_NUM; i++) {
+        scalerParam.nSrcWStrides[i] = (RK_U32)pScalerParams->nSrcWStrides[i];
+        scalerParam.nSrcHStrides[i] = (RK_U32)pScalerParams->nSrcHStrides[i];
+        scalerParam.pSrcBufs[i] = (RK_U8*)pScalerParams->pSrcBufs[i];
+
+        scalerParam.nDstWStrides[i] = (RK_U32)pScalerParams->nDstWStrides[i];
+        scalerParam.nDstHStrides[i] = (RK_U32)pScalerParams->nDstHStrides[i];
+        scalerParam.pDstBufs[i] = (RK_U8*)pScalerParams->pDstBufs[i];
+    }
 
     return RkScalerProcessor(context, &scalerParam);
 }

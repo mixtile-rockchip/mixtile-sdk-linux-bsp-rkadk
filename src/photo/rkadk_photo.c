@@ -97,7 +97,6 @@ typedef struct {
   RKADK_JPG_SLICE_PARAM stSliceParam;
   void *userdata;
   RKADK_PHOTO_FMT_CHANGE_S stFmtChange;
-  RKADK_SCALER_PARAMS stScalerParam;
 } RKADK_PHOTO_HANDLE_S;
 
 static RKADK_U8 *RKADK_PHOTO_Mmap(RKADK_CHAR *FileName, RKADK_U32 u32PhotoLen) {
@@ -244,6 +243,8 @@ static void *RKADK_PHOTO_SliceProc(void *params) {
   MB_BLK pMbBlk = NULL;
   MB_POOL_CONFIG_S stMbPoolCfg;
   RKADK_CHAR mapPath[RKADK_MAX_FILE_PATH_LEN];
+  RKADK_SCALER_PARAMS stScalerParam;
+  RKADK_FORMAT_E format;
 
   VENC_STREAM_S stStream;
   VENC_PACK_S stPack;
@@ -257,6 +258,8 @@ static void *RKADK_PHOTO_SliceProc(void *params) {
   RKADK_U8 *pu8Photo = NULL;
 
 #ifdef JPEG_SLICE_WRITE
+  FILE *fileSrc = NULL;
+  char sliceSrcPath[128];
   FILE *file = NULL;
   char slicePath[128];
   static int frameCnt = 0;
@@ -292,10 +295,10 @@ static void *RKADK_PHOTO_SliceProc(void *params) {
   }
 
   if (pstPhotoCfg->vi_attr.stChnAttr.enPixelFormat == RK_FMT_YUV420SP) {
-    pHandle->stScalerParam.format = RKADK_SCALER_FMT_YUV420SP;
+    format = RKADK_FMT_YUV420SP;
     u32DstBufSize = pstPhotoCfg->max_slice_width * pstPhotoCfg->max_slice_height * 1.5;
   } else if (pstPhotoCfg->vi_attr.stChnAttr.enPixelFormat == RK_FMT_YUV422SP) {
-    pHandle->stScalerParam.format = RKADK_SCALER_FMT_YUV422SP;
+    format = RKADK_FMT_YUV422SP;
     u32DstBufSize = pstPhotoCfg->max_slice_width * pstPhotoCfg->max_slice_height * 2;
   } else {
     RKADK_LOGE("Unsupported format[%d]", pstPhotoCfg->vi_attr.stChnAttr.enPixelFormat);
@@ -327,7 +330,16 @@ static void *RKADK_PHOTO_SliceProc(void *params) {
     return NULL;
   }
 
-  ret = RKADK_ScalerInit(&(pHandle->stScalerParam.context), 1);
+  memset(&stScalerParam, 0, sizeof(RKADK_SCALER_PARAMS));
+  stScalerParam.nMethodLuma = 1; //SCALER_METHOD_BILINEAR;
+  stScalerParam.nMethodChrm = 0; //SCALER_METHOD_NEAREST;
+  stScalerParam.nCores = 1;
+  stScalerParam.nSrcFmt = format;
+  stScalerParam.pSrcBufs[2] = NULL;
+  stScalerParam.nDstFmt = format;
+  stScalerParam.pDstBufs[2] = NULL;
+
+  ret = RKADK_ScalerInit(&(stScalerParam.context), stScalerParam.nCores);
   if (ret) {
     RKADK_LOGE("Init scaler context failed[%d]", ret);
     return NULL;
@@ -393,43 +405,55 @@ static void *RKADK_PHOTO_SliceProc(void *params) {
 #endif
 
         for (i = 1; i <= pHandle->stSliceParam.u32SliceCount; i++) {
-          pHandle->stScalerParam.nCallCnt = i;
-          if (pHandle->stScalerParam.nCallCnt == pHandle->stSliceParam.u32SliceCount) {
-            pHandle->stScalerParam.nSrcWid = pHandle->stSliceParam.stViSlice.s32LastWidth;
-            pHandle->stScalerParam.nSrcHgt = pHandle->stSliceParam.stViSlice.s32LastHeight;
-            pHandle->stScalerParam.nDstWid = pHandle->stSliceParam.stVencSlice.s32LastWidth;
-            pHandle->stScalerParam.nDstHgt = pHandle->stSliceParam.stVencSlice.s32LastHeight;
+#ifdef JPEG_SLICE_WRITE
+          if (!fileSrc) {
+            memset(sliceSrcPath, 0, 128);
+            sprintf(sliceSrcPath, "/data/slice_src_%d.yuv", i);
+            fileSrc = fopen(sliceSrcPath, "w");
+            if (!fileSrc)
+              RKADK_LOGD("Craete src file %s failed", sliceSrcPath);
+            else
+              RKADK_LOGD("Create src file %s success", sliceSrcPath);
+          }
+#endif
+
+          stScalerParam.nCallCnt = i;
+          if (stScalerParam.nCallCnt == pHandle->stSliceParam.u32SliceCount) {
+            stScalerParam.nSrcWid = pHandle->stSliceParam.stViSlice.s32LastWidth;
+            stScalerParam.nSrcHgt = pHandle->stSliceParam.stViSlice.s32LastHeight;
+            stScalerParam.nDstWid = pHandle->stSliceParam.stVencSlice.s32LastWidth;
+            stScalerParam.nDstHgt = pHandle->stSliceParam.stVencSlice.s32LastHeight;
           } else {
-            pHandle->stScalerParam.nSrcWid = pHandle->stSliceParam.stViSlice.s32Witdh;
+            stScalerParam.nSrcWid = pHandle->stSliceParam.stViSlice.s32Witdh;
 
             if (i % 2)
-              pHandle->stScalerParam.nSrcHgt = pHandle->stSliceParam.stViSlice.s32Height;
+              stScalerParam.nSrcHgt = pHandle->stSliceParam.stViSlice.s32Height;
             else
-              pHandle->stScalerParam.nSrcHgt = pHandle->stSliceParam.stViSlice.s32EvenHeight;
+              stScalerParam.nSrcHgt = pHandle->stSliceParam.stViSlice.s32EvenHeight;
 
-            pHandle->stScalerParam.nDstWid = pHandle->stSliceParam.stVencSlice.s32Witdh;
-            pHandle->stScalerParam.nDstHgt = pHandle->stSliceParam.stVencSlice.s32Height;
+            stScalerParam.nDstWid = pHandle->stSliceParam.stVencSlice.s32Witdh;
+            stScalerParam.nDstHgt = pHandle->stSliceParam.stVencSlice.s32Height;
           }
           //Y
-          pHandle->stScalerParam.nSrcWStrides[0] = pHandle->stScalerParam.nSrcWid;
-          pHandle->stScalerParam.nSrcHStrides[0] = pHandle->stScalerParam.nSrcHgt;
-          pHandle->stScalerParam.nDstWStrides[0] = pHandle->stScalerParam.nDstWid;
-          pHandle->stScalerParam.nDstHStrides[0] = pHandle->stScalerParam.nDstHgt;
+          stScalerParam.nSrcWStrides[0] = stScalerParam.nSrcWid;
+          stScalerParam.nSrcHStrides[0] = stScalerParam.nSrcHgt;
+          stScalerParam.nDstWStrides[0] = stScalerParam.nDstWid;
+          stScalerParam.nDstHStrides[0] = stScalerParam.nDstHgt;
 
           //UV
-          pHandle->stScalerParam.nSrcWStrides[1] = pHandle->stScalerParam.nSrcWid;
-          pHandle->stScalerParam.nDstWStrides[1] = pHandle->stScalerParam.nDstWid;
-          if (pHandle->stScalerParam.format == RKADK_FMT_YUV420SP) {
-            pHandle->stScalerParam.nSrcHStrides[1] = pHandle->stScalerParam.nSrcHgt / 2;
-            pHandle->stScalerParam.nDstHStrides[1] = pHandle->stScalerParam.nDstHgt / 2;
+          stScalerParam.nSrcWStrides[1] = stScalerParam.nSrcWid;
+          stScalerParam.nDstWStrides[1] = stScalerParam.nDstWid;
+          if (format == RKADK_FMT_YUV420SP) {
+            stScalerParam.nSrcHStrides[1] = stScalerParam.nSrcHgt / 2;
+            stScalerParam.nDstHStrides[1] = stScalerParam.nDstHgt / 2;
           } else {
-            pHandle->stScalerParam.nSrcHStrides[1] = pHandle->stScalerParam.nSrcHgt;
-            pHandle->stScalerParam.nDstHStrides[1] = pHandle->stScalerParam.nDstHgt;
+            stScalerParam.nSrcHStrides[1] = stScalerParam.nSrcHgt;
+            stScalerParam.nDstHStrides[1] = stScalerParam.nDstHgt;
           }
 
           //Y+C mode
-          pHandle->stScalerParam.pSrcBufs[0] = (RKADK_U8*)pSrcData + srcOffsetY;
-          pHandle->stScalerParam.pSrcBufs[1] = (RKADK_U8*)pSrcData + srcOffsetUV;
+          stScalerParam.pSrcBufs[0] = (RKADK_U8*)pSrcData + srcOffsetY;
+          stScalerParam.pSrcBufs[1] = (RKADK_U8*)pSrcData + srcOffsetUV;
 
           pMbBlk = RK_MPI_MB_GetMB(vencMbPool, u32DstBufSize, RK_TRUE);
           if (RK_NULL == pMbBlk) {
@@ -438,19 +462,30 @@ static void *RKADK_PHOTO_SliceProc(void *params) {
           }
 
           pDstBuf = RK_MPI_MB_Handle2VirAddr(pMbBlk);
-          pHandle->stScalerParam.pDstBufs[0] = (RKADK_U8*)pDstBuf;
-          pHandle->stScalerParam.pDstBufs[1] = (RKADK_U8*)pDstBuf + pHandle->stScalerParam.nDstWStrides[0] * pHandle->stScalerParam.nDstHStrides[0];
+          stScalerParam.pDstBufs[0] = (RKADK_U8*)pDstBuf;
+          stScalerParam.pDstBufs[1] = (RKADK_U8*)pDstBuf + stScalerParam.nDstWStrides[0] * stScalerParam.nDstHStrides[0];
+
+#ifdef JPEG_SLICE_WRITE
+          if (fileSrc) {
+            fwrite(stScalerParam.pSrcBufs[0], 1, stScalerParam.nSrcWStrides[0] * stScalerParam.nSrcHStrides[0], fileSrc);
+            fwrite(stScalerParam.pSrcBufs[1], 1, stScalerParam.nSrcWStrides[1] * stScalerParam.nSrcHStrides[1], fileSrc);
+            fsync(fileSrc);
+            fclose(fileSrc);
+            fileSrc = NULL;
+            RKADK_LOGD("Close src file: %s", sliceSrcPath);
+          }
+#endif
 
           /* call scaler processor */
-          ret = RKADK_ScalerProcessor(&(pHandle->stScalerParam));
+          ret = RKADK_ScalerProcessor(&(stScalerParam));
           if (ret != 0) {
             RKADK_LOGE("RKADK_RkScalerProcessor failed[%d]", ret);
             RK_MPI_MB_ReleaseMB(pMbBlk);
             goto Exit;
           }
 
-          srcOffsetY += pHandle->stScalerParam.nSrcWStrides[0] * pHandle->stScalerParam.nSrcHStrides[0];
-          srcOffsetUV += pHandle->stScalerParam.nSrcWStrides[1] * pHandle->stScalerParam.nSrcHStrides[1];
+          srcOffsetY += stScalerParam.nSrcWStrides[0] * stScalerParam.nSrcHStrides[0];
+          srcOffsetUV += stScalerParam.nSrcWStrides[1] * stScalerParam.nSrcHStrides[1];
           RK_MPI_SYS_MmzFlushCache(pMbBlk, RK_FALSE);
 
 #ifdef JPEG_SLICE_WRITE
@@ -460,24 +495,24 @@ static void *RKADK_PHOTO_SliceProc(void *params) {
             fsync(file);
           }
 #else
-          memcpy(imageBuf + imageOffsetY, (RKADK_U8*)pDstBuf, pHandle->stScalerParam.nDstWStrides[0] * pHandle->stScalerParam.nDstHStrides[0]);
-          memcpy(imageBuf + imageOffsetUV, (RKADK_U8*)pDstBuf + pHandle->stScalerParam.nDstWStrides[0] * pHandle->stScalerParam.nDstHStrides[0],
-                  pHandle->stScalerParam.nDstWStrides[1] * pHandle->stScalerParam.nDstHStrides[1]);
+          memcpy(imageBuf + imageOffsetY, (RKADK_U8*)pDstBuf, stScalerParam.nDstWStrides[0] * stScalerParam.nDstHStrides[0]);
+          memcpy(imageBuf + imageOffsetUV, (RKADK_U8*)pDstBuf + stScalerParam.nDstWStrides[0] * stScalerParam.nDstHStrides[0],
+                  stScalerParam.nDstWStrides[1] * stScalerParam.nDstHStrides[1]);
 
-          imageOffsetY += pHandle->stScalerParam.nDstWStrides[0] * pHandle->stScalerParam.nDstHStrides[0];
-          imageOffsetUV += pHandle->stScalerParam.nDstWStrides[1] * pHandle->stScalerParam.nDstHStrides[1];
+          imageOffsetY += stScalerParam.nDstWStrides[0] * stScalerParam.nDstHStrides[0];
+          imageOffsetUV += stScalerParam.nDstWStrides[1] * stScalerParam.nDstHStrides[1];
 #endif
 #endif
 
           //Send venc frame
           stFrame.stVFrame.pMbBlk = pMbBlk;
-          stFrame.stVFrame.u32Width = pHandle->stScalerParam.nDstWid;
-          stFrame.stVFrame.u32Height = pHandle->stScalerParam.nDstHgt;
-          stFrame.stVFrame.u32VirWidth = pHandle->stScalerParam.nDstWid;
-          stFrame.stVFrame.u32VirHeight = pHandle->stScalerParam.nDstHgt;
+          stFrame.stVFrame.u32Width = stScalerParam.nDstWid;
+          stFrame.stVFrame.u32Height = stScalerParam.nDstHgt;
+          stFrame.stVFrame.u32VirWidth = stScalerParam.nDstWid;
+          stFrame.stVFrame.u32VirHeight = stScalerParam.nDstHgt;
           stFrame.stVFrame.enPixelFormat = pstPhotoCfg->vi_attr.stChnAttr.enPixelFormat;
           stFrame.stVFrame.u64PTS = stViFrame.stVFrame.u64PTS + i - 1;
-          if (pHandle->stScalerParam.nCallCnt == pHandle->stSliceParam.u32SliceCount)
+          if (stScalerParam.nCallCnt == pHandle->stSliceParam.u32SliceCount)
             stFrame.stVFrame.u32FrameFlag = FRAME_FLAG_SNAP_END;
           else
             stFrame.stVFrame.u32FrameFlag = 0;
@@ -573,7 +608,7 @@ static void *RKADK_PHOTO_SliceProc(void *params) {
 
 Exit:
   //release the context
-  ret = RKADK_ScalerDeinit(pHandle->stScalerParam.context);
+  ret = RKADK_ScalerDeinit(stScalerParam.context);
   if (ret)
     RKADK_LOGE("Deinit scaler context failed[%d]", ret);
 

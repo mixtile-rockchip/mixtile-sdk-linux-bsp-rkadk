@@ -23,20 +23,8 @@ extern "C" {
 
 #include "rkadk_type.h"
 
+#define RKADK_SCALER_MAX_YUV_PLANE_NUM  3   // max plane number is 3 for YUV Semi-Plane
 #define RKADK_SCALER_MAX_CORE_NUM       16  // max core number for multi-thread
-
-//---- ScalerFormat_e
-typedef enum {
-    RKADK_SCALER_FMT_YUV420P  = 0, // YUV420P
-    RKADK_SCALER_FMT_YUV422P  = 1, // YUV422P
-    RKADK_SCALER_FMT_YUV440P  = 2, // YUV440P
-    RKADK_SCALER_FMT_YUV444P  = 3, // YUV444P
-    RKADK_SCALER_FMT_YUV420SP = 4, // YUV420SP
-    RKADK_SCALER_FMT_YUV422SP = 5, // YUV422SP
-    RKADK_SCALER_FMT_YUV440SP = 6, // YUV440SP
-    RKADK_SCALER_FMT_YUV444SP = 7, // YUV444SP
-    RKADK_SCALER_FMT_MAX
-} RKADK_SCALER_FORMAT;
 
 //---- RkScalerParams
 typedef struct _RkadkScalerParams {
@@ -46,23 +34,22 @@ typedef struct _RkadkScalerParams {
     RKADK_U32  nCores;                                   // [i] multi-thread cores to use, set equal to the number of cpu cores
 
     // Src
-    RKADK_U32  nSrcFmt;                                  // [i] src format, see ScalerFormat_e
+    RKADK_FORMAT_E nSrcFmt;                              // [i] src format
     RKADK_U32  nSrcWid;                                  // [i] src width  [pixel]
     RKADK_U32  nSrcHgt;                                  // [i] src height [pixel]
-    RKADK_U32  nSrcWStrides[RKADK_SCALER_MAX_CORE_NUM];  // [i] src width  strides [byte]
-    RKADK_U32  nSrcHStrides[RKADK_SCALER_MAX_CORE_NUM];  // [i] src height strides [pixel]
-    RKADK_U8  *pSrcBufs[RKADK_SCALER_MAX_CORE_NUM];      // [i] src buffer pointers of each plane
+    RKADK_U32  nSrcWStrides[RKADK_SCALER_MAX_YUV_PLANE_NUM];  // [i] src width  strides [byte]
+    RKADK_U32  nSrcHStrides[RKADK_SCALER_MAX_YUV_PLANE_NUM];  // [i] src height strides [pixel]
+    RKADK_U8  *pSrcBufs[RKADK_SCALER_MAX_YUV_PLANE_NUM];      // [i] src buffer pointers of each plane
 
     // Dst
-    RKADK_U32  nDstFmt;                                  // [i] dst format, see ScalerFormat_e
+    RKADK_FORMAT_E nDstFmt;                              // [i] dst format
     RKADK_U32  nDstWid;                                  // [i] dst width  [pixel]
     RKADK_U32  nDstHgt;                                  // [i] dst height [pixel]
-    RKADK_U32  nDstWStrides[RKADK_SCALER_MAX_CORE_NUM];  // [i] dst width  strides [byte]
-    RKADK_U32  nDstHStrides[RKADK_SCALER_MAX_CORE_NUM];  // [i] dst height strides [pixel]
-    RKADK_U8  *pDstBufs[RKADK_SCALER_MAX_CORE_NUM];      // [i] dst buffer pointers of each plane
+    RKADK_U32  nDstWStrides[RKADK_SCALER_MAX_YUV_PLANE_NUM];  // [i] dst width  strides [byte]
+    RKADK_U32  nDstHStrides[RKADK_SCALER_MAX_YUV_PLANE_NUM];  // [i] dst height strides [pixel]
+    RKADK_U8  *pDstBufs[RKADK_SCALER_MAX_YUV_PLANE_NUM];      // [i] dst buffer pointers of each plane
 
     void* context;
-    RKADK_SCALER_FORMAT format;
 } RKADK_SCALER_PARAMS;
 
 RKADK_S32 RKADK_ScalerInit(void **pCtx, RKADK_S32 cores);
