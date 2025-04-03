@@ -232,14 +232,25 @@ int main(int argc, char *argv[]) {
     if (strstr(cmd, "quit") || is_quit) {
       RKADK_LOGP("#Get 'quit' cmd!");
       break;
-    } else if (strstr(cmd, "all")){
+    } else if (strstr(cmd, "all")) {
+      RKADK_LOGP("----- all -----");
       memset(pData, 0xff, u32Size);
       RKADK_UI_Update(pUi, &stUiFrmInfo);
-    } else if (strstr(cmd, "few")){
+    } else if (strstr(cmd, "few")) {
+      RKADK_LOGP("----- few -----");
       memset(pData, 0x00, u32Size);
       memset(pData, 0xaa, u32Size / 2);
       RKADK_UI_Update(pUi, &stUiFrmInfo);
+    } else if (strstr(cmd, "disp-reset")) {
+      RKADK_LOGP("----- disp-reset -----");
+      RKADK_DISP_DeInit(u32CamId);
+      SAMPLE_ISP_Stop(u32CamId);
+      SAMPLE_ISP_Start(u32CamId, stIspParam);
+      RKADK_DISP_Init(u32CamId);
+      memset(cmd, 0, 64);
     }
+
+    usleep(500000);
   }
 
   RKADK_UI_Destroy(pUi);

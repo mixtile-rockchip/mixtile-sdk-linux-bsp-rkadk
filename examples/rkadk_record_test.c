@@ -457,6 +457,7 @@ record:
       stSplitAttr.u32DurationSec = stRecTime.time;
       RKADK_RECORD_ManualSplit(pRecorder, &stSplitAttr);
     } else if (strstr(cmd, "pip-720")) {
+      RKADK_LOGP("pip-720");
       stRecAttr.stPipAttr[0].stSubRect.u32X = 0;
       stRecAttr.stPipAttr[0].stSubRect.u32Y = 0;
       stRecAttr.stPipAttr[0].stSubRect.u32Width = 1280;
@@ -465,6 +466,7 @@ record:
       if (ret)
         RKADK_LOGE("RKADK_RECORD_SetPipAttr failed");
     } else if (strstr(cmd, "pip-mv-100")) {
+      RKADK_LOGP("pip-mv-100");
       stRecAttr.stPipAttr[0].stSubRect.u32X = 100;
       stRecAttr.stPipAttr[0].stSubRect.u32Y = 100;
       stRecAttr.stPipAttr[0].stSubRect.u32Width = 640;
@@ -536,6 +538,22 @@ record:
       RKADK_RECORD_Start(pRecorder);
     } else if (strstr(cmd, "1620")) {
       type = RKADK_RES_1620P;
+      RKADK_PARAM_SetCamParam(s32CamId, RKADK_PARAM_TYPE_RES, &type);
+      ret = RKADK_RECORD_Reset(&pRecorder);
+      if (ret < 0) {
+#if !defined(RV1106_1103) && !defined(RV1103B) && !defined(RV1126B)
+        RKADK_RECORD_Stop(pRecorder);
+        RKADK_RECORD_Destroy(pRecorder);
+        pRecorder = NULL;
+#ifdef RKAIQ
+        SAMPLE_ISP_Stop(stRecAttr.s32CamID);
+#endif
+        goto record;
+#endif
+      }
+      RKADK_RECORD_Start(pRecorder);
+    } else if (strstr(cmd, "1520")) {
+      type = RKADK_RES_1520P;
       RKADK_PARAM_SetCamParam(s32CamId, RKADK_PARAM_TYPE_RES, &type);
       ret = RKADK_RECORD_Reset(&pRecorder);
       if (ret < 0) {
