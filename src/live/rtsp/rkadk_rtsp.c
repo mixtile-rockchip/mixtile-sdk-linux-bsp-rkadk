@@ -29,7 +29,8 @@ typedef struct {
   bool bRequestIDR;
   bool bWaitIDR;
   bool bVencChnMux;
-  bool bFirstKeyFrame;
+  RKADK_U64 u64FirstVideoPts;
+  RKADK_S64 s64FirstDiffPts;
   RKADK_U32 u32CamId;
   rtsp_demo_handle stRtspHandle;
   rtsp_session_handle stRtspSession;
@@ -263,9 +264,9 @@ static void RKADK_RTSP_VencOutCb(RKADK_MEDIA_VENC_DATA_S mb, RKADK_VOID *handle)
     }
 
     pHandle->bWaitIDR = true;
-    if (pHandle->bFirstKeyFrame) {
+    if (pHandle->u64FirstVideoPts == 0) {
       RKADK_KLOG("Rtsp first key frame pts: %lld", stData.stFrame.pstPack->u64PTS);
-      pHandle->bFirstKeyFrame = false;
+      pHandle->u64FirstVideoPts = stData.stFrame.pstPack->u64PTS;
     }
   }
 
@@ -284,6 +285,7 @@ static void RKADK_RTSP_AencOutCb(AUDIO_STREAM_S stFrame,
   RKADK_CHECK_POINTER_N(pHandle);
   RKADK_RTSP_HANDLE_S *pstHandle = (RKADK_RTSP_HANDLE_S *)pHandle;
   RKADK_U8 *data;
+
   if (!pstHandle) {
     RKADK_LOGE("Can't find rtsp handle");
     return;
@@ -292,11 +294,18 @@ static void RKADK_RTSP_AencOutCb(AUDIO_STREAM_S stFrame,
   if (!pstHandle->start)
     return;
 
+  if (pstHandle->u64FirstVideoPts == 0) {
+    return;
+  }
+
+  if (pstHandle->s64FirstDiffPts == 0)
+    pstHandle->s64FirstDiffPts = pstHandle->u64FirstVideoPts - stFrame.u64TimeStamp;
+
   data = (RKADK_U8 *)RK_MPI_MB_Handle2VirAddr(stFrame.pMbBlk);
   if (pstHandle->stRtspHandle && pstHandle->stRtspSession) {
     RKADK_MUTEX_LOCK(pstHandle->mutex);
     rtsp_tx_audio(pstHandle->stRtspSession, (uint8_t *)data,
-                  stFrame.u32Len, stFrame.u64TimeStamp);
+                  stFrame.u32Len, stFrame.u64TimeStamp + pstHandle->s64FirstDiffPts);
     rtsp_do_event(pstHandle->stRtspHandle);
     RKADK_MUTEX_UNLOCK(pstHandle->mutex);
   }
@@ -503,7 +512,6 @@ RKADK_S32 RKADK_RTSP_Init(RKADK_U32 u32CamId, RKADK_U32 port, const char *path,
   }
   memset(pHandle, 0, sizeof(RKADK_RTSP_HANDLE_S));
   pHandle->u32CamId = u32CamId;
-  pHandle->bFirstKeyFrame = true;
 
   ret = RKADK_RTSP_InitService(pstLiveCfg->attribute.codec_type, port, path,
                                pHandle);
