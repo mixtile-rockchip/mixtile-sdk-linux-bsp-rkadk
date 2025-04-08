@@ -165,12 +165,16 @@ RKADK_S32 RKADK_UI_Update(RKADK_MW_PTR pUi, RKADK_UI_FRAME_INFO *pstUiFrameInfo)
   int ret;
   RKADK_UI_HANDLE_S *pstHandle = NULL;
   VIDEO_FRAME_INFO_S stVoVFrame;
+  RKADK_S32 s32MilliSec = 1000;
 
   RKADK_CHECK_POINTER(pUi, RKADK_FAILURE);
   RKADK_CHECK_POINTER(pstUiFrameInfo, RKADK_FAILURE);
 
   pstHandle = (RKADK_UI_HANDLE_S *)pUi;
   memset(&stVoVFrame, 0, sizeof(VIDEO_FRAME_INFO_S));
+
+  if (pstUiFrameInfo->s32MilliSec != 0)
+    s32MilliSec = pstUiFrameInfo->s32MilliSec;
 
   stVoVFrame.stVFrame.u32Width = pstUiFrameInfo->u32Width;
   stVoVFrame.stVFrame.u32Height = pstUiFrameInfo->u32Height;
@@ -179,7 +183,7 @@ RKADK_S32 RKADK_UI_Update(RKADK_MW_PTR pUi, RKADK_UI_FRAME_INFO *pstUiFrameInfo)
   stVoVFrame.stVFrame.enPixelFormat = RKADK_MEDIA_GetRkPixelFormat(pstUiFrameInfo->Format);
   stVoVFrame.stVFrame.pMbBlk = pstUiFrameInfo->pMblk;
 
-  ret = RK_MPI_VO_SendFrame(pstHandle->u32VoLay, pstHandle->u32VoChn, &stVoVFrame, 1000);
+  ret = RK_MPI_VO_SendFrame(pstHandle->u32VoLay, pstHandle->u32VoChn, &stVoVFrame, s32MilliSec);
   if(ret) {
     RKADK_LOGE("RK_MPI_VO_SendFrame timeout: ret[%x]", ret);
     return ret;

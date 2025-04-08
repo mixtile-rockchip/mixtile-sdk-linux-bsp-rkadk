@@ -48,6 +48,7 @@ typedef struct {
   RKADK_U32 u32Height;
   RKADK_FORMAT_E Format;
   RKADK_VOID *pMblk;
+  RKADK_S32 s32MilliSec; //update timeout in millisecond, default: 1000ms
 } RKADK_UI_FRAME_INFO;
 
 RKADK_S32 RKADK_UI_Create(RKADK_UI_ATTR_S *pstUiAttr, RKADK_MW_PTR *ppUi);
