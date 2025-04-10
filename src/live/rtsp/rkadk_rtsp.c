@@ -57,13 +57,40 @@ static void RKADK_RTSP_SetVideoChn(RKADK_PARAM_STREAM_CFG_S *pstLiveCfg, RKADK_U
   pstVencChn->s32ChnId = pstLiveCfg->attribute.venc_chn;
 }
 
-static void RKADK_RTSP_AudioSetChn(RKADK_U32 u32CamId, MPP_CHN_S *pstAiChn, MPP_CHN_S *pstAencChn) {
+static int RKADK_RTSP_AudioSetChn(MPP_CHN_S *pstAiChn, MPP_CHN_S *pstAencChn) {
+  RKADK_U32 u32AencChnId = 0;
   RKADK_PARAM_SENSOR_CFG_S *pstSensorCfg = NULL;
+  RKADK_PARAM_COMM_CFG_S *pstCommCfg = NULL;
 
-  pstSensorCfg = RKADK_PARAM_GetSensorCfg(u32CamId);
+  pstCommCfg = RKADK_PARAM_GetCommCfg();
+  if (!pstCommCfg) {
+    RKADK_LOGE("RKADK_PARAM_GetCommCfg failed");
+    return -1;
+  }
+
+  pstSensorCfg = RKADK_PARAM_GetSensorCfg(pstCommCfg->sensor_count - 1);
   if (!pstSensorCfg) {
-    RKADK_LOGE("RKADK_PARAM_GetSensorCfg failed");
-    return;
+    RKADK_LOGE("RKADK_PARAM_GetSensorCfg[%d] failed", pstCommCfg->sensor_count - 1);
+    return -1;
+  }
+
+  u32AencChnId = pstSensorCfg->aenc_chn + 1;
+  if (u32AencChnId >= AENC_MAX_CHN_NUM) {
+    RKADK_LOGE("invalid u32AencChnId[%d], range[0, %d)", u32AencChnId, AENC_MAX_CHN_NUM);
+    return -1;
+  }
+
+  for (int i = 0; i < pstCommCfg->sensor_count; i++) {
+    pstSensorCfg = RKADK_PARAM_GetSensorCfg(i);
+    if (!pstSensorCfg) {
+      RKADK_LOGE("RKADK_PARAM_GetSensorCfg[%d] failed", i);
+      continue;
+    }
+
+    if (u32AencChnId == pstSensorCfg->aenc_chn) {
+      RKADK_LOGE("rtsp aenc chn[%d] conflict with sensor[%d] aenc chn[%d]", u32AencChnId, i, pstSensorCfg->aenc_chn);
+      return -1;
+    }
   }
 
   pstAiChn->enModId = RK_ID_AI;
@@ -72,7 +99,8 @@ static void RKADK_RTSP_AudioSetChn(RKADK_U32 u32CamId, MPP_CHN_S *pstAiChn, MPP_
 
   pstAencChn->enModId = RK_ID_AENC;
   pstAencChn->s32DevId = 0;
-  pstAencChn->s32ChnId = pstSensorCfg->aenc_chn;
+  pstAencChn->s32ChnId = u32AencChnId;
+  return 0;
 }
 
 static int RKADK_RTSP_SetVencAttr(RKADK_U32 u32CamId,
@@ -513,6 +541,12 @@ RKADK_S32 RKADK_RTSP_Init(RKADK_U32 u32CamId, RKADK_U32 port, const char *path,
   memset(pHandle, 0, sizeof(RKADK_RTSP_HANDLE_S));
   pHandle->u32CamId = u32CamId;
 
+  if (RKADK_RTSP_AudioSetChn(&stAiChn, &stAencChn)) {
+    RKADK_LOGE("RKADK_RTSP_AudioSetChn failed");
+    free(pHandle);
+    return -1;
+  }
+
   ret = RKADK_RTSP_InitService(pstLiveCfg->attribute.codec_type, port, path,
                                pHandle);
   if (ret) {
@@ -521,7 +555,6 @@ RKADK_S32 RKADK_RTSP_Init(RKADK_U32 u32CamId, RKADK_U32 port, const char *path,
     return -1;
   }
 
-  RKADK_RTSP_AudioSetChn(u32CamId, &stAiChn, &stAencChn);
   ret = RKADK_RTSP_EnableAudio(u32CamId, stAiChn, stAencChn, pstAudioCfg);
   if (ret) {
     RKADK_LOGE("RKADK_RTSP_EnableAudio failed[%d]", ret);
@@ -762,7 +795,7 @@ RKADK_S32 RKADK_RTSP_DeInit(RKADK_MW_PTR pHandle) {
     RKADK_MEDIA_StopGetVencBuffer(pstHandle->u32CamId, &stVencChn, false, RKADK_RTSP_VencOutCb, pstHandle);
 
    // Stop get aenc data
-  RKADK_RTSP_AudioSetChn(pstHandle->u32CamId, &stAiChn, &stAencChn);
+  RKADK_RTSP_AudioSetChn(&stAiChn, &stAencChn);
   RKADK_MEDIA_StopGetAencBuffer(&stAencChn, RKADK_RTSP_AencOutCb, pstHandle);
 
   bUseVpss = RKADK_MEDIA_VideoIsUseVpss(pstHandle->u32CamId, false, NULL, pstLiveCfg->vi_attr, pstLiveCfg->attribute);
