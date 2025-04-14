@@ -145,6 +145,10 @@ static RKADK_S32 RKADK_DISP_Enable(RKADK_U32 u32CamId, RKADK_PARAM_DISP_CFG_S *p
   stGrpAttr.enCompressMode = COMPRESS_MODE_NONE;
   stGrpAttr.stFrameRate.s32SrcFrameRate = -1;
   stGrpAttr.stFrameRate.s32DstFrameRate = -1;
+#ifdef RV1126B
+  stGrpAttr.enVProcDev = VIDEO_PROC_DEV_RGA;
+#endif
+
   stChnAttr.enChnMode = VPSS_CHN_MODE_USER;
   stChnAttr.enCompressMode = COMPRESS_MODE_NONE;
   stChnAttr.enDynamicRange = DYNAMIC_RANGE_SDR8;

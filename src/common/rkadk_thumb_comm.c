@@ -161,6 +161,10 @@ static int RKADK_Thumbnail_Vpss(RKADK_U32 u32CamId, RKADK_PARAM_THUMB_CFG_S *pts
   stGrpAttr.enCompressMode = COMPRESS_MODE_NONE;
   stGrpAttr.stFrameRate.s32SrcFrameRate = -1;
   stGrpAttr.stFrameRate.s32DstFrameRate = -1;
+#ifdef RV1126B
+  stGrpAttr.enVProcDev = VIDEO_PROC_DEV_RGA;
+#endif
+
   stChnAttr.enChnMode = VPSS_CHN_MODE_USER;
   stChnAttr.enCompressMode = COMPRESS_MODE_NONE;
   stChnAttr.enDynamicRange = DYNAMIC_RANGE_SDR8;
@@ -609,6 +613,10 @@ static RKADK_S32 ThumbVpssInit(MPP_CHN_S stVpssChn, RKADK_THUMB_ATTR_S *pstSrcTh
   stGrpAttr.enCompressMode = COMPRESS_MODE_NONE;
   stGrpAttr.stFrameRate.s32SrcFrameRate = -1;
   stGrpAttr.stFrameRate.s32DstFrameRate = -1;
+#ifdef RV1126B
+  stGrpAttr.enVProcDev = VIDEO_PROC_DEV_RGA;
+#endif
+
   stChnAttr.enChnMode = VPSS_CHN_MODE_USER;
   stChnAttr.enCompressMode = COMPRESS_MODE_NONE;
   stChnAttr.enDynamicRange = DYNAMIC_RANGE_SDR8;
@@ -689,7 +697,7 @@ RKADK_S32 ThumbnailJpgDecode(RKADK_THUMB_ATTR_S *pstSrcThmAttr,
   //create vpss
   ret = ThumbVpssInit(stVpssChn, pstSrcThmAttr, pstDstThmAttr);
   if (ret) {
-    RKADK_LOGE("RKADK_MPI_VPSS_Init vpss_grp[%d] vpss_chn[%d] falied[%x]",
+    RKADK_LOGE("ThumbVpssInit vpss_grp[%d] vpss_chn[%d] falied[%x]",
                 stVpssChn.s32DevId, stVpssChn.s32ChnId, ret);
     *bFree = true;
     goto exit;
@@ -764,7 +772,7 @@ RKADK_S32 ThumbnailJpgDecode(RKADK_THUMB_ATTR_S *pstSrcThmAttr,
   //create vpss
   ret = ThumbVpssInit(stVpssChn, pstSrcThmAttr, pstDstThmAttr);
   if (ret) {
-    RKADK_LOGE("RKADK_MPI_VPSS_Init vpss_grp[%d] vpss_chn[%d] falied[%x]",
+    RKADK_LOGE("ThumbVpssInit vpss_grp[%d] vpss_chn[%d] falied[%x]",
                 stVpssChn.s32DevId, stVpssChn.s32ChnId, ret);
     goto exit;
   }

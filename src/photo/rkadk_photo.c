@@ -980,6 +980,10 @@ static int RKADK_RECORD_CreateVpssChn(RKADK_PARAM_PHOTO_CFG_S *pstPhotoCfg,
   stGrpAttr.enCompressMode = COMPRESS_MODE_NONE;
   stGrpAttr.stFrameRate.s32SrcFrameRate = -1;
   stGrpAttr.stFrameRate.s32DstFrameRate = -1;
+#ifdef RV1126B
+  stGrpAttr.enVProcDev = VIDEO_PROC_DEV_RGA;
+#endif
+
   stChnAttr.enCompressMode = COMPRESS_MODE_NONE;
   stChnAttr.enDynamicRange = DYNAMIC_RANGE_SDR8;
   stChnAttr.enPixelFormat = RK_FMT_YUV420SP;
