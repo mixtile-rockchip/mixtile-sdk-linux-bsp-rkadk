@@ -415,10 +415,8 @@ static void RKADK_PARAM_CheckThumbCfg(char *path, RKADK_U32 u32CamId) {
   RKADK_PARAM_THUMB_CFG_S *pstThumbCfg =
     &g_stPARAMCtx.stCfg.stMediaCfg[u32CamId].stThumbCfg;
 
-  change = RKADK_PARAM_CheckCfgU32(&pstThumbCfg->thumb_width, 240, 1280,
-                                   THUMB_WIDTH, "thumb_width");
-  change |= RKADK_PARAM_CheckCfgU32(&pstThumbCfg->thumb_height, 180, 720,
-                                    THUMB_HEIGHT, "thumb_height");
+  change = RKADK_PARAM_CheckCfg(&pstThumbCfg->thumb_width, THUMB_WIDTH, "thumb_width");
+  change |= RKADK_PARAM_CheckCfg(&pstThumbCfg->thumb_height, THUMB_HEIGHT, "thumb_height");
   change |= RKADK_PARAM_CheckCfgU32(&pstThumbCfg->photo_venc_chn, 0, VENC_MAX_CHN_NUM,
                                     THUMB_PHOTO_VENC_CHN, "thumb photo_venc_chn");
   change |= RKADK_PARAM_CheckCfgU32(&pstThumbCfg->record_main_venc_chn, 0, VENC_MAX_CHN_NUM,
@@ -676,6 +674,7 @@ static void RKADK_PARAM_CheckViCfg(char *path, RKADK_U32 u32CamId,
     change = true;
   }
 
+#ifdef RV1126_1109
   if (!strcmp(pstViCfg->device_name, "rkispp_scale0")) {
     if ((pstViCfg->width != pstSensorCfg->max_width) &&
         (pstViCfg->width > RKISPP_SCALE0_NV12_WIDTH_MAX)) {
@@ -687,6 +686,7 @@ static void RKADK_PARAM_CheckViCfg(char *path, RKADK_U32 u32CamId,
       }
     }
   }
+#endif
 
   if (change)
     RKADK_PARAM_SaveViCfg(path, index, u32CamId);
@@ -1153,11 +1153,11 @@ static void RKADK_PARAM_Dump() {
            pstCfg->stMediaCfg[i].stRecCfg.enable_audio);
 
     for (j = 0; j < (int)pstCfg->stMediaCfg[i].stRecCfg.file_num; j++) {
-      printf("\t\tsensor[%d] stRecCfg record_time: %d\n", i,
+      printf("\t\tsensor[%d] stRecCfg[%d] record_time: %d\n", i, j,
              pstCfg->stMediaCfg[i].stRecCfg.record_time_cfg[j].record_time);
-      printf("\t\tsensor[%d] stRecCfg splite_time: %d\n", i,
+      printf("\t\tsensor[%d] stRecCfg[%d] splite_time: %d\n", i, j,
              pstCfg->stMediaCfg[i].stRecCfg.record_time_cfg[j].splite_time);
-      printf("\t\tsensor[%d] stRecCfg lapse_interval: %d\n", i,
+      printf("\t\tsensor[%d] stRecCfg[%d] lapse_interval: %d\n", i, j,
              pstCfg->stMediaCfg[i].stRecCfg.record_time_cfg[j].lapse_interval);
       printf("\t\tsensor[%d] stRecCfg[%d] width: %d\n", i, j,
              pstCfg->stMediaCfg[i].stRecCfg.attribute[j].max_width);
@@ -2022,6 +2022,7 @@ static RKADK_S32 RKADK_PARAM_MatchViIndex(RKADK_STREAM_TYPE_E enStrmType,
   RKADK_LOGD("Sensor[%d] %s[%d x %d] match vi.%d[%d x %d] bSaveViCfg[%d]\n", s32CamId,
              module, width, height, index, pstViCfg->width, pstViCfg->height, bSaveViCfg);
 
+#ifdef RV1126_1109
    if (!strcmp(pstViCfg->device_name, "rkispp_scale0")) {
      if (!bEnableVpss && ((width != pstSensorCfg->max_width) &&
          (width > RKISPP_SCALE0_NV12_WIDTH_MAX))) {
@@ -2033,6 +2034,7 @@ static RKADK_S32 RKADK_PARAM_MatchViIndex(RKADK_STREAM_TYPE_E enStrmType,
        }
      }
    }
+#endif
 
   if (bSaveViCfg) {
     pstViCfg->width = width;
@@ -2094,6 +2096,18 @@ PIXEL_FORMAT_E RKADK_PARAM_GetPixFmt(char *pixFmt,
   RKADK_CHECK_POINTER(enCompressMode, RK_FMT_BUTT);
 
   *enCompressMode = COMPRESS_MODE_NONE;
+
+#ifdef RV1126B
+  if (!strcmp(pixFmt, "RKFBC0")) {
+    enPixelFormat = RK_FMT_YUV420SP;
+    *enCompressMode = COMPRESS_RFBC_64x4;
+    return enPixelFormat;
+  } else if (!strcmp(pixFmt, "RKFBC2")) {
+    enPixelFormat = RK_FMT_YUV422SP;
+    *enCompressMode = COMPRESS_RFBC_64x4;
+    return enPixelFormat;
+  }
+#endif
 
   if (!strcmp(pixFmt, "FBC0") || !strcmp(pixFmt, "FBC2")) {
     enPixelFormat = RK_FMT_YUV420SP;
@@ -2269,6 +2283,13 @@ static RKADK_S32 RKADK_PARAM_SetStreamViAttr(RKADK_S32 s32CamId,
   pstStreamCfg->vi_attr.stChnAttr.stFrameRate.s32SrcFrameRate = -1;
   pstStreamCfg->vi_attr.stChnAttr.stFrameRate.s32DstFrameRate = -1;
 
+#ifdef RV1126B
+  if (pstStreamCfg->vi_attr.stChnAttr.enCompressMode == COMPRESS_RFBC_64x4 && pstViCfg->chn_id != 2 && pstViCfg->chn_id != 3) {
+    RKADK_LOGE("only support chn 2 or 3 channel to use COMPRESS_RFBC_64x4");
+    return -1;
+  }
+#endif
+
   return 0;
 }
 
@@ -2322,6 +2343,12 @@ static RKADK_S32 RKADK_PARAM_SetPhotoViAttr(RKADK_S32 s32CamId) {
   pstPhotoCfg->vi_attr.stChnAttr.stFrameRate.s32SrcFrameRate = -1;
   pstPhotoCfg->vi_attr.stChnAttr.stFrameRate.s32DstFrameRate = -1;
 
+#ifdef RV1126B
+  if (pstPhotoCfg->vi_attr.stChnAttr.enCompressMode == COMPRESS_RFBC_64x4 && pstViCfg->chn_id != 2 && pstViCfg->chn_id != 3) {
+    RKADK_LOGE("only support chn 2 or 3 channel to use COMPRESS_RFBC_64x4");
+    return -1;
+  }
+#endif
   return 0;
 }
 
@@ -2382,6 +2409,13 @@ static RKADK_S32 RKADK_PARAM_SetRecViAttr(RKADK_S32 s32CamId) {
     pstRecCfg->vi_attr[i].stChnAttr.stFrameRate.s32SrcFrameRate = -1;
     pstRecCfg->vi_attr[i].stChnAttr.stFrameRate.s32DstFrameRate = -1;
   }
+
+#ifdef RV1126B
+  if (pstRecCfg->vi_attr[i].stChnAttr.enCompressMode == COMPRESS_RFBC_64x4 && pstViCfg->chn_id != 2 && pstViCfg->chn_id != 3) {
+    RKADK_LOGE("only support chn 2 or 3 channel to use COMPRESS_RFBC_64x4");
+    return -1;
+  }
+#endif
   return 0;
 }
 
@@ -2443,6 +2477,12 @@ static RKADK_S32 RKADK_PARAM_SetDispViAttr(RKADK_S32 s32CamId) {
   pstDispCfg->vi_attr.stChnAttr.stFrameRate.s32SrcFrameRate = -1;
   pstDispCfg->vi_attr.stChnAttr.stFrameRate.s32DstFrameRate = -1;
 
+#ifdef RV1126B
+  if (pstDispCfg->vi_attr.stChnAttr.enCompressMode == COMPRESS_RFBC_64x4 && pstViCfg->chn_id != 2 && pstViCfg->chn_id != 3) {
+    RKADK_LOGE("only support chn 2 or 3 channel to use COMPRESS_RFBC_64x4");
+    return -1;
+  }
+#endif
   return 0;
 }
 
@@ -2490,6 +2530,12 @@ static RKADK_S32 RKADK_PARAM_SetThumbViAttr(RKADK_S32 s32CamId) {
   pstThumbCfg->vi_attr.stChnAttr.stFrameRate.s32SrcFrameRate = -1;
   pstThumbCfg->vi_attr.stChnAttr.stFrameRate.s32DstFrameRate = -1;
 
+#ifdef RV1126B
+  if (pstThumbCfg->vi_attr.stChnAttr.enCompressMode == COMPRESS_RFBC_64x4 && pstViCfg->chn_id != 2 && pstViCfg->chn_id != 3) {
+    RKADK_LOGE("only support chn 2 or 3 channel to use COMPRESS_RFBC_64x4");
+    return -1;
+  }
+#endif
   return 0;
 }
 

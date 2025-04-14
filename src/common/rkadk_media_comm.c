@@ -891,6 +891,37 @@ RKADK_S32 RKADK_MPI_VI_Init(RKADK_U32 u32CamId, RKADK_S32 s32ViChnId,
         RK_MPI_VI_DisableDev(u32CamId);
         goto exit;
       }
+
+#ifdef RV1126B
+      if (pstViChnAttr->enCompressMode == COMPRESS_RFBC_64x4) {
+        VI_PARAM_MOD_S stModParam;
+        memset(&stModParam, 0, sizeof(stModParam));
+        stModParam.enViModType = VI_EXT_CHN_MODE;
+        stModParam.stExtChnParam.mirrorCmsc = 0; // 1 is for vpss online, 0 is for vpss online(vi ext)
+        for (i = 0; i < VI_MAX_EXT_CHN_NUM; i++) {
+          stModParam.stExtChnParam.extChn[i] = 0;
+        }
+        ret = RK_MPI_VI_SetModParam(&stModParam);
+        if (ret) {
+          RKADK_LOGE("RK_MPI_VI_SetModParam[%d] failed[%x]", u32CamId, ret);
+          RK_MPI_VI_DisableDev(u32CamId);
+          goto exit;
+        }
+
+        memset(&stModParam, 0, sizeof(stModParam));
+        stModParam.enViModType = VI_EXT_CHN_MODE;
+        ret = RK_MPI_VI_GetModParam(&stModParam);
+        if (ret)
+          RKADK_LOGE("RK_MPI_VI_GetModParam[%d] failed[%x]", u32CamId, ret);
+
+        RKADK_LOGP("vi mod:%d mirror:%d ext_chn_mode:%d ext_chn1_mode:%d, "
+                "ext_chn2_mode:%d, ext_chn3_mode:%d, ext_chn4_mode:%d, ext_chn5_mode:%d",
+                stModParam.enViModType, stModParam.stExtChnParam.mirrorCmsc,
+                stModParam.stExtChnParam.extChn[0], stModParam.stExtChnParam.extChn[1],
+                stModParam.stExtChnParam.extChn[2], stModParam.stExtChnParam.extChn[3],
+                stModParam.stExtChnParam.extChn[4], stModParam.stExtChnParam.extChn[5]);
+      }
+#endif
     } else {
       RKADK_LOGI("RK_MPI_VI_EnableDev already");
     }

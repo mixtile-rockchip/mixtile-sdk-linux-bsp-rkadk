@@ -242,13 +242,13 @@ typedef struct tagRKADK_PARAM_VERSION_S {
 } RKADK_PARAM_VERSION_S;
 
 typedef struct tagRKADK_PARAM_VI_CFG_S {
-  RKADK_U32 chn_id;
+  RKADK_U32 chn_id;  /* chn 2 -> scale1, chn 3 -> scale0 for rv1126b vpss online */
   char device_name[MAX_VI_ENTITY_NAME_LEN];
   RKADK_U32 buf_cnt;
   RKADK_U32 width;
   RKADK_U32 height;
   RKADK_U32 depth;
-  char pix_fmt[RKADK_PIX_FMT_LEN]; /* options: NV12/NV16/YUYV/FBC0/FBC2 */
+  char pix_fmt[RKADK_PIX_FMT_LEN]; /* options: NV12/NV16/YUYV/FBC0/FBC2/RKFBC0/RKFBC2 */
 
   /* options: NONE/RECORD_MAIN/RECORD_SUB/PREVIEW/PHOTO/LIVE/DISP */
   char module[RKADK_BUFFER_LEN];

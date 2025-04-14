@@ -21,6 +21,8 @@
 extern "C" {
 #endif
 
+
+
 #if defined(RV1106_1103) || defined(RV1103B)
 // rkisp_mainpath rkisp_selfpath rkisp_bypasspath rkisp_mainpath_4x4sampling
 #define RKADK_ISPP_VI_NODE_CNT 3
@@ -43,12 +45,12 @@ extern "C" {
 
 //default vi resolution
 #define DEF_WIDTH_VI_1 320
-#define DEF_HEIGHT_VI_1 180
+#define DEF_HEIGHT_VI_1 192
 
 #define DEF_WIDTH_VI_2 1280
 #define DEF_HEIGHT_VI_2 720
 
-#elif defined(RK3576) || defined(RV1126B)
+#elif defined(RK3576)
 // rkisp_mainpath rkisp_selfpath
 #define RKADK_ISPP_VI_NODE_CNT 2
 
@@ -69,11 +71,40 @@ extern "C" {
 #define DEF_MODULE_VI_3 "NONE"
 
 //default vi resolution
-#define DEF_WIDTH_VI_1 320
-#define DEF_HEIGHT_VI_1 180
+#define DEF_WIDTH_VI_1 1280
+#define DEF_HEIGHT_VI_1 720
 
-#define DEF_WIDTH_VI_2 1280
-#define DEF_HEIGHT_VI_2 720
+#define DEF_WIDTH_VI_2 0
+#define DEF_HEIGHT_VI_2 0
+
+#elif defined(RV1126B)
+/* isp: rkisp_mainpath rkisp_selfpath
+ * vpss online: rkispp_scale0 rkispp_scale1 rkispp_scale2 rkispp_scale3 rkispp_scale4 rkispp_scale5
+*/
+#define RKADK_ISPP_VI_NODE_CNT 4
+
+/* sensor default parameters */
+#define SENSOR_MAX_WIDTH 2688
+#define SENSOR_MAX_HEIGHT 1520
+
+//default vi device name
+#define DEF_DEVICE_NEME_VI_0 "rkispp_scale0"
+#define DEF_DEVICE_NEME_VI_1 "rkispp_scale1"
+#define DEF_DEVICE_NEME_VI_2 "rkispp_scale2"
+#define DEF_DEVICE_NEME_VI_3 "rkispp_scale3"
+
+// default vi module
+#define DEF_MODULE_VI_0 "RECORD_MAIN|PHOTO"
+#define DEF_MODULE_VI_1 "RECORD_SUB|PREVIEW|LIVE"
+#define DEF_MODULE_VI_2 "DISP"
+#define DEF_MODULE_VI_3 "THUMB"
+
+//default vi resolution
+#define DEF_WIDTH_VI_1 1280
+#define DEF_HEIGHT_VI_1 720
+
+#define DEF_WIDTH_VI_2 1920
+#define DEF_HEIGHT_VI_2 1080
 
 #else
 // rkispp_m_bypass rkispp_scale0 rkispp_scale1 rkispp_scale2
