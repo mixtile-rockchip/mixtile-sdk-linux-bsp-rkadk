@@ -21,8 +21,6 @@
 extern "C" {
 #endif
 
-
-
 #if defined(RV1106_1103) || defined(RV1103B)
 // rkisp_mainpath rkisp_selfpath rkisp_bypasspath rkisp_mainpath_4x4sampling
 #define RKADK_ISPP_VI_NODE_CNT 3
