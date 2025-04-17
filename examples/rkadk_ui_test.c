@@ -244,8 +244,10 @@ int main(int argc, char *argv[]) {
     } else if (strstr(cmd, "disp-reset")) {
       RKADK_LOGP("----- disp-reset -----");
       RKADK_DISP_DeInit(u32CamId);
+#ifdef RKAIQ
       SAMPLE_ISP_Stop(u32CamId);
       SAMPLE_ISP_Start(u32CamId, stIspParam);
+#endif
       RKADK_DISP_Init(u32CamId);
       memset(cmd, 0, 64);
     }
