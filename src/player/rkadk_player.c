@@ -596,7 +596,7 @@ static void AoCtxInit(RKADK_PLAYER_AO_CTX_S *pstAoCtx, RKADK_PLAYER_AUDIO_CFG_S 
   pstAoCtx->channel         = 2;
   pstAoCtx->bitWidth        = AUDIO_BIT_WIDTH_16;
   pstAoCtx->periodCount     = 4;
-  pstAoCtx->periodSize      = 1024;
+  pstAoCtx->periodSize      = 4096;
   pstAoCtx->devId           = pstAudioCfg->u32AoDevId;
   pstAoCtx->chnIndex        = pstAudioCfg->u32AoChnId;
   pstAoCtx->setVolume       = 100;
@@ -3055,6 +3055,11 @@ RKADK_S32 RKADK_PLAYER_Prepare(RKADK_MW_PTR pPlayer) {
 
       if (tmpNUm)
         pstPlayer->stAoCtx.periodCount = MAX_BUFFER_SZIE / tmpNUm;
+    } else {
+      if (pstPlayer->stAdecCtx.eCodecType == RKADK_CODEC_TYPE_MP3)
+        pstPlayer->stAoCtx.periodSize = 1152 * pstPlayer->stDemuxerParam.audioChannels * pstPlayer->stAoCtx.bitWidth / 8; // MP3
+      else
+        pstPlayer->stAoCtx.periodSize = 1024 * pstPlayer->stDemuxerParam.audioChannels * pstPlayer->stAoCtx.bitWidth / 8;
     }
 
     ret = CreateDeviceAo(&pstPlayer->stAoCtx);
