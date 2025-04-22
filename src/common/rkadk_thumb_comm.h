@@ -24,6 +24,10 @@ extern "C" {
 #include "rkadk_media_comm.h"
 #include "rkadk_param.h"
 
+#define THM_VDEC_CHN (VDEC_MAX_CHN_NUM - 1)
+#define THM_VPSS_GRP (VPSS_MAX_GRP_NUM - 1)
+#define THM_VPSS_CHN 0
+
 typedef enum {
   RKADK_THUMB_MODULE_PHOTO = 0,
   RKADK_THUMB_MODULE_MAIN_RECORD,
@@ -49,6 +53,10 @@ PIXEL_FORMAT_E ThumbToRKPixFmt(RKADK_THUMB_TYPE_E enType);
 
 RKADK_S32 ThumbnailJpgDecode(RKADK_THUMB_ATTR_S *pstSrcThmAttr,
                              RKADK_THUMB_ATTR_S *pstDstThmAttr, bool *bFree);
+
+RKADK_S32 GetThmChnCreate(RKADK_THUMB_CHN_ATTR_S *pstThmChnAttr);
+
+RKADK_S32 GetThmChnDestory(RKADK_THUMB_CHN_ATTR_S *pstThmChnAttr);
 
 #ifdef __cplusplus
 }

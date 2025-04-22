@@ -44,12 +44,8 @@
 #define JPG_MP_ENTRY_LEN 16
 #define JPG_THUMB_TAG_LEN 4
 
-#define PHOTO_THM_VDEC_CHN (VDEC_MAX_CHN_NUM - 2)
-#define PHOTO_THM_VPSS_GRP (VPSS_MAX_GRP_NUM - 2)
-#define PHOTO_THM_VPSS_CHN 0
-
-#define GET_DATA_VDEC_CHN (VDEC_MAX_CHN_NUM - 3)
-#define GET_DATA_VPSS_GRP (VPSS_MAX_GRP_NUM - 3)
+#define GET_DATA_VDEC_CHN (VDEC_MAX_CHN_NUM - 2)
+#define GET_DATA_VPSS_GRP (VPSS_MAX_GRP_NUM - 2)
 #define GET_DATA_VPSS_CHN 0
 
 #define JPG_MMAP_FILE_PATH "/tmp/.mmap"
@@ -2168,7 +2164,7 @@ static RKADK_S32 RKADK_PHOTO_GetThmInFile(FILE *fd,
 
   // seek to file end
   if (fseek(fd, 0, SEEK_END)) {
-    RKADK_LOGE("seek file end failed");
+    RKADK_LOGE("seek file end failed, errno[%d, %s]", errno, strerror(errno));
     return -1;
   }
 
@@ -2178,13 +2174,13 @@ static RKADK_S32 RKADK_PHOTO_GetThmInFile(FILE *fd,
   while (1) {
     // offset: 4btye tag
     if (fseek(fd, -JPG_THUMB_TAG_LEN, SEEK_CUR)) {
-      RKADK_LOGE("seek file failed");
+      RKADK_LOGE("seek file failed, errno[%d, %s]", errno, strerror(errno));
       break;
     }
 
     // read thm tag
     if (fread(tag, JPG_THUMB_TAG_LEN, 1, fd) != 1) {
-      RKADK_LOGE("read jpg thumb tag failed");
+      RKADK_LOGE("read jpg thumb tag failed, errno[%d, %s]", errno, strerror(errno));
       break;
     }
 
@@ -2206,13 +2202,13 @@ static RKADK_S32 RKADK_PHOTO_GetThmInFile(FILE *fd,
 
     // offset: 4btye tag + 4btye size
     if (fseek(fd, -(JPG_THUMB_TAG_LEN + 4), SEEK_CUR)) {
-      RKADK_LOGE("seek file failed");
+      RKADK_LOGE("seek file failed, errno[%d, %s]", errno, strerror(errno));
       break;
     }
 
     // read thm size
     if (fread(&u32Size, 4, 1, fd) != 1) {
-      RKADK_LOGE("read jpg thumb tag failed");
+      RKADK_LOGE("read jpg thumb tag failed, errno[%d, %s]", errno, strerror(errno));
       break;
     }
     RKADK_LOGD("u32Size = %d", u32Size);
@@ -2223,7 +2219,7 @@ static RKADK_S32 RKADK_PHOTO_GetThmInFile(FILE *fd,
 
       // offset: thm data size + 4byte thm size
       if (fseek(fd, -(u32Size + 4), SEEK_CUR)) {
-        RKADK_LOGE("seek file failed");
+        RKADK_LOGE("seek file failed, errno[%d, %s]", errno, strerror(errno));
         break;
       }
 
@@ -2247,35 +2243,35 @@ static RKADK_S32 RKADK_PHOTO_GetThmInFile(FILE *fd,
 
       // read thm data
       if (fread(pstThumbAttr->pu8Buf, pstThumbAttr->u32BufSize, 1, fd) != 1) {
-        RKADK_LOGE("read jpg thumb data failed");
+        RKADK_LOGE("read jpg thumb data failed, errno[%d, %s]", errno, strerror(errno));
         break;
       }
 
       // seek the remain data
       if (u32DataLen > pstThumbAttr->u32BufSize) {
         if (fseek(fd, u32DataLen - pstThumbAttr->u32BufSize, SEEK_CUR)) {
-          RKADK_LOGE("seek remain data failed");
+          RKADK_LOGE("seek remain data failed, errno[%d, %s]", errno, strerror(errno));
           break;
         }
       }
 
       if (fread(&(pstThumbAttr->u32Width), 4, 1, fd) != 1) {
-        RKADK_LOGE("read jpg thumb width failed");
+        RKADK_LOGE("read jpg thumb width failed, errno[%d, %s]", errno, strerror(errno));
         break;
       }
 
       if (fread(&(pstThumbAttr->u32Height), 4, 1, fd) != 1) {
-        RKADK_LOGE("read jpg thumb height failed");
+        RKADK_LOGE("read jpg thumb height failed, errno[%d, %s]", errno, strerror(errno));
         break;
       }
 
       if (fread(&(pstThumbAttr->u32VirWidth), 4, 1, fd) != 1) {
-        RKADK_LOGE("read jpg thumb virtual width failed");
+        RKADK_LOGE("read jpg thumb virtual width failed, errno[%d, %s]", errno, strerror(errno));
         break;
       }
 
       if (fread(&(pstThumbAttr->u32VirHeight), 4, 1, fd) != 1) {
-        RKADK_LOGE("read jpg thumb virtual height failed");
+        RKADK_LOGE("read jpg thumb virtual height failed, errno[%d, %s]", errno, strerror(errno));
         break;
       }
 
@@ -2287,7 +2283,7 @@ static RKADK_S32 RKADK_PHOTO_GetThmInFile(FILE *fd,
       break;
     } else {
       if (fseek(fd, -(u32Size + 4), SEEK_CUR)) {
-        RKADK_LOGE("seek failed");
+        RKADK_LOGE("seek failed, errno[%d, %s]", errno, strerror(errno));
         break;
       }
     }
@@ -2295,7 +2291,7 @@ static RKADK_S32 RKADK_PHOTO_GetThmInFile(FILE *fd,
 
   if (ret) {
     if (fseek(fd, 0, SEEK_SET)) {
-      RKADK_LOGE("seek jpg file header failed");
+      RKADK_LOGE("seek jpg file header failed, errno[%d, %s]", errno, strerror(errno));
       ret = 0;
     }
 
@@ -2422,7 +2418,7 @@ static RKADK_S32 RKADK_PHOTO_GetThumb(RKADK_U32 u32CamId,
 
   fd = fopen(pszFileName, "r+");
   if (!fd) {
-    RKADK_LOGE("open %s failed", pszFileName);
+    RKADK_LOGE("open %s failed, errno[%d, %s]", pszFileName, errno, strerror(errno));
     return -1;
   }
 
@@ -2462,6 +2458,7 @@ static RKADK_S32 RKADK_PHOTO_GetThumb(RKADK_U32 u32CamId,
     stTmpThmAttr.u32VirHeight = stTmpThmAttr.u32Height;
   }
 
+  stTmpThmAttr.enType = RKADK_THUMB_TYPE_JPEG;
   ret = ThumbnailJpgDecode(&stTmpThmAttr, pstThumbAttr, &bFree);
   if (!ret) {
     if (RKADK_PHOTO_BuildInThm(fd, pstThumbAttr))
@@ -2503,11 +2500,11 @@ RKADK_S32 RKADK_PHOTO_GetThmInJpg(RKADK_U32 u32CamId,
   stThumbAttr.enType = RKADK_THUMB_TYPE_JPEG;
   stThumbAttr.pu8Buf = pu8Buf;
   stThumbAttr.u32BufSize = *pu32Size;
-  stThumbAttr.s32VdecChn = PHOTO_THM_VDEC_CHN;
+  stThumbAttr.s32VdecChn = THM_VDEC_CHN;
   if (stThumbAttr.s32VdecChn < 0)
     stThumbAttr.s32VdecChn = 0;
-  stThumbAttr.s32VpssGrp = PHOTO_THM_VPSS_GRP;
-  stThumbAttr.s32VpssChn = PHOTO_THM_VPSS_CHN;
+  stThumbAttr.s32VpssGrp = THM_VPSS_GRP;
+  stThumbAttr.s32VpssChn = THM_VPSS_CHN;
 
   ret = RKADK_PHOTO_GetThumb(u32CamId, pszFileName, eThmType, &stThumbAttr);
   *pu32Size = stThumbAttr.u32BufSize;
@@ -2528,13 +2525,13 @@ RKADK_S32 RKADK_PHOTO_GetThmInJpgEx(RKADK_U32 u32CamId, RKADK_CHAR *pszFileName,
   RKADK_CHECK_POINTER(pstThumbAttr, RKADK_FAILURE);
 
   if (pstThumbAttr->s32VdecChn < 0)
-    pstThumbAttr->s32VdecChn = PHOTO_THM_VDEC_CHN;
+    pstThumbAttr->s32VdecChn = THM_VDEC_CHN;
 
   if (pstThumbAttr->s32VpssGrp < 0)
-    pstThumbAttr->s32VpssGrp = PHOTO_THM_VPSS_GRP;
+    pstThumbAttr->s32VpssGrp = THM_VPSS_GRP;
 
   if (pstThumbAttr->s32VpssChn < 0)
-    pstThumbAttr->s32VpssChn = PHOTO_THM_VPSS_CHN;
+    pstThumbAttr->s32VpssChn = THM_VPSS_CHN;
 
   ret = RKADK_PHOTO_GetThumb(u32CamId, pszFileName, eThmType, pstThumbAttr);
   if (ret)
@@ -2569,13 +2566,13 @@ RKADK_S32 RKADK_PHOTO_GetData(RKADK_CHAR *pcFileName,
 
   FILE *fd = fopen(pcFileName, "rb");
   if (!fd) {
-    RKADK_LOGE("Could not open %s", pcFileName);
+    RKADK_LOGE("Could not open %s, errno[%d, %s]", pcFileName, errno, strerror(errno));
     return -1;
   }
 
   if (fseek(fd, 0, SEEK_END) || (s32DataSize = ftell(fd)) == -1 ||
       fseek(fd, 0, SEEK_SET)) {
-    RKADK_LOGE("get %s size failed", pcFileName);
+    RKADK_LOGE("get %s size failed, errno[%d, %s]", pcFileName, errno, strerror(errno));
     goto exit;
   }
 
@@ -2591,11 +2588,16 @@ RKADK_S32 RKADK_PHOTO_GetData(RKADK_CHAR *pcFileName,
   memset(stSrcDateAttr.pu8Buf, 0, s32DataSize);
   s32ReadSize = fread(stSrcDateAttr.pu8Buf, 1, s32DataSize, fd);
   if (s32ReadSize != s32DataSize)
-    RKADK_LOGW("u32ReadSize[%d] != u32DataSize[%d]", s32ReadSize, s32DataSize);
+    RKADK_LOGW("u32ReadSize[%d] != u32DataSize[%d], errno[%d, %s], feof[%d]", s32ReadSize, s32DataSize, errno, strerror(errno), feof(fd));
 
   stSrcDateAttr.u32BufSize = s32ReadSize;
   if (RKADK_PHOTO_GetJpgResolution(pcFileName, &stSrcDateAttr)) {
     RKADK_LOGE("get %s jpg thumb resolution failed", pcFileName);
+    goto exit;
+  }
+
+  if (stSrcDateAttr.u32Width <= 0 || stSrcDateAttr.u32Height <= 0) {
+    RKADK_LOGE("Invalid jpg[%s] thumb resolution[%d, %d] failed", pcFileName, stSrcDateAttr.u32Width, stSrcDateAttr.u32Height);
     goto exit;
   }
 
@@ -2624,4 +2626,74 @@ exit:
 
 RKADK_S32 RKADK_PHOTO_FreeData(RKADK_PHOTO_DATA_ATTR_S *pstDataAttr) {
   return RKADK_MEDIA_FrameFree((RKADK_FRAME_ATTR_S *)pstDataAttr);
+}
+
+RKADK_S32 RKADK_PHOTO_GetDataChnCreate(RKADK_U32 u32CamId, RKADK_PHOTO_DATA_CHN_ATTR_S *pstDataChnAttr) {
+  RKADK_CHECK_POINTER(pstDataChnAttr, RKADK_FAILURE);
+
+  RKADK_PARAM_PHOTO_CFG_S *ptsPhotoCfg = RKADK_PARAM_GetPhotoCfg(u32CamId);
+  if (!ptsPhotoCfg) {
+    RKADK_LOGE("RKADK_PARAM_GetPhotoCfg[%d] failed", u32CamId);
+    return -1;
+  }
+
+  if (pstDataChnAttr->u32SrcWidth <= 0 || pstDataChnAttr->u32SrcHeight <= 0) {
+    RKADK_LOGI("invalid src resolution[%d, %d], use default[%d, %d]", pstDataChnAttr->u32SrcWidth,
+                pstDataChnAttr->u32SrcHeight, ptsPhotoCfg->max_width, ptsPhotoCfg->max_height);
+    pstDataChnAttr->u32SrcWidth = ptsPhotoCfg->image_width;
+    pstDataChnAttr->u32SrcHeight = ptsPhotoCfg->image_height;
+  }
+
+  if (pstDataChnAttr->u32DstWidth <= 0 || pstDataChnAttr->u32DstHeight <= 0) {
+    RKADK_LOGI("invalid dst width[%d, %d], use default[%d, %d]", pstDataChnAttr->u32DstWidth,
+                pstDataChnAttr->u32DstHeight, ptsPhotoCfg->image_width, ptsPhotoCfg->image_height);
+    pstDataChnAttr->u32DstWidth = ptsPhotoCfg->image_width;
+    pstDataChnAttr->u32DstHeight = ptsPhotoCfg->image_height;
+  }
+
+  if (pstDataChnAttr->s32VdecChn < 0)
+    pstDataChnAttr->s32VdecChn = GET_DATA_VDEC_CHN;
+
+  if (pstDataChnAttr->s32VpssGrp < 0)
+    pstDataChnAttr->s32VpssGrp = GET_DATA_VPSS_GRP;
+
+  if (pstDataChnAttr->s32VpssChn < 0)
+    pstDataChnAttr->s32VpssChn = GET_DATA_VPSS_CHN;
+
+  return GetThmChnCreate((RKADK_THUMB_CHN_ATTR_S *)pstDataChnAttr);
+}
+
+RKADK_S32 RKADK_PHOTO_GetThmChnDestory(RKADK_U32 u32CamId, RKADK_PHOTO_DATA_CHN_ATTR_S *pstDataChnAttr) {
+  RKADK_CHECK_POINTER(pstDataChnAttr, RKADK_FAILURE);
+
+  RKADK_PARAM_PHOTO_CFG_S *ptsPhotoCfg = RKADK_PARAM_GetPhotoCfg(u32CamId);
+  if (!ptsPhotoCfg) {
+    RKADK_LOGE("RKADK_PARAM_GetPhotoCfg[%d] failed", u32CamId);
+    return -1;
+  }
+
+  if (pstDataChnAttr->u32SrcWidth <= 0 || pstDataChnAttr->u32SrcHeight <= 0) {
+    RKADK_LOGI("invalid src resolution[%d, %d], use default[%d, %d]", pstDataChnAttr->u32SrcWidth,
+                pstDataChnAttr->u32SrcHeight, ptsPhotoCfg->max_width, ptsPhotoCfg->max_height);
+    pstDataChnAttr->u32SrcWidth = ptsPhotoCfg->max_width;
+    pstDataChnAttr->u32SrcHeight = ptsPhotoCfg->max_height;
+  }
+
+  if (pstDataChnAttr->u32DstWidth <= 0 || pstDataChnAttr->u32DstHeight <= 0) {
+    RKADK_LOGI("invalid dst width[%d, %d], use default[%d, %d]", pstDataChnAttr->u32DstWidth,
+                pstDataChnAttr->u32DstHeight, ptsPhotoCfg->image_width, ptsPhotoCfg->image_height);
+    pstDataChnAttr->u32DstWidth = ptsPhotoCfg->image_width;
+    pstDataChnAttr->u32DstHeight = ptsPhotoCfg->image_height;
+  }
+
+  if (pstDataChnAttr->s32VdecChn < 0)
+    pstDataChnAttr->s32VdecChn = GET_DATA_VDEC_CHN;
+
+  if (pstDataChnAttr->s32VpssGrp < 0)
+    pstDataChnAttr->s32VpssGrp = GET_DATA_VPSS_GRP;
+
+  if (pstDataChnAttr->s32VpssChn < 0)
+    pstDataChnAttr->s32VpssChn = GET_DATA_VPSS_CHN;
+
+  return GetThmChnDestory((RKADK_THUMB_CHN_ATTR_S *)pstDataChnAttr);
 }

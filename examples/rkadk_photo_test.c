@@ -33,7 +33,7 @@ extern int optind;
 extern char *optarg;
 
 static bool is_quit = false;
-static RKADK_CHAR optstr[] = "a:I:p:m:o:W:H:i:t:h";
+static RKADK_CHAR optstr[] = "a:I:p:m:o:W:H:i:t:sh";
 
 #define IQ_FILE_PATH "/etc/iqfiles"
 
@@ -48,9 +48,10 @@ static void print_usage(const RKADK_CHAR *name) {
   printf("\t-o: osd file, ARGB8888 fmt, Default:NULL\n");
   printf("\t-W: osd width or input file data width, Default: 1920\n");
   printf("\t-H: osd height or input file data height, Default: 1080\n");
-  printf("\t-i: input file, Default:null\n");
-  printf("\t-t: input file data type, default NV12, options: NV12, RGB565, RGBA8888, BGRA8888\n");
+  printf("\t-i: input jpeg file, Default:null\n");
+  printf("\t-t: input jpeg file data type, default NV12, options: NV12, RGB565, RGBA8888, BGRA8888\n");
   printf("\t-m: multiple sensors, Default:0, options: 1(all isp sensors), 2(isp+ahd sensors)\n");
+  printf("\t-s: Whether the vdec channels is created and destroyed separately\n");
 }
 
 static void sigterm_handler(int sig) {
@@ -142,6 +143,7 @@ int main(int argc, char *argv[]) {
   RKADK_U32 u32OsdId = 0;
   RKADK_U32 u32SliceHeight;
   RKADK_PARAM_INPUT_FMT_S stInputFmt;
+  RKADK_PHOTO_DATA_CHN_ATTR_S stDataChnAttr;
 
   //aiisp
   bool bAiispEnable = true;
@@ -161,6 +163,7 @@ int main(int argc, char *argv[]) {
   stDataAttr.s32VdecChn = -1;
   stDataAttr.s32VpssGrp = -1;
   stDataAttr.s32VpssChn = -1;
+  stDataAttr.bChnExCreate = RKADK_FALSE;
 
 #ifdef RKAIQ
   RKADK_PARAM_FPS_S stFps;
@@ -229,6 +232,9 @@ int main(int argc, char *argv[]) {
     case 'i':
       pInuptPath = optarg;
       break;
+    case 's':
+      stDataAttr.bChnExCreate = RKADK_TRUE;
+      break;
     case 'h':
     default:
       print_usage(argv[0]);
@@ -243,6 +249,7 @@ int main(int argc, char *argv[]) {
 
   RKADK_LOGP("#camera id: %d, bMultiCam: %d, bMultiSensor: %d", u32CamId, bMultiCam, bMultiSensor);
   RKADK_LOGP("osdfile: %s, width: %d, height: %d", osdfile, u32OsdWidth, u32OsdHeight);
+  RKADK_LOGP("bChnExCreate: %d", stDataAttr.bChnExCreate);
 
   RKADK_MPI_SYS_Init();
 
@@ -269,6 +276,20 @@ int main(int argc, char *argv[]) {
     memset(filePath, 0, RKADK_MAX_FILE_PATH_LEN);
     sprintf(filePath, "/tmp/photo_data.%s", postfix);
 
+    if (stDataAttr.bChnExCreate) {
+      memset(&stDataChnAttr, 0, sizeof(RKADK_PHOTO_DATA_CHN_ATTR_S));
+      stDataChnAttr.s32VdecChn = -1;
+      stDataChnAttr.s32VpssGrp = -1;
+      stDataChnAttr.s32VpssChn = -1;
+      stDataChnAttr.enDstType = stDataAttr.enType;
+      stDataChnAttr.u32DstWidth = stDataAttr.u32Width;
+      stDataChnAttr.u32DstHeight = stDataAttr.u32Height;
+      if (RKADK_PHOTO_GetDataChnCreate(u32CamId, &stDataChnAttr)) {
+        RKADK_LOGE("RKADK_PHOTO_GetDataChnCreate failed");
+        return -1;
+      }
+    }
+
     if (!RKADK_PHOTO_GetData(pInuptPath, &stDataAttr)) {
       RKADK_LOGP("[%d, %d, %d, %d], u32BufSize: %d", stDataAttr.u32Width,
                  stDataAttr.u32Height, stDataAttr.u32VirWidth,
@@ -286,6 +307,8 @@ int main(int argc, char *argv[]) {
       RKADK_PHOTO_FreeData(&stDataAttr);
     }
 
+    if (stDataAttr.bChnExCreate)
+      RKADK_PHOTO_GetThmChnDestory(u32CamId, &stDataChnAttr);
     RKADK_MPI_SYS_Exit();
     return 0;
   }

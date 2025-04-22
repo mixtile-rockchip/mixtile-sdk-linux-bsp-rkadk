@@ -79,12 +79,27 @@ typedef struct {
   RKADK_U8 *pu8Buf;
   RKADK_U32 u32BufSize;
 
+  // Whether the channel is created and destroyed separately using RKADK_GetThmChnCreate and RKADK_GetThmChnDestory
+  RKADK_BOOL bChnExCreate;
   RKADK_S32 s32VdecChn;
   RKADK_S32 s32VpssGrp;
   RKADK_S32 s32VpssChn;
 } RKADK_THUMB_ATTR_S;
 
 typedef RKADK_THUMB_ATTR_S RKADK_FRAME_ATTR_S;
+
+typedef struct {
+  RKADK_U32 u32SrcWidth;  // 4 alignment
+  RKADK_U32 u32SrcHeight; // 2 alignment
+
+  RKADK_THUMB_TYPE_E enDstType;
+  RKADK_U32 u32DstWidth;  // 4 alignment
+  RKADK_U32 u32DstHeight; // 2 alignment
+
+  RKADK_S32 s32VdecChn;
+  RKADK_S32 s32VpssGrp;
+  RKADK_S32 s32VpssChn;
+} RKADK_THUMB_CHN_ATTR_S;
 
 typedef enum {
   RKADK_MIC_TYPE_LEFT = 0,

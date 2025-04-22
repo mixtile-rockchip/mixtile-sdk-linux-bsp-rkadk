@@ -32,6 +32,14 @@ RKADK_S32 RKADK_GetThmInMp4Ex(RKADK_U32 u32CamId, RKADK_CHAR *pszFileName,
 
 RKADK_S32 RKADK_ThmBufFree(RKADK_THUMB_ATTR_S *pstThumbAttr);
 
+/* If the resolutions of the thumbnails are inconsistent,
+ * the resolution at the time of creation must be the maximum resolution.
+*/
+RKADK_S32 RKADK_GetThmChnCreate(RKADK_U32 u32CamId, RKADK_THUMB_CHN_ATTR_S *pstThmChnAttr);
+
+/* The parameters must be the same as when they were created */
+RKADK_S32 RKADK_GetThmChnDestory(RKADK_U32 u32CamId, RKADK_THUMB_CHN_ATTR_S *pstThmChnAttr);
+
 #ifdef __cplusplus
 }
 #endif
