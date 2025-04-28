@@ -666,8 +666,15 @@ static void *RKADK_PHOTO_GetJpeg(void *params) {
     return NULL;
   }
 
+
+  memset(&stFrame, 0, sizeof(stFrame));
+  memset(&stPack, 0, sizeof(stPack));
   stFrame.pstPack = &stPack;
+
+  memset(&stThumbFrame, 0, sizeof(stThumbFrame));
+  memset(&stThumbPack, 0, sizeof(stThumbPack));
   stThumbFrame.pstPack = &stThumbPack;
+
   u32PhotoLen = pstPhotoCfg->max_width * pstPhotoCfg->max_height
                 + ptsThumbCfg->thumb_width * ptsThumbCfg->thumb_height;
 

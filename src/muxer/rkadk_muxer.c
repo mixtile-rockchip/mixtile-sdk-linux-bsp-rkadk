@@ -414,7 +414,10 @@ static void RKADK_MUXER_AovDropFrame(RKADK_MUXER_HANDLE_S *pstMuxer) {
   RKADK_U32 u32LoopCount = 0;
   int ret;
 
+  memset(&stFrame, 0, sizeof(stFrame));
+  memset(&stPack, 0, sizeof(stPack));
   stFrame.pstPack = &stPack;
+
   for (int i = 0; i < (int)pstMuxer->u32StreamCnt; i++) {
     pstMuxerHandle = (MUXER_HANDLE_S *)pstMuxer->pMuxerHandle[i];
     if (!pstMuxerHandle)
@@ -984,6 +987,8 @@ static bool RKADK_MUXER_GetThumb(MUXER_HANDLE_S *pstMuxerHandle) {
   bool bGetThumb = false;
   RKADK_MUXER_HANDLE_S *pstMuxer = (RKADK_MUXER_HANDLE_S *)pstMuxerHandle->ptr;
 
+  memset(&stFrame, 0, sizeof(stFrame));
+  memset(&stPack, 0, sizeof(stPack));
   stFrame.pstPack = &stPack;
 
   if (strcmp(pstMuxerHandle->cOutputFmt, "mp4")) {
@@ -1892,7 +1897,10 @@ RKADK_S32 RKADK_MUXER_Start(RKADK_MW_PTR pHandle) {
   pstMuxer = (RKADK_MUXER_HANDLE_S *)pHandle;
   RKADK_CHECK_STREAM_CNT(pstMuxer->u32StreamCnt);
 
+  memset(&stFrame, 0, sizeof(stFrame));
+  memset(&stPack, 0, sizeof(stPack));
   stFrame.pstPack = &stPack;
+
   for (int i = 0; i < (int)pstMuxer->u32StreamCnt; i++) {
     pstMuxerHandle = (MUXER_HANDLE_S *)pstMuxer->pMuxerHandle[i];
     if (!pstMuxerHandle) {
@@ -1969,6 +1977,9 @@ RKADK_S32 RKADK_MUXER_Single_Start(RKADK_MW_PTR pHandle, RKADK_STREAM_TYPE_E enS
     return -1;
   }
 
+  memset(&stFrame, 0, sizeof(stFrame));
+  memset(&stPack, 0, sizeof(stPack));
+  stFrame.pstPack = &stPack;
   ret = RK_MPI_VENC_GetStream(pstMuxerHandle->u32ThumbVencChn, &stFrame, 0);
   if (ret == RK_SUCCESS) {
     ret = RK_MPI_VENC_ReleaseStream(pstMuxerHandle->u32ThumbVencChn, &stFrame);
@@ -2041,6 +2052,10 @@ RKADK_MUXER_ManualSplit(RKADK_MW_PTR pHandle,
     RKADK_LOGE("invalid manual split duration[%d]", pstSplitAttr->u32DurationSec);
     return -1;
   }
+
+  memset(&stFrame, 0, sizeof(stFrame));
+  memset(&stPack, 0, sizeof(stPack));
+  stFrame.pstPack = &stPack;
 
   for (int i = 0; i < (int)pstMuxer->u32StreamCnt; i++) {
     pstMuxerHandle = (MUXER_HANDLE_S *)pstMuxer->pMuxerHandle[i];

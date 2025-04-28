@@ -1548,6 +1548,8 @@ static RKADK_U32 RKADK_RECORD_ResetThumb(RKADK_U32 u32CamId, RKADK_U32 index,
     u32ThumbChn = ptsThumbCfg->record_sub_venc_chn;
 
   //clean thumbnail
+  memset(&stFrame, 0, sizeof(stFrame));
+  memset(&stPack, 0, sizeof(stPack));
   stFrame.pstPack = &stPack;
   do {
     ret = RK_MPI_VENC_GetStream(u32ThumbChn, &stFrame, 1);
