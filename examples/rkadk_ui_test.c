@@ -81,6 +81,7 @@ int main(int argc, char *argv[]) {
 #endif
 
   memset(&stUiAttr, 0, sizeof(RKADK_UI_ATTR_S));
+  memset(&stUiFrmInfo, 0, sizeof(RKADK_UI_FRAME_INFO));
 
 #if defined(RK3576) || defined(RV1126B)
   u32Width = 1080;
