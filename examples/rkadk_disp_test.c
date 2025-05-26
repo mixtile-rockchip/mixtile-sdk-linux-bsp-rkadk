@@ -191,5 +191,6 @@ int main(int argc, char *argv[]) {
   SAMPLE_ISP_Stop(u32CamId);
 #endif
   RKADK_MPI_SYS_Exit();
+  RKADK_PARAM_Deinit();
   return 0;
 }

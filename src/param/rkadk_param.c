@@ -4482,7 +4482,7 @@ end:
 }
 
 RKADK_S32 RKADK_PARAM_Deinit() {
-  // reserved
+  g_stPARAMCtx.bInit = false;
   return 0;
 }
 

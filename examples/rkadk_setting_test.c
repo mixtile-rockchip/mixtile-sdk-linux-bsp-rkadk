@@ -451,6 +451,6 @@ int main(int argc, char *argv[]) {
   }
 
   RKADK_MPI_SYS_Exit();
-
+  RKADK_PARAM_Deinit();
   return 0;
 }

@@ -952,6 +952,7 @@ __EXIT:
     RKADK_AOV_DeInit();
 #endif
 
+  RKADK_PARAM_Deinit();
   RKADK_LOGP("exit!");
   return 0;
 }

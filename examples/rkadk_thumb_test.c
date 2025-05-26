@@ -272,6 +272,7 @@ exit:
 #endif
 
   RKADK_MPI_SYS_Exit();
+  RKADK_PARAM_Deinit();
   RKADK_LOGE("Exit");
   return 0;
 }

@@ -605,5 +605,6 @@ photo:
     SAMPLE_ISP_Stop(1);
 #endif
   RKADK_MPI_SYS_Exit();
+  RKADK_PARAM_Deinit();
   return 0;
 }

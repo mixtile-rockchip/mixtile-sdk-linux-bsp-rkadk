@@ -748,6 +748,7 @@ record:
   RKADK_RECORD_FileCacheDeInit();
 
   RKADK_MPI_SYS_Exit();
+  RKADK_PARAM_Deinit();
   RKADK_LOGP("exit!");
   return 0;
 }
