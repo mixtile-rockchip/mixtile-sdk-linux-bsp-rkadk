@@ -277,6 +277,7 @@ typedef struct tagRKADK_PARAM_SENSOR_CFG_S {
 
   RKADK_U32 aenc_chn;
   bool mute;
+  RKADK_U32 dev_id;
 } RKADK_PARAM_SENSOR_CFG_S;
 
 typedef struct tagRKADK_PARAM_AUDIO_CFG_S {

@@ -830,6 +830,7 @@ RKADK_S32 RKADK_MPI_VI_Init(RKADK_U32 u32CamId, RKADK_S32 s32ViChnId,
                             VI_CHN_ATTR_S *pstViChnAttr) {
   int ret = -1;
   RKADK_S32 i;
+  RKADK_U32 u32DevId = 0;
   VI_DEV_ATTR_S stDevAttr;
   VI_DEV_BIND_PIPE_S stBindPipe;
   RKADK_PARAM_SENSOR_CFG_S *pstSensorCfg;
@@ -839,6 +840,7 @@ RKADK_S32 RKADK_MPI_VI_Init(RKADK_U32 u32CamId, RKADK_S32 s32ViChnId,
     RKADK_LOGE("RKADK_PARAM_GetSensorCfg failed");
     return -1;
   }
+  u32DevId = pstSensorCfg->dev_id;
 
   memset(&stDevAttr, 0, sizeof(stDevAttr));
   memset(&stBindPipe, 0, sizeof(stBindPipe));
@@ -860,35 +862,35 @@ RKADK_S32 RKADK_MPI_VI_Init(RKADK_U32 u32CamId, RKADK_S32 s32ViChnId,
 
   if (0 == g_stMediaCtx.stViInfo[i].s32InitCnt) {
     // 0. get dev config status
-    ret = RK_MPI_VI_GetDevAttr(u32CamId, &stDevAttr);
+    ret = RK_MPI_VI_GetDevAttr(u32DevId, &stDevAttr);
     if (ret == RK_ERR_VI_NOT_CONFIG) {
       // 0-1.config dev
-      ret = RK_MPI_VI_SetDevAttr(u32CamId, &stDevAttr);
+      ret = RK_MPI_VI_SetDevAttr(u32DevId, &stDevAttr);
       if (ret) {
-        RKADK_LOGE("RK_MPI_VI_SetDevAttr[%d] failed[%x]", u32CamId, ret);
+        RKADK_LOGE("CamId[%d] RK_MPI_VI_SetDevAttr[%d] failed[%x]", u32CamId, u32DevId, ret);
         goto exit;
       }
     } else {
-      RKADK_LOGI("RK_MPI_VI_SetDevAttr already");
+      RKADK_LOGI("CamId[%d] RK_MPI_VI_SetDevAttr[%d] already", u32CamId, u32DevId);
     }
 
     // 1.get dev enable status
-    ret = RK_MPI_VI_GetDevIsEnable(u32CamId);
+    ret = RK_MPI_VI_GetDevIsEnable(u32DevId);
     if (ret) {
       // 1-2.enable dev
-      ret = RK_MPI_VI_EnableDev(u32CamId);
+      ret = RK_MPI_VI_EnableDev(u32DevId);
       if (ret) {
-        RKADK_LOGE("RK_MPI_VI_EnableDev[%d] failed[%x]", u32CamId, ret);
+        RKADK_LOGE("CamId[%d] RK_MPI_VI_EnableDev[%d] failed[%x]", u32CamId, u32DevId, ret);
         goto exit;
       }
 
       // 1-3.bind dev/pipe
       stBindPipe.u32Num = 1;
-      stBindPipe.PipeId[0] = u32CamId;
-      ret = RK_MPI_VI_SetDevBindPipe(u32CamId, &stBindPipe);
+      stBindPipe.PipeId[0] = u32DevId;
+      ret = RK_MPI_VI_SetDevBindPipe(u32DevId, &stBindPipe);
       if (ret) {
-        RKADK_LOGE("RK_MPI_VI_SetDevBindPipe[%d] failed[%x]", u32CamId, ret);
-        RK_MPI_VI_DisableDev(u32CamId);
+        RKADK_LOGE("CamId[%d] RK_MPI_VI_SetDevBindPipe[%d] failed[%x]", u32CamId, u32DevId, ret);
+        RK_MPI_VI_DisableDev(u32DevId);
         goto exit;
       }
 
@@ -903,8 +905,8 @@ RKADK_S32 RKADK_MPI_VI_Init(RKADK_U32 u32CamId, RKADK_S32 s32ViChnId,
         }
         ret = RK_MPI_VI_SetModParam(&stModParam);
         if (ret) {
-          RKADK_LOGE("RK_MPI_VI_SetModParam[%d] failed[%x]", u32CamId, ret);
-          RK_MPI_VI_DisableDev(u32CamId);
+          RKADK_LOGE("CamId[%d] RK_MPI_VI_SetModParam[%d] failed[%x]", u32CamId, u32DevId, ret);
+          RK_MPI_VI_DisableDev(u32DevId);
           goto exit;
         }
 
@@ -912,24 +914,24 @@ RKADK_S32 RKADK_MPI_VI_Init(RKADK_U32 u32CamId, RKADK_S32 s32ViChnId,
         stModParam.enViModType = VI_EXT_CHN_MODE;
         ret = RK_MPI_VI_GetModParam(&stModParam);
         if (ret)
-          RKADK_LOGE("RK_MPI_VI_GetModParam[%d] failed[%x]", u32CamId, ret);
+          RKADK_LOGE("CamId[%d] RK_MPI_VI_GetModParam[%d] failed[%x]", u32CamId, u32DevId, ret);
 
-        RKADK_LOGP("vi mod:%d mirror:%d ext_chn_mode:%d ext_chn1_mode:%d, "
+        RKADK_LOGP("CamId[%d] vi[%d] mod:%d mirror:%d ext_chn_mode:%d ext_chn1_mode:%d, "
                 "ext_chn2_mode:%d, ext_chn3_mode:%d, ext_chn4_mode:%d, ext_chn5_mode:%d",
-                stModParam.enViModType, stModParam.stExtChnParam.mirrorCmsc,
+                u32CamId, u32DevId, stModParam.enViModType, stModParam.stExtChnParam.mirrorCmsc,
                 stModParam.stExtChnParam.extChn[0], stModParam.stExtChnParam.extChn[1],
                 stModParam.stExtChnParam.extChn[2], stModParam.stExtChnParam.extChn[3],
                 stModParam.stExtChnParam.extChn[4], stModParam.stExtChnParam.extChn[5]);
       }
 #endif
     } else {
-      RKADK_LOGI("RK_MPI_VI_EnableDev already");
+      RKADK_LOGI("CamId[%d] RK_MPI_VI_EnableDev[%d] already", u32CamId, u32DevId);
     }
 
-    ret = RK_MPI_VI_SetChnAttr(u32CamId, s32ViChnId, pstViChnAttr);
+    ret = RK_MPI_VI_SetChnAttr(u32DevId, s32ViChnId, pstViChnAttr);
     if (ret) {
-      RKADK_LOGE("Set VI[%d, %d] attribute failed[%x]", u32CamId, s32ViChnId, ret);
-      RK_MPI_VI_DisableDev(u32CamId);
+      RKADK_LOGE("CamId[%d] Set VI[%d, %d] attribute failed[%x]", u32CamId, u32DevId, s32ViChnId, ret);
+      RK_MPI_VI_DisableDev(u32DevId);
       goto exit;
     }
 
@@ -940,24 +942,25 @@ RKADK_S32 RKADK_MPI_VI_Init(RKADK_U32 u32CamId, RKADK_S32 s32ViChnId,
       stViWrap.bEnable           = RK_TRUE;
       stViWrap.u32BufLine        = pstSensorCfg->wrap_buf_line;
       stViWrap.u32WrapBufferSize = pstViChnAttr->stSize.u32Height * pstViChnAttr->stSize.u32Width * 3 / 2;  // nv12 (w * wrapLine *3 / 2)
-      RKADK_LOGE("set channel wrap line[%d] wrapBuffSize[%d]", stViWrap.u32BufLine, stViWrap.u32WrapBufferSize);
-      RK_MPI_VI_SetChnWrapBufAttr(u32CamId, s32ViChnId, &stViWrap);
+      RKADK_LOGD("CamId[%d] vi[%d, %d] set channel wrap line[%d] wrapBuffSize[%d]",
+                u32CamId, u32DevId, s32ViChnId, stViWrap.u32BufLine, stViWrap.u32WrapBufferSize);
+      RK_MPI_VI_SetChnWrapBufAttr(u32DevId, s32ViChnId, &stViWrap);
     }
 
-    ret = RK_MPI_VI_EnableChn(u32CamId, s32ViChnId);
+    ret = RK_MPI_VI_EnableChn(u32DevId, s32ViChnId);
     if (ret) {
-      RKADK_LOGE("Create VI[%d, %d] failed[%x]", u32CamId, s32ViChnId, ret);
-      RK_MPI_VI_DisableDev(u32CamId);
+      RKADK_LOGE("CamId[%d] Create VI[%d, %d] failed[%x]", u32CamId, u32DevId, s32ViChnId, ret);
+      RK_MPI_VI_DisableDev(u32DevId);
       goto exit;
     }
 
     g_stMediaCtx.stViInfo[i].bUsed = true;
     g_stMediaCtx.stViInfo[i].s32ChnId = s32ViChnId;
-    g_stMediaCtx.stViInfo[i].s32DevId = u32CamId;
+    g_stMediaCtx.stViInfo[i].s32DevId = u32DevId;
   }
 
   g_stMediaCtx.stViInfo[i].s32InitCnt++;
-  RKADK_LOGD("CamId[%d] viChnId[%d], InitCnt[%d]", u32CamId, s32ViChnId,
+  RKADK_LOGD("CamId[%d] viChnId[%d, %d], InitCnt[%d]", u32CamId, u32DevId, s32ViChnId,
              g_stMediaCtx.stViInfo[i].s32InitCnt);
   ret = 0;
 
@@ -969,7 +972,16 @@ exit:
 RKADK_S32 RKADK_MPI_VI_DeInit(RKADK_U32 u32CamId, RKADK_S32 s32ViChnId) {
   int ret = -1;
   RKADK_S32 i, j;
+  RKADK_U32 u32DevId = 0;
   RKADK_S32 s32InitCnt;
+  RKADK_PARAM_SENSOR_CFG_S *pstSensorCfg;
+
+  pstSensorCfg = RKADK_PARAM_GetSensorCfg(u32CamId);
+  if (!pstSensorCfg) {
+    RKADK_LOGE("RKADK_PARAM_GetSensorCfg failed");
+    return -1;
+  }
+  u32DevId = pstSensorCfg->dev_id;
 
   RKADK_MUTEX_LOCK(g_stMediaCtx.viMutex);
 
@@ -982,13 +994,13 @@ RKADK_S32 RKADK_MPI_VI_DeInit(RKADK_U32 u32CamId, RKADK_S32 s32ViChnId) {
 
   s32InitCnt = g_stMediaCtx.stViInfo[i].s32InitCnt;
   if (0 == s32InitCnt) {
-    RKADK_LOGD("viChnId[%d] has already deinit", s32ViChnId);
+    RKADK_LOGD("CamId[%d] vi[%d, %d] has already deinit", u32CamId, u32DevId, s32ViChnId);
     RKADK_MUTEX_UNLOCK(g_stMediaCtx.viMutex);
     return 0;
   } else if (1 == s32InitCnt) {
-    ret = RK_MPI_VI_DisableChn(u32CamId, s32ViChnId);
+    ret = RK_MPI_VI_DisableChn(u32DevId, s32ViChnId);
     if (ret) {
-      RKADK_LOGE("Destory VI[%d, %d] failed[%x]", u32CamId, s32ViChnId, ret);
+      RKADK_LOGE("CamId[%d] Destory VI[%d, %d] failed[%x]", u32CamId, u32DevId, s32ViChnId, ret);
       goto exit;
     }
 
@@ -1002,11 +1014,12 @@ RKADK_S32 RKADK_MPI_VI_DeInit(RKADK_U32 u32CamId, RKADK_S32 s32ViChnId) {
     }
 
     if (j == RKADK_MEDIA_VI_MAX_CNT) {
-      ret = RK_MPI_VI_DisableDev(u32CamId);
+      ret = RK_MPI_VI_DisableDev(u32DevId);
       if (ret) {
-        RKADK_LOGE("RK_MPI_VI_DisableDev[%d] failed[%x]", u32CamId, ret);
+        RKADK_LOGE("CamId[%d] RK_MPI_VI_DisableDev[%d] failed[%x]", u32CamId, u32DevId, ret);
         goto exit;
       }
+      RKADK_LOGD("CamId[%d] RK_MPI_VI_DisableDev[%d] done", u32CamId, u32DevId);
     }
 
     g_stMediaCtx.stViInfo[i].bUsed = false;
@@ -1015,7 +1028,7 @@ RKADK_S32 RKADK_MPI_VI_DeInit(RKADK_U32 u32CamId, RKADK_S32 s32ViChnId) {
   }
 
   g_stMediaCtx.stViInfo[i].s32InitCnt--;
-  RKADK_LOGD("CamId[%d] viChnId[%d], InitCnt[%d]", u32CamId, s32ViChnId,
+  RKADK_LOGD("CamId[%d] viChnId[%d, %d], InitCnt[%d]", u32CamId, u32DevId, s32ViChnId,
              g_stMediaCtx.stViInfo[i].s32InitCnt);
   ret = 0;
 
@@ -1027,6 +1040,13 @@ exit:
 RKADK_S32 RKADK_MPI_VI_QueryCameraStatus(RKADK_U32 u32CamId) {
   int ret;
   VI_DEV_STATUS_S stDevStatus;
+  RKADK_PARAM_SENSOR_CFG_S *pstSensorCfg;
+
+  pstSensorCfg = RKADK_PARAM_GetSensorCfg(u32CamId);
+  if (!pstSensorCfg) {
+    RKADK_LOGE("RKADK_PARAM_GetSensorCfg failed");
+    return -1;
+  }
 
   if (!RKADK_MPI_SYS_CHECK()) {
     RKADK_LOGE("System is not initialized");
@@ -1035,10 +1055,10 @@ RKADK_S32 RKADK_MPI_VI_QueryCameraStatus(RKADK_U32 u32CamId) {
 
   memset(&stDevStatus, 0, sizeof(VI_DEV_STATUS_S));
 
-  ret = RK_MPI_VI_QueryDevStatus(u32CamId, &stDevStatus);
+  ret = RK_MPI_VI_QueryDevStatus(pstSensorCfg->dev_id, &stDevStatus);
   if (ret == RK_SUCCESS) {
     if (!stDevStatus.bProbeOk) {
-      RKADK_LOGE("Camera[%d] sensor probe failed[%x]", u32CamId, ret);
+      RKADK_LOGE("Camera[%d] u32DevId[%d] sensor probe failed[%x]", u32CamId, pstSensorCfg->dev_id, ret);
       return -1;
     }
   }
@@ -1842,11 +1862,13 @@ static RKADK_S32 RKADK_MEDIA_GetBindInfo(const MPP_CHN_S *pstSrcChn,
   return s32BindCount;
 }
 
-RKADK_S32 RKADK_MPI_SYS_Bind(const MPP_CHN_S *pstSrcChn,
-                             const MPP_CHN_S *pstDestChn) {
+RKADK_S32 RKADK_MPI_SYS_Bind(MPP_CHN_S *pstSrcChn,
+                             MPP_CHN_S *pstDestChn) {
   int ret = -1, count;
   RKADK_S32 i;
+  RKADK_U32 u32DevId = 0, u32SrcDevId = 0;
   RKADK_BIND_INFO_S *pstInfo = NULL;
+  RKADK_PARAM_SENSOR_CFG_S *pstSensorCfg;
 
   RKADK_CHECK_POINTER(pstSrcChn, RKADK_FAILURE);
   RKADK_CHECK_POINTER(pstDestChn, RKADK_FAILURE);
@@ -1870,23 +1892,37 @@ RKADK_S32 RKADK_MPI_SYS_Bind(const MPP_CHN_S *pstSrcChn,
   }
 
   if (0 == pstInfo[i].s32BindCnt) {
+    u32DevId = pstSrcChn->s32DevId;
+    u32SrcDevId = pstSrcChn->s32DevId;
+    if (pstSrcChn->enModId == RK_ID_VI) {
+      pstSensorCfg = RKADK_PARAM_GetSensorCfg(u32DevId);
+      if (!pstSensorCfg) {
+        RKADK_LOGE("RKADK_PARAM_GetSensorCfg[%d] failed", u32DevId);
+        goto exit;
+      }
+      pstSrcChn->s32DevId = pstSensorCfg->dev_id;
+      u32SrcDevId = pstSrcChn->s32DevId;
+      RKADK_LOGD("VI module CamId[%d] -> sensor DevId[%d]", u32DevId, pstSensorCfg->dev_id);
+    }
+
     ret = RK_MPI_SYS_Bind(pstSrcChn, pstDestChn);
     if (ret) {
-      RKADK_LOGE("Bind src[%d, %d, %d] and dest[%d, %d, %d] failed[%x]",
-                  pstSrcChn->s32DevId, pstSrcChn->enModId, pstSrcChn->s32ChnId,
+      RKADK_LOGE("Bind src[%d(%d), %d, %d] and dest[%d, %d, %d] failed[%x]",
+                  pstSrcChn->s32DevId, u32DevId, pstSrcChn->enModId, pstSrcChn->s32ChnId,
                   pstDestChn->s32DevId, pstDestChn->enModId,
                   pstDestChn->s32ChnId, ret);
       goto exit;
     }
 
+    pstSrcChn->s32DevId = u32DevId;
     pstInfo[i].bUsed = true;
     memcpy(&pstInfo[i].stSrcChn, pstSrcChn, sizeof(MPP_CHN_S));
     memcpy(&pstInfo[i].stDestChn, pstDestChn, sizeof(MPP_CHN_S));
   }
 
   pstInfo[i].s32BindCnt++;
-  RKADK_LOGD("src[%d, %d, %d], dest[%d, %d, %d], BindCnt[%d]",
-              pstSrcChn->s32DevId, pstSrcChn->enModId, pstSrcChn->s32ChnId,
+  RKADK_LOGD("src[%d(%d), %d, %d], dest[%d, %d, %d], BindCnt[%d]",
+              u32SrcDevId, u32DevId, pstSrcChn->enModId, pstSrcChn->s32ChnId,
               pstDestChn->s32DevId, pstDestChn->enModId, pstDestChn->s32ChnId,
               pstInfo[i].s32BindCnt);
   ret = 0;
@@ -1896,11 +1932,13 @@ exit:
   return ret;
 }
 
-RKADK_S32 RKADK_MPI_SYS_UnBind(const MPP_CHN_S *pstSrcChn,
-                               const MPP_CHN_S *pstDestChn) {
+RKADK_S32 RKADK_MPI_SYS_UnBind(MPP_CHN_S *pstSrcChn,
+                               MPP_CHN_S *pstDestChn) {
   int ret = -1, count;
   RKADK_S32 i;
+  RKADK_U32 u32DevId = 0;
   RKADK_BIND_INFO_S *pstInfo = NULL;
+  RKADK_PARAM_SENSOR_CFG_S *pstSensorCfg;
 
   RKADK_CHECK_POINTER(pstSrcChn, RKADK_FAILURE);
   RKADK_CHECK_POINTER(pstDestChn, RKADK_FAILURE);
@@ -1929,10 +1967,21 @@ RKADK_S32 RKADK_MPI_SYS_UnBind(const MPP_CHN_S *pstSrcChn,
     RKADK_MUTEX_UNLOCK(g_stMediaCtx.bindMutex);
     return 0;
   } else if (1 == pstInfo[i].s32BindCnt) {
+    u32DevId = pstSrcChn->s32DevId;
+    if (pstSrcChn->enModId == RK_ID_VI) {
+      pstSensorCfg = RKADK_PARAM_GetSensorCfg(u32DevId);
+      if (!pstSensorCfg) {
+        RKADK_LOGE("RKADK_PARAM_GetSensorCfg[%d] failed", u32DevId);
+        goto exit;
+      }
+      pstSrcChn->s32DevId = pstSensorCfg->dev_id;
+      RKADK_LOGD("VI module CamId[%d] -> sensor DevId[%d]", u32DevId, pstSensorCfg->dev_id);
+    }
+
     ret = RK_MPI_SYS_UnBind(pstSrcChn, pstDestChn);
     if (ret) {
-      RKADK_LOGE("UnBind src[%d, %d, %d] and dest[%d, %d, %d] failed[%x]",
-                  pstSrcChn->s32DevId, pstSrcChn->enModId, pstSrcChn->s32ChnId,
+      RKADK_LOGE("UnBind src[%d(%d), %d, %d] and dest[%d, %d, %d] failed[%x]",
+                  pstSrcChn->s32DevId, u32DevId, pstSrcChn->enModId, pstSrcChn->s32ChnId,
                   pstDestChn->s32DevId, pstDestChn->enModId,
                   pstDestChn->s32ChnId, ret);
       goto exit;
@@ -1944,8 +1993,8 @@ RKADK_S32 RKADK_MPI_SYS_UnBind(const MPP_CHN_S *pstSrcChn,
   }
 
   pstInfo[i].s32BindCnt--;
-  RKADK_LOGD("src[%d, %d, %d], dest[%d, %d, %d], BindCnt[%d]",
-              pstSrcChn->s32DevId, pstSrcChn->enModId, pstSrcChn->s32ChnId,
+  RKADK_LOGD("src[%d(%d), %d, %d], dest[%d, %d, %d], BindCnt[%d]",
+              pstSrcChn->s32DevId, u32DevId, pstSrcChn->enModId, pstSrcChn->s32ChnId,
               pstDestChn->s32DevId, pstDestChn->enModId, pstDestChn->s32ChnId,
               pstInfo[i].s32BindCnt);
   ret = 0;

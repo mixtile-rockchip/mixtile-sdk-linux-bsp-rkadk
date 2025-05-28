@@ -95,6 +95,7 @@ static RKADK_SI_CONFIG_MAP_S g_stSensorCfgMapTable[] = {
     DEFINE_MAP(sensor, tagRKADK_PARAM_SENSOR_CFG_S, int_e, antifog),
     DEFINE_MAP(sensor, tagRKADK_PARAM_SENSOR_CFG_S, int_e, aenc_chn),
     DEFINE_MAP(sensor, tagRKADK_PARAM_SENSOR_CFG_S, bool_e, mute),
+    DEFINE_MAP(sensor, tagRKADK_PARAM_SENSOR_CFG_S, int_e, dev_id),
 };
 
 /* record map table */

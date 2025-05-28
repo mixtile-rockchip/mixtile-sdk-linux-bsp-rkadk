@@ -1115,6 +1115,7 @@ static void RKADK_PARAM_Dump() {
     printf("\tsensor[%d] wrap_buf_line: %d\n", i, pstCfg->stSensorCfg[i].wrap_buf_line);
     printf("\tsensor[%d] aenc_chn: %d\n", i, pstCfg->stSensorCfg[i].aenc_chn);
     printf("\tsensor[%d] mute: %d\n", i, pstCfg->stSensorCfg[i].mute);
+    printf("\tsensor[%d] dev_id: %d\n", i, pstCfg->stSensorCfg[i].dev_id);
 
     printf("\tVI Config\n");
     for (j = 0; j < RKADK_ISPP_VI_NODE_CNT; j++) {
