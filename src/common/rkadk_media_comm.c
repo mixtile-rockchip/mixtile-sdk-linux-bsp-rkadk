@@ -826,13 +826,101 @@ exit:
   return ret;
 }
 
+static RKADK_S32 RKADK_MPI_VI_DevInit(RKADK_U32 u32CamId, RKADK_U32 u32DevId) {
+  int ret = -1;
+  VI_DEV_ATTR_S stDevAttr;
+  VI_DEV_BIND_PIPE_S stBindPipe;
+
+  memset(&stDevAttr, 0, sizeof(stDevAttr));
+  memset(&stBindPipe, 0, sizeof(stBindPipe));
+
+  if (u32DevId >= VI_MAX_PHY_PIPE_NUM) {
+    RKADK_LOGD("u32CamId[%d] u32DevId[%d] don't need enable device, VI_MAX_PHY_PIPE_NUM[%d]", u32CamId, u32DevId, VI_MAX_PHY_PIPE_NUM);
+    return 0;
+  }
+
+  // 0. get dev config status
+  ret = RK_MPI_VI_GetDevAttr(u32DevId, &stDevAttr);
+  if (ret == RK_ERR_VI_NOT_CONFIG) {
+    // 0-1.config dev
+    ret = RK_MPI_VI_SetDevAttr(u32DevId, &stDevAttr);
+    if (ret) {
+      RKADK_LOGE("CamId[%d] RK_MPI_VI_SetDevAttr[%d] failed[%x]", u32CamId, u32DevId, ret);
+      return ret;
+    }
+  } else {
+    RKADK_LOGI("CamId[%d] RK_MPI_VI_SetDevAttr[%d] already", u32CamId, u32DevId);
+  }
+
+  // 1.get dev enable status
+  ret = RK_MPI_VI_GetDevIsEnable(u32DevId);
+  if (ret) {
+    // 1-2.enable dev
+    ret = RK_MPI_VI_EnableDev(u32DevId);
+    if (ret) {
+      RKADK_LOGE("CamId[%d] RK_MPI_VI_EnableDev[%d] failed[%x]", u32CamId, u32DevId, ret);
+      return ret;
+    }
+
+    // 1-3.bind dev/pipe
+    stBindPipe.u32Num = 1;
+    stBindPipe.PipeId[0] = u32DevId;
+    ret = RK_MPI_VI_SetDevBindPipe(u32DevId, &stBindPipe);
+    if (ret) {
+      RKADK_LOGE("CamId[%d] RK_MPI_VI_SetDevBindPipe[%d] failed[%x]", u32CamId, u32DevId, ret);
+      RK_MPI_VI_DisableDev(u32DevId);
+      return ret;
+    }
+
+#ifdef RV1126B
+    VI_PARAM_MOD_S stModParam;
+    memset(&stModParam, 0, sizeof(stModParam));
+    stModParam.enViModType = VI_EXT_CHN_MODE;
+    stModParam.stExtChnParam.mirrorCmsc = 0; // 1 is for vpss online, 0 is for vpss online(vi ext)
+    for (int i = 0; i < VI_MAX_EXT_CHN_NUM; i++) {
+      stModParam.stExtChnParam.extChn[i] = 0;
+    }
+    ret = RK_MPI_VI_SetModParam(&stModParam);
+    if (ret) {
+      RKADK_LOGE("CamId[%d] RK_MPI_VI_SetModParam[%d] failed[%x]", u32CamId, u32DevId, ret);
+      RK_MPI_VI_DisableDev(u32DevId);
+      return ret;
+    }
+
+    memset(&stModParam, 0, sizeof(stModParam));
+    stModParam.enViModType = VI_EXT_CHN_MODE;
+    ret = RK_MPI_VI_GetModParam(&stModParam);
+    if (ret)
+      RKADK_LOGE("CamId[%d] RK_MPI_VI_GetModParam[%d] failed[%x]", u32CamId, u32DevId, ret);
+
+    RKADK_LOGP("CamId[%d] vi[%d] mod:%d mirror:%d ext_chn_mode:%d ext_chn1_mode:%d, "
+            "ext_chn2_mode:%d, ext_chn3_mode:%d, ext_chn4_mode:%d, ext_chn5_mode:%d",
+            u32CamId, u32DevId, stModParam.enViModType, stModParam.stExtChnParam.mirrorCmsc,
+            stModParam.stExtChnParam.extChn[0], stModParam.stExtChnParam.extChn[1],
+            stModParam.stExtChnParam.extChn[2], stModParam.stExtChnParam.extChn[3],
+            stModParam.stExtChnParam.extChn[4], stModParam.stExtChnParam.extChn[5]);
+#endif
+  } else {
+    RKADK_LOGI("CamId[%d] RK_MPI_VI_EnableDev[%d] already", u32CamId, u32DevId);
+  }
+
+  return 0;
+}
+
+static RKADK_S32 RKADK_MPI_VI_DevDeInit(RKADK_U32 u32CamId, RKADK_U32 u32DevId) {
+  if (u32DevId >= VI_MAX_PHY_PIPE_NUM) {
+    RKADK_LOGD("u32CamId[%d] u32DevId[%d] don't need disable device, VI_MAX_PHY_PIPE_NUM[%d]", u32CamId, u32DevId, VI_MAX_PHY_PIPE_NUM);
+    return 0;
+  }
+
+  return RK_MPI_VI_DisableDev(u32DevId);
+}
+
 RKADK_S32 RKADK_MPI_VI_Init(RKADK_U32 u32CamId, RKADK_S32 s32ViChnId,
                             VI_CHN_ATTR_S *pstViChnAttr) {
   int ret = -1;
   RKADK_S32 i;
   RKADK_U32 u32DevId = 0;
-  VI_DEV_ATTR_S stDevAttr;
-  VI_DEV_BIND_PIPE_S stBindPipe;
   RKADK_PARAM_SENSOR_CFG_S *pstSensorCfg;
 
   pstSensorCfg = RKADK_PARAM_GetSensorCfg(u32CamId);
@@ -841,9 +929,6 @@ RKADK_S32 RKADK_MPI_VI_Init(RKADK_U32 u32CamId, RKADK_S32 s32ViChnId,
     return -1;
   }
   u32DevId = pstSensorCfg->dev_id;
-
-  memset(&stDevAttr, 0, sizeof(stDevAttr));
-  memset(&stBindPipe, 0, sizeof(stBindPipe));
 
   RKADK_CHECK_POINTER(pstViChnAttr, RKADK_FAILURE);
 
@@ -861,77 +946,16 @@ RKADK_S32 RKADK_MPI_VI_Init(RKADK_U32 u32CamId, RKADK_S32 s32ViChnId,
   }
 
   if (0 == g_stMediaCtx.stViInfo[i].s32InitCnt) {
-    // 0. get dev config status
-    ret = RK_MPI_VI_GetDevAttr(u32DevId, &stDevAttr);
-    if (ret == RK_ERR_VI_NOT_CONFIG) {
-      // 0-1.config dev
-      ret = RK_MPI_VI_SetDevAttr(u32DevId, &stDevAttr);
-      if (ret) {
-        RKADK_LOGE("CamId[%d] RK_MPI_VI_SetDevAttr[%d] failed[%x]", u32CamId, u32DevId, ret);
-        goto exit;
-      }
-    } else {
-      RKADK_LOGI("CamId[%d] RK_MPI_VI_SetDevAttr[%d] already", u32CamId, u32DevId);
-    }
-
-    // 1.get dev enable status
-    ret = RK_MPI_VI_GetDevIsEnable(u32DevId);
+    ret = RKADK_MPI_VI_DevInit(u32CamId, u32DevId);
     if (ret) {
-      // 1-2.enable dev
-      ret = RK_MPI_VI_EnableDev(u32DevId);
-      if (ret) {
-        RKADK_LOGE("CamId[%d] RK_MPI_VI_EnableDev[%d] failed[%x]", u32CamId, u32DevId, ret);
-        goto exit;
-      }
-
-      // 1-3.bind dev/pipe
-      stBindPipe.u32Num = 1;
-      stBindPipe.PipeId[0] = u32DevId;
-      ret = RK_MPI_VI_SetDevBindPipe(u32DevId, &stBindPipe);
-      if (ret) {
-        RKADK_LOGE("CamId[%d] RK_MPI_VI_SetDevBindPipe[%d] failed[%x]", u32CamId, u32DevId, ret);
-        RK_MPI_VI_DisableDev(u32DevId);
-        goto exit;
-      }
-
-#ifdef RV1126B
-      if (pstViChnAttr->enCompressMode == COMPRESS_RFBC_64x4) {
-        VI_PARAM_MOD_S stModParam;
-        memset(&stModParam, 0, sizeof(stModParam));
-        stModParam.enViModType = VI_EXT_CHN_MODE;
-        stModParam.stExtChnParam.mirrorCmsc = 0; // 1 is for vpss online, 0 is for vpss online(vi ext)
-        for (i = 0; i < VI_MAX_EXT_CHN_NUM; i++) {
-          stModParam.stExtChnParam.extChn[i] = 0;
-        }
-        ret = RK_MPI_VI_SetModParam(&stModParam);
-        if (ret) {
-          RKADK_LOGE("CamId[%d] RK_MPI_VI_SetModParam[%d] failed[%x]", u32CamId, u32DevId, ret);
-          RK_MPI_VI_DisableDev(u32DevId);
-          goto exit;
-        }
-
-        memset(&stModParam, 0, sizeof(stModParam));
-        stModParam.enViModType = VI_EXT_CHN_MODE;
-        ret = RK_MPI_VI_GetModParam(&stModParam);
-        if (ret)
-          RKADK_LOGE("CamId[%d] RK_MPI_VI_GetModParam[%d] failed[%x]", u32CamId, u32DevId, ret);
-
-        RKADK_LOGP("CamId[%d] vi[%d] mod:%d mirror:%d ext_chn_mode:%d ext_chn1_mode:%d, "
-                "ext_chn2_mode:%d, ext_chn3_mode:%d, ext_chn4_mode:%d, ext_chn5_mode:%d",
-                u32CamId, u32DevId, stModParam.enViModType, stModParam.stExtChnParam.mirrorCmsc,
-                stModParam.stExtChnParam.extChn[0], stModParam.stExtChnParam.extChn[1],
-                stModParam.stExtChnParam.extChn[2], stModParam.stExtChnParam.extChn[3],
-                stModParam.stExtChnParam.extChn[4], stModParam.stExtChnParam.extChn[5]);
-      }
-#endif
-    } else {
-      RKADK_LOGI("CamId[%d] RK_MPI_VI_EnableDev[%d] already", u32CamId, u32DevId);
+      RKADK_LOGE("CamId[%d] VI Device[%d] Init failed[%x]", u32CamId, u32DevId, ret);
+      goto exit;
     }
 
     ret = RK_MPI_VI_SetChnAttr(u32DevId, s32ViChnId, pstViChnAttr);
     if (ret) {
       RKADK_LOGE("CamId[%d] Set VI[%d, %d] attribute failed[%x]", u32CamId, u32DevId, s32ViChnId, ret);
-      RK_MPI_VI_DisableDev(u32DevId);
+      RKADK_MPI_VI_DevDeInit(u32CamId, u32DevId);
       goto exit;
     }
 
@@ -950,13 +974,13 @@ RKADK_S32 RKADK_MPI_VI_Init(RKADK_U32 u32CamId, RKADK_S32 s32ViChnId,
     ret = RK_MPI_VI_EnableChn(u32DevId, s32ViChnId);
     if (ret) {
       RKADK_LOGE("CamId[%d] Create VI[%d, %d] failed[%x]", u32CamId, u32DevId, s32ViChnId, ret);
-      RK_MPI_VI_DisableDev(u32DevId);
+      RKADK_MPI_VI_DevDeInit(u32CamId, u32DevId);
       goto exit;
     }
 
     g_stMediaCtx.stViInfo[i].bUsed = true;
     g_stMediaCtx.stViInfo[i].s32ChnId = s32ViChnId;
-    g_stMediaCtx.stViInfo[i].s32DevId = u32DevId;
+    g_stMediaCtx.stViInfo[i].s32DevId = u32CamId;
   }
 
   g_stMediaCtx.stViInfo[i].s32InitCnt++;
@@ -1014,7 +1038,7 @@ RKADK_S32 RKADK_MPI_VI_DeInit(RKADK_U32 u32CamId, RKADK_S32 s32ViChnId) {
     }
 
     if (j == RKADK_MEDIA_VI_MAX_CNT) {
-      ret = RK_MPI_VI_DisableDev(u32DevId);
+      ret = RKADK_MPI_VI_DevDeInit(u32CamId, u32DevId);
       if (ret) {
         RKADK_LOGE("CamId[%d] RK_MPI_VI_DisableDev[%d] failed[%x]", u32CamId, u32DevId, ret);
         goto exit;
