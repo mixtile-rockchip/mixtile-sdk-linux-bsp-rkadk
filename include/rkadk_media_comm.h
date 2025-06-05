@@ -79,6 +79,7 @@ extern "C" {
 #define RKADK_VPSS_VENC_MAX_BIND_CNT RKADK_MEDIA_VPSS_MAX_CNT
 
 typedef struct {
+  RKADK_S32 s32MuxerId;
   RKADK_U32 u32ChnId;
   VENC_STREAM_S stFrame;
 } RKADK_MEDIA_VENC_DATA_S;

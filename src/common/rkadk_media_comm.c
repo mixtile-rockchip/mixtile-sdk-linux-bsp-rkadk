@@ -542,7 +542,7 @@ static RKADK_S32 RKADK_MPI_AI_EnableVqe(AUDIO_DEV s32DevId, RKADK_S32 s32AiChnId
   return 0;
 }
 
-RKADK_S32  RKADK_MPI_AI_Init(AUDIO_DEV aiDevId, RKADK_S32 s32AiChnId,
+RKADK_S32 RKADK_MPI_AI_Init(AUDIO_DEV aiDevId, RKADK_S32 s32AiChnId,
                             AIO_ATTR_S *pstAiAttr, RKADK_VQE_MODE_E enMode,
                             const char *pVqeCfgPath, RKADK_U32 micType) {
   int ret = -1;
@@ -876,7 +876,7 @@ static RKADK_S32 RKADK_MPI_VI_DevInit(RKADK_U32 u32CamId, RKADK_U32 u32DevId) {
     VI_PARAM_MOD_S stModParam;
     memset(&stModParam, 0, sizeof(stModParam));
     stModParam.enViModType = VI_EXT_CHN_MODE;
-    stModParam.stExtChnParam.mirrorCmsc = 0; // 1 is for vpss online, 0 is for vpss online(vi ext)
+    stModParam.stExtChnParam.mirrorCmsc = 0; // 1 is for vpss offline, 0 is for vpss online(vi ext)
     for (int i = 0; i < VI_MAX_EXT_CHN_NUM; i++) {
       stModParam.stExtChnParam.extChn[i] = 0;
     }
@@ -1647,6 +1647,7 @@ static void *RKADK_MEDIA_GetVencMb(void *params) {
   memset(&stPack, 0, sizeof(stPack));
   stData.stFrame.pstPack = &stPack;
   stData.u32ChnId = pstMediaInfo->s32ChnId;
+  stData.s32MuxerId = -1;
   while (pstMediaInfo->stGetVencMBAttr.bGetBuffer) {
     ret = RK_MPI_VENC_GetStream(pstMediaInfo->s32ChnId, &stData.stFrame, 2000);
     if (ret == RK_SUCCESS) {

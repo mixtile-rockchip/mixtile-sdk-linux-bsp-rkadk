@@ -357,8 +357,8 @@ static void *RKADK_PHOTO_SliceProc(void *params) {
     RK_MPI_VENC_ReleaseStream(pstPhotoCfg->venc_chn, &stStream);
   } else {
     RKADK_LOGE("RK_MPI_VENC_GetStream[%d] timeout[%x]", pstPhotoCfg->venc_chn, ret);
-    RK_MPI_VENC_StopRecvFrame(pstPhotoCfg->venc_chn);
   }
+  RK_MPI_VENC_StopRecvFrame(pstPhotoCfg->venc_chn);
   RK_MPI_VENC_ResetChn(pstPhotoCfg->venc_chn);
 
   // drop first thumb frame
@@ -367,8 +367,8 @@ static void *RKADK_PHOTO_SliceProc(void *params) {
     RK_MPI_VENC_ReleaseStream(ptsThumbCfg->photo_venc_chn, &stThumbFrame);
   } else {
     RKADK_LOGE("RK_MPI_VENC_GetStream[%d] timeout[%x]", ptsThumbCfg->photo_venc_chn, ret);
-    RK_MPI_VENC_StopRecvFrame(ptsThumbCfg->photo_venc_chn);
   }
+  RK_MPI_VENC_StopRecvFrame(ptsThumbCfg->photo_venc_chn);
   RK_MPI_VENC_ResetChn(ptsThumbCfg->photo_venc_chn);
 
   while (pHandle->bGetJpeg) {
@@ -665,7 +665,6 @@ static void *RKADK_PHOTO_GetJpeg(void *params) {
     RKADK_LOGE("RKADK_PARAM_GetPhotoCfg failed");
     return NULL;
   }
-
 
   memset(&stFrame, 0, sizeof(stFrame));
   memset(&stPack, 0, sizeof(stPack));

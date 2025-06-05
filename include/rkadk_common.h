@@ -31,7 +31,7 @@ extern "C" {
 //#define RKADK_DUMP_ISP_RESULT
 
 // camera sensor count
-#define RKADK_MAX_SENSOR_CNT 3
+#define RKADK_MAX_SENSOR_CNT 8
 
 // simultaneous record files num
 #define RECORD_FILE_NUM_MAX 2

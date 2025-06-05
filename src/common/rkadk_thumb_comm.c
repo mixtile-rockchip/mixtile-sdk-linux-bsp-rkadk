@@ -1223,11 +1223,11 @@ RKADK_S32 GetThmChnCreate(RKADK_THUMB_CHN_ATTR_S *pstThmChnAttr) {
       RK_MPI_VDEC_DestroyChn(stVdecChn.s32ChnId);
       return ret;
     }
+
+    RKADK_LOGI("create vdec_chn[%d] success", stVdecChn.s32ChnId);
   } else {
     RKADK_LOGD("src isn't jpg, don't create vdec");
   }
-
-  RKADK_LOGI("create vdec_chn[%d] success", stVdecChn.s32ChnId);
 
   if (pstThmChnAttr->enDstType == RKADK_THUMB_TYPE_JPEG) {
     RKADK_LOGD("dts is jpg type, don't create vpss");
@@ -1264,20 +1264,14 @@ RKADK_S32 GetThmChnCreate(RKADK_THUMB_CHN_ATTR_S *pstThmChnAttr) {
   if (ret) {
     RKADK_LOGE("ThumbVpssInit vpss_grp[%d] vpss_chn[%d] falied[%x]",
                 stVpssChn.s32DevId, stVpssChn.s32ChnId, ret);
-    goto exit_vdec;
-  }
-  RKADK_LOGI("create vpss_grp[%d] vpss_chn[%d] success", stVpssChn.s32DevId, stVpssChn.s32ChnId);
-
-  return 0;
-
-exit_vpss:
     RKADK_MPI_VPSS_DeInit(stVpssChn.s32DevId, stVpssChn.s32ChnId);
-
-exit_vdec:
     RK_MPI_VDEC_StopRecvStream(stVdecChn.s32ChnId);
     RK_MPI_VDEC_DestroyChn(stVdecChn.s32ChnId);
-
     return ret;
+  }
+
+  RKADK_LOGI("create vpss_grp[%d] vpss_chn[%d] success", stVpssChn.s32DevId, stVpssChn.s32ChnId);
+  return 0;
 }
 
 RKADK_S32 GetThmChnDestory(RKADK_THUMB_CHN_ATTR_S *pstThmChnAttr) {

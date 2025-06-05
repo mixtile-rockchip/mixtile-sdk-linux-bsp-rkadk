@@ -36,6 +36,29 @@ target_include_directories(rkadk_photo_test PRIVATE ${CMAKE_SOURCE_DIR}/examples
 install(TARGETS rkadk_photo_test DESTINATION "bin")
 
 #--------------------------
+# rkadk_muxer_test
+#--------------------------
+add_executable(rkadk_muxer_test rkadk_muxer_test.c ${ISP_SRC} ${IIO_SRC})
+add_dependencies(rkadk_muxer_test rkadk)
+target_link_libraries(rkadk_muxer_test rkadk)
+
+if(${RKADK_CHIP} STREQUAL "rv1106")
+	target_link_libraries(rkadk_muxer_test rockit_full)
+elseif(${RKADK_CHIP} STREQUAL "rv1103b")
+	target_link_libraries(rkadk_muxer_test rockit_full)
+else()
+	target_link_libraries(rkadk_muxer_test rockit)
+endif()
+
+if(USE_RKAIQ)
+	target_link_libraries(rkadk_muxer_test rkaiq)
+endif()
+
+target_include_directories(rkadk_muxer_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+target_include_directories(rkadk_muxer_test PRIVATE ${CMAKE_SOURCE_DIR}/examples/common)
+install(TARGETS rkadk_muxer_test DESTINATION "bin")
+
+#--------------------------
 # rkadk_record_test
 #--------------------------
 add_executable(rkadk_record_test rkadk_record_test.c ${ISP_SRC} ${IIO_SRC})

@@ -16,7 +16,6 @@
 
 #include "rkadk_muxer.h"
 #include "rkadk_thumb_comm.h"
-#include "rkadk_param.h"
 #include "linux_list.h"
 #include "rkadk_log.h"
 #include "rkadk_signal.h"
@@ -49,7 +48,7 @@
 typedef struct {
   struct list_head mark;
   MB_BLK pMbBlk;
-  RKADK_MUXER_CELL_CALLBACK pfnCellReleaseBuf;
+  RKADK_MUXER_RELEASE_CALLBACK pfnCellReleaseBuf;
   unsigned char *buf;
   RKADK_U32 size;
   int isKeyFrame;
@@ -89,7 +88,6 @@ typedef struct {
   int msgid;
   pthread_t tid;
   pthread_mutex_t mutex;
-  RKADK_AOV_ATTR_S stAovAttr;
 } AOV_HANDLE_S;
 
 static AOV_HANDLE_S stAovHandle = {.initCnt = 0, .msgid = -1, .tid = 0};
@@ -109,9 +107,9 @@ typedef struct {
 typedef struct {
   RKADK_MW_PTR ptr;
   RKADK_U32 u32CamId;
-  RKADK_U32 u32ViChn; // vi channel id
-  RKADK_U32 u32VencChn; // venc channel id
-  RKADK_U32 u32ThumbVencChn; // thumb venc channel id
+  RKADK_S32 s32ViChn; // vi channel id
+  RKADK_S32 s32VencChn; // venc channel id
+  RKADK_S32 s32ThumbVencChn; // thumb venc channel id
   bool bUseVpss;
   int muxerId;
   char cFileName[RKADK_MAX_FILE_PATH_LEN];
@@ -176,19 +174,33 @@ FILE_CACHE_HANDLE_S g_stFileCachehandle[RKADK_MUXER_STREAM_MAX_CNT * RKADK_MAX_S
 #endif
 
 static MUXER_HANDLE_S *RKADK_MUXER_FindHandle(RKADK_MUXER_HANDLE_S *pstMuxer,
-                                              RKADK_U32 chnId) {
+                                              RKADK_S32 s32MuxerId, RKADK_S32 s32VencChn) {
+  bool bFindHandle = false;
   MUXER_HANDLE_S *pstMuxerHandle = NULL;
 
   for (int i = 0; i < (int)pstMuxer->u32StreamCnt; i++) {
     pstMuxerHandle = (MUXER_HANDLE_S *)pstMuxer->pMuxerHandle[i];
-    if (pstMuxerHandle && pstMuxerHandle->u32VencChn == chnId)
-      break;
+    if (pstMuxerHandle) {
+      if (s32VencChn != -1 && pstMuxerHandle->s32VencChn == s32VencChn) {
+        bFindHandle = true;
+        break;
+      }
+
+      if (s32MuxerId != -1 && pstMuxerHandle->muxerId == s32MuxerId) {
+        bFindHandle = true;
+        break;
+      }
+    }
   }
+
+  if (!bFindHandle)
+    pstMuxerHandle = NULL;
 
   return pstMuxerHandle;
 }
 
 #ifdef ENABLE_AOV
+#if 0
 static void *RKADK_MUXER_AovProc(void *arg) {
   int i, j, ret;
   RKADK_MSG stAovMsg;
@@ -220,7 +232,7 @@ static void *RKADK_MUXER_AovProc(void *arg) {
     }
 
     pstMuxer = (RKADK_MUXER_HANDLE_S *)g_pRecorder[stAovMsg.u32CamId];
-    pstMuxerHandle = RKADK_MUXER_FindHandle(pstMuxer, stAovMsg.u32VencChn);
+    pstMuxerHandle = RKADK_MUXER_FindHandle(pstMuxer, -1, stAovMsg.u32VencChn);
     if (!pstMuxerHandle) {
       RKADK_LOGE("Not find pstMuxerHandle[%d, %d]", stAovMsg.u32CamId, stAovMsg.u32VencChn);
       continue;
@@ -268,6 +280,7 @@ static void *RKADK_MUXER_AovProc(void *arg) {
 
   return NULL;
 }
+#endif
 
 static int RKADK_MUXER_AovInit(RKADK_AOV_ATTR_S *pstAovAttr) {
   int ret = 0;
@@ -296,7 +309,6 @@ static int RKADK_MUXER_AovInit(RKADK_AOV_ATTR_S *pstAovAttr) {
     }
 #endif
 
-    memcpy(&pstAovHandle->stAovAttr, pstAovAttr, sizeof(RKADK_AOV_ATTR_S));
     RKADK_LOGD("Aov init done");
   }
 
@@ -337,7 +349,6 @@ static int RKADK_MUXER_AovDeinit() {
 #endif
 
     pthread_mutex_destroy(&pstAovHandle->mutex);
-    memset(&pstAovHandle->stAovAttr, 0, sizeof(RKADK_AOV_ATTR_S));
     RKADK_LOGD("Aov deinit done");
   }
 
@@ -363,13 +374,13 @@ static int RKADK_MUXER_EnterSleep(RKADK_MW_PTR pHandle, RKADK_S32 s32VencChnId) 
     if (bAllSleep)
       pstMuxerHandle = (MUXER_HANDLE_S *)pstMuxer->pMuxerHandle[i];
     else
-      pstMuxerHandle = RKADK_MUXER_FindHandle(pstMuxer, s32VencChnId);
+      pstMuxerHandle = RKADK_MUXER_FindHandle(pstMuxer, -1, s32VencChnId);
 
     if (!pstMuxerHandle)
       continue;
 
     pstMuxerHandle->stAovParam.bIsSleep = true;
-    RKADK_LOGD("set u32CamId: %d, s32VencChnId: %d bIsSleep", pstMuxer->u32CamId, pstMuxerHandle->u32VencChn);
+    RKADK_LOGD("set u32CamId: %d, s32VencChnId: %d bIsSleep", pstMuxer->u32CamId, pstMuxerHandle->s32VencChn);
 
     if (!bAllSleep)
       break;
@@ -425,43 +436,31 @@ static void RKADK_MUXER_AovDropFrame(RKADK_MUXER_HANDLE_S *pstMuxer) {
 
     u32LoopCount = 0;
     while (1) {
-      ret = RK_MPI_VENC_GetStream(pstMuxerHandle->u32VencChn, &stFrame, 1000);
+      ret = RK_MPI_VENC_GetStream(pstMuxerHandle->s32VencChn, &stFrame, 1000);
       if (ret == RK_SUCCESS) {
-        RK_MPI_VENC_ReleaseStream(pstMuxerHandle->u32VencChn, &stFrame);
+        RK_MPI_VENC_ReleaseStream(pstMuxerHandle->s32VencChn, &stFrame);
         u32LoopCount++;
       } else {
         RKADK_LOGD("CamId[%d] venc[%d] mode[%d, %d], drop frame[%d]!!!", pstMuxer->u32CamId,
-                    pstMuxerHandle->u32VencChn, pstMuxer->enFrameMode, pstMuxer->enRecType, u32LoopCount);
+                    pstMuxerHandle->s32VencChn, pstMuxer->enFrameMode, pstMuxer->enRecType, u32LoopCount);
         break;
       }
     }
 
-    RK_MPI_VENC_RequestIDR(pstMuxerHandle->u32VencChn, RK_FALSE);
+    RK_MPI_VENC_RequestIDR(pstMuxerHandle->s32VencChn, RK_FALSE);
   }
 }
 
 static bool RKADK_MUXER_IsEnableAiisp() {
-  RKADK_PARAM_COMM_CFG_S *pstCommCfg = NULL;
-  RKADK_PARAM_REC_CFG_S *pstRecCfg = NULL;
+  RKADK_MUXER_HANDLE_S *pstMuxer = NULL;
 
-  pstCommCfg = RKADK_PARAM_GetCommCfg();
-  if (!pstCommCfg) {
-     RKADK_LOGE("RKADK_PARAM_GetCommCfg failed");
-     return false;
-  }
-
-  for (int i = 0; i < pstCommCfg->sensor_count; i++) {
-    pstRecCfg = RKADK_PARAM_GetRecCfg(i);
-    if (!pstRecCfg) {
-      continue;
-    }
-
-    for (int j = 0; j < (int)pstRecCfg->file_num; j++) {
-      if (pstRecCfg->attribute[j].post_aiisp)
+  for (i = 0; i < RKADK_MAX_SENSOR_CNT; i++) {
+    if (g_pRecorder[i]) {
+      pstMuxer = (RKADK_MUXER_HANDLE_S *)g_pRecorder[i];
+      if (pstMuxer->bEnableAiisp)
         return true;
     }
   }
-
   return false;
 }
 
@@ -527,8 +526,10 @@ static void RKADK_MUXER_CellFree(MUXER_HANDLE_S *pstMuxerHandle,
   if (cell->buf)
     cell->buf = NULL;
 
-  if (cell->pfnCellReleaseBuf)
-    cell->pfnCellReleaseBuf(cell->pMbBlk);
+  if (cell->pfnCellReleaseBuf) {
+    if (cell->pMbBlk)
+      cell->pfnCellReleaseBuf(cell->pMbBlk);
+  }
 
   if (bIsPool) {
     memset(cell, 0, sizeof(MUXER_BUF_CELL_S));
@@ -682,7 +683,7 @@ static void RKADK_MUXER_PreRecPush(MUXER_HANDLE_S *pstMuxerHandle,
 
   pstPreRecCell = (MUXER_BUF_CELL_S *)malloc(sizeof(MUXER_BUF_CELL_S));
   if (NULL == pstPreRecCell) {
-    RKADK_LOGE("Stream[%d]: malloc pre_record cell failed", pstMuxerHandle->u32VencChn);
+    RKADK_LOGE("Muxer[%d] venc[%d]: malloc pre_record cell failed", pstMuxerHandle->muxerId, pstMuxerHandle->s32VencChn);
     return;
   }
   memset(pstPreRecCell, 0, sizeof(MUXER_BUF_CELL_S));
@@ -748,6 +749,12 @@ void RKADK_MUXER_ProcessEvent(MUXER_HANDLE_S *pstMuxerHandle,
       strncpy(stEventInfo.unEventInfo.stErrorInfo.asFileName,
               pstMuxerHandle->cFileName, strlen(pstMuxerHandle->cFileName));
       break;
+    case RKADK_MUXER_EVENT_REQUEST_THUMB:
+    case RKADK_MUXER_EVENT_BUILD_IN_THUMB:
+      stEventInfo.unEventInfo.stThumbInfo.s32MuxerId = pstMuxerHandle->muxerId;
+      strncpy(stEventInfo.unEventInfo.stThumbInfo.asFileName,
+              pstMuxerHandle->cFileName, strlen(pstMuxerHandle->cFileName));
+      break;
     default:
       stEventInfo.unEventInfo.stFileInfo.u32Duration = value;
       strncpy(stEventInfo.unEventInfo.stFileInfo.asFileName,
@@ -781,7 +788,7 @@ static void RKADK_MUXER_CheckWriteSpeed(MUXER_HANDLE_S *pstMuxerHandle) {
       if (diffMs >= 1000) {
         pstMuxerHandle->checkWriteTime.tv_sec = 0;
         pstMuxerHandle->checkWriteTime.tv_usec = 0;
-        RKADK_LOGW("Stream[%d] write file slow", pstMuxerHandle->u32VencChn);
+        RKADK_LOGW("Muxer[%d] venc[%d] write file slow", pstMuxerHandle->muxerId, pstMuxerHandle->s32VencChn);
         RKADK_MUXER_ProcessEvent(pstMuxerHandle, RKADK_MUXER_EVENT_FILE_WRITING_SLOW, 0);
       }
     }
@@ -791,11 +798,10 @@ static void RKADK_MUXER_CheckWriteSpeed(MUXER_HANDLE_S *pstMuxerHandle) {
   }
 }
 
-int RKADK_MUXER_WriteVideoFrame(RKADK_MEDIA_VENC_DATA_S stData, void *handle) {
-  int cnt = 0, isKeyFrame = 0;
+int RKADK_MUXER_WriteVideoFrame(RKADK_MUXER_DATA_S stData, void *handle) {
+  int cnt = 0;
   MUXER_BUF_CELL_S cell;
   MUXER_BUF_CELL_S *pstCell;
-  RKADK_U64 pts = 0;
   RKADK_U32 framerate = 0;
   RKADK_ISP_FRAME_MODE enFrameMode = MULTI_FRAME_MODE;
 
@@ -803,9 +809,12 @@ int RKADK_MUXER_WriteVideoFrame(RKADK_MEDIA_VENC_DATA_S stData, void *handle) {
 
   RKADK_MUXER_HANDLE_S *pstMuxer = (RKADK_MUXER_HANDLE_S *)handle;
   enFrameMode = pstMuxer->enFrameMode;
-  MUXER_HANDLE_S *pstMuxerHandle = RKADK_MUXER_FindHandle(pstMuxer, stData.u32ChnId);
-  if (!pstMuxerHandle)
+
+  MUXER_HANDLE_S *pstMuxerHandle = RKADK_MUXER_FindHandle(pstMuxer, stData.s32MuxerId, stData.s32VencChn);
+  if (!pstMuxerHandle) {
+    RKADK_LOGE("muxer[%d] venc[%d] not find pstMuxerHandle", stData.s32MuxerId, stData.s32VencChn);
     return -1;
+  }
 
   if (pstMuxerHandle->bReseting)
     return 0;
@@ -820,38 +829,31 @@ int RKADK_MUXER_WriteVideoFrame(RKADK_MEDIA_VENC_DATA_S stData, void *handle) {
 
   if ((enFrameMode == MULTI_FRAME_MODE && pstMuxer->enRecType == RKADK_REC_TYPE_AOV_LAPSE)
       || ((enFrameMode == SINGLE_FRAME_MODE && pstMuxer->enRecType != RKADK_REC_TYPE_AOV_LAPSE))) {
-    RKADK_LOGI("CamId[%d] venc[%d] mode[%d, %d] no match, drop frame", pstMuxer->u32CamId,
-                pstMuxerHandle->u32VencChn, enFrameMode, pstMuxer->enRecType);
+    RKADK_LOGI("CamId[%d] muxer[%d] venc[%d] mode[%d, %d] no match, drop frame", pstMuxer->u32CamId,
+                pstMuxerHandle->muxerId, pstMuxerHandle->s32VencChn, enFrameMode, pstMuxer->enRecType);
     return 0;
   }
 #endif
 
-  pts = stData.stFrame.pstPack->u64PTS;
-  if ((stData.stFrame.pstPack->DataType.enH264EType == H264E_NALU_ISLICE ||
-      stData.stFrame.pstPack->DataType.enH264EType == H264E_NALU_IDRSLICE) ||
-      (stData.stFrame.pstPack->DataType.enH265EType == H265E_NALU_ISLICE ||
-      stData.stFrame.pstPack->DataType.enH265EType == H265E_NALU_IDRSLICE))
-      isKeyFrame = 1;
-
-  if (pstMuxerHandle->bFirstKeyFrame && isKeyFrame) {
-    RKADK_KLOG("Muxer[%d] Stream[%d] first key frame pts: %lld",
-               pstMuxerHandle->muxerId, stData.u32ChnId, pts);
+  if (pstMuxerHandle->bFirstKeyFrame && stData.isKeyFrame) {
+    RKADK_KLOG("Muxer[%d] venc[%d] first key frame pts: %lld",
+               pstMuxerHandle->muxerId, pstMuxerHandle->s32VencChn, stData.u64Pts);
     pstMuxerHandle->bFirstKeyFrame = false;
   }
 
-  cell.buf = (unsigned char *)RK_MPI_MB_Handle2VirAddr(stData.stFrame.pstPack->pMbBlk);
+  cell.buf = (unsigned char *)RK_MPI_MB_Handle2VirAddr(stData.pMbBlk);
   if (NULL == cell.buf) {
-    RKADK_LOGE("Stream[%d]: RK_MPI_MB_Handle2VirAddr failed", pstMuxerHandle->u32VencChn);
+    RKADK_LOGE("Muxer[%d] venc[%d]: RK_MPI_MB_Handle2VirAddr failed", pstMuxerHandle->muxerId, pstMuxerHandle->s32VencChn);
     return -1;
   }
 
-  cell.isKeyFrame = isKeyFrame;
-  cell.pts = pts;
-  cell.size = stData.stFrame.pstPack->u32Len;
+  cell.isKeyFrame = stData.isKeyFrame;
+  cell.pts = stData.u64Pts;
+  cell.size = stData.u32Len;
   cell.bIsPool = true;
   cell.pool = &pstMuxerHandle->stVFree;
-  cell.pMbBlk = stData.stFrame.pstPack->pMbBlk;
-  cell.seq = stData.stFrame.u32Seq;
+  cell.pMbBlk = stData.pMbBlk;
+  cell.seq = stData.u32Seq;
   cell.pfnCellReleaseBuf = RKADK_MUXER_CellReleaseBuf;
   RKADK_MUXER_PreRecPush(pstMuxerHandle, &pstMuxerHandle->stPreRecParam.stVList, &cell);
 
@@ -860,10 +862,10 @@ int RKADK_MUXER_WriteVideoFrame(RKADK_MEDIA_VENC_DATA_S stData, void *handle) {
 
 #ifdef RKADK_MUXER_TEST
   if (pstMuxer->enRecType != RKADK_REC_TYPE_NORMAL) {
-    pstMuxerHandle->S64DiffPts = pts - pstMuxerHandle->u32PrePts;
-    pstMuxerHandle->u32PrePts = pts;
+    pstMuxerHandle->S64DiffPts = stData.u64Pts - pstMuxerHandle->u32PrePts;
+    pstMuxerHandle->u32PrePts = stData.u64Pts;
     printf("\n\n");
-    printf("muxerId[%d]: pts: %lld, frameCnt: %d, S64DiffPts: %lld\n\n", pstMuxerHandle->muxerId, pts, pstMuxerHandle->frameCnt, pstMuxerHandle->S64DiffPts);
+    printf("Muxer[%d]: pts: %lld, frameCnt: %d, S64DiffPts: %lld\n\n", pstMuxerHandle->muxerId, stData.u64Pts, pstMuxerHandle->frameCnt, pstMuxerHandle->S64DiffPts);
 
 #if defined(RV1106_1103) || defined(RV1103B) || defined(RV1126B)
     system("cat /proc/rkisp-vir0 | grep frame");
@@ -874,18 +876,18 @@ int RKADK_MUXER_WriteVideoFrame(RKADK_MEDIA_VENC_DATA_S stData, void *handle) {
     printf("\n\n");
   }
 
-  pstMuxerHandle->S64DiffPts = pts - pstMuxerHandle->u32PrePts;
-  pstMuxerHandle->u32PrePts = pts;
+  pstMuxerHandle->S64DiffPts = stData.u64Pts - pstMuxerHandle->u32PrePts;
+  pstMuxerHandle->u32PrePts = stData.u64Pts;
   pstMuxerHandle->u32DiffSeq = cell.seq - pstMuxerHandle->u32PreSeq;
   pstMuxerHandle->u32PreSeq = cell.seq;
-  printf("muxerId[%d]: S64DiffPts: %lld, seq: %d, u32DiffSeq: %d\n", pstMuxerHandle->muxerId, pstMuxerHandle->S64DiffPts, cell.seq, pstMuxerHandle->u32DiffSeq);
+  printf("Muxer[%d]: S64DiffPts: %lld, seq: %d, u32DiffSeq: %d\n", pstMuxerHandle->muxerId, pstMuxerHandle->S64DiffPts, cell.seq, pstMuxerHandle->u32DiffSeq);
 #endif
 
   RKADK_MUXER_CheckWriteSpeed(pstMuxerHandle);
   framerate = pstMuxerHandle->stVideo.frame_rate_num / pstMuxerHandle->stVideo.frame_rate_den;
   while ((pstCell = RKADK_MUXER_CellGet(pstMuxerHandle, &pstMuxerHandle->stVFree)) == NULL) {
       if (cnt % framerate == 0)
-        RKADK_LOGW("Stream[%d] get video cell fail, retry, cnt = %d", stData.u32ChnId, cnt);
+        RKADK_LOGW("Muxer[%d] venc[%d]: get video cell fail, retry, cnt = %d", pstMuxerHandle->muxerId, pstMuxerHandle->s32VencChn, cnt);
 
       cnt++;
       RKADK_MUXER_CheckWriteSpeed(pstMuxerHandle);
@@ -893,25 +895,24 @@ int RKADK_MUXER_WriteVideoFrame(RKADK_MEDIA_VENC_DATA_S stData, void *handle) {
   }
 
   if (cnt % framerate != 0)
-    RKADK_LOGW("Stream[%d] get video cell fail, retry, cnt = %d", stData.u32ChnId, cnt);
+    RKADK_LOGW("Muxer[%d] venc[%d]: get video cell fail, retry, cnt = %d", pstMuxerHandle->muxerId, pstMuxerHandle->s32VencChn, cnt);
 
   pstCell->buf = cell.buf;
-  pstCell->isKeyFrame = isKeyFrame;
-  pstCell->pts = pts;
+  pstCell->isKeyFrame = cell.isKeyFrame;
+  pstCell->pts = cell.pts;
   pstCell->size = cell.size;
   pstCell->bIsPool = true;
   pstCell->pMbBlk = cell.pMbBlk;
   pstCell->seq = cell.seq;
   pstCell->pfnCellReleaseBuf = RKADK_MUXER_CellReleaseBuf;
-  RK_MPI_MB_AddUserCnt(stData.stFrame.pstPack->pMbBlk);
+  RK_MPI_MB_AddUserCnt(stData.pMbBlk);
 
   RKADK_MUXER_CellPush(pstMuxerHandle, &pstMuxerHandle->stProcList, pstCell);
   RKADK_SIGNAL_Give(pstMuxerHandle->pSignal);
   return 0;
 }
 
-int RKADK_MUXER_WriteAudioFrame(void *pMbBlk, RKADK_U32 size, int64_t pts,
-                                void *handle) {
+int RKADK_MUXER_WriteAudioFrame(RKADK_MUXER_DATA_S stData, void *handle) {
   int cnt = 0;
   MUXER_HANDLE_S *pstMuxerHandle = NULL;
   RKADK_MUXER_HANDLE_S *pstMuxer = NULL;
@@ -933,18 +934,18 @@ int RKADK_MUXER_WriteAudioFrame(void *pMbBlk, RKADK_U32 size, int64_t pts,
     if (!strcmp(pstMuxerHandle->stAudio.codec, "ACC"))
       headerSize = 7; //ACC header size
 
-    cell.buf = (unsigned char *)RK_MPI_MB_Handle2VirAddr(pMbBlk) + headerSize;
+    cell.buf = (unsigned char *)RK_MPI_MB_Handle2VirAddr(stData.pMbBlk) + headerSize;
     if (NULL == cell.buf) {
-      RKADK_LOGE("Stream[%d]: RK_MPI_MB_Handle2VirAddr failed", pstMuxerHandle->u32VencChn);
+      RKADK_LOGE("Muxer[%d]: RK_MPI_MB_Handle2VirAddr failed", pstMuxerHandle->muxerId);
       return -1;
     }
 
-    cell.size = size - headerSize;
+    cell.size = stData.u32Len - headerSize;
     cell.isKeyFrame = 0;
-    cell.pts = pts;
+    cell.pts = stData.u64Pts;
     cell.bIsPool = true;
     cell.pool = &pstMuxerHandle->stAFree;
-    cell.pMbBlk = pMbBlk;
+    cell.pMbBlk = stData.pMbBlk;
     cell.pfnCellReleaseBuf = RKADK_MUXER_CellReleaseBuf;
     RKADK_MUXER_PreRecPush(pstMuxerHandle, &pstMuxerHandle->stPreRecParam.stAList, &cell);
 
@@ -953,7 +954,7 @@ int RKADK_MUXER_WriteAudioFrame(void *pMbBlk, RKADK_U32 size, int64_t pts,
 
     while ((pstCell = RKADK_MUXER_CellGet(pstMuxerHandle, &pstMuxerHandle->stAFree)) == NULL) {
       if (cnt % 100 == 0) {
-        RKADK_LOGW("Stream[%d] get audio cell fail, retry, cnt = %d",pstMuxerHandle->u32VencChn, cnt);
+        RKADK_LOGW("Muxer[%d] get audio cell fail, retry, cnt = %d",pstMuxerHandle->muxerId, cnt);
         if (!pstMuxer->enableFileCache && cnt != 0)
           RKADK_MUXER_ProcessEvent(pstMuxerHandle, RKADK_MUXER_EVENT_FILE_WRITING_SLOW, 0);
       }
@@ -964,11 +965,11 @@ int RKADK_MUXER_WriteAudioFrame(void *pMbBlk, RKADK_U32 size, int64_t pts,
     pstCell->buf = cell.buf;
     pstCell->size = cell.size;
     pstCell->isKeyFrame = 0;
-    pstCell->pts = pts;
+    pstCell->pts = cell.pts;
     pstCell->bIsPool = true;
-    pstCell->pMbBlk = pMbBlk;
+    pstCell->pMbBlk = cell.pMbBlk;
     pstCell->pfnCellReleaseBuf = RKADK_MUXER_CellReleaseBuf;
-    RK_MPI_MB_AddUserCnt(pMbBlk);
+    RK_MPI_MB_AddUserCnt(pstCell->pMbBlk);
     RKADK_MUXER_CellPush(pstMuxerHandle, &pstMuxerHandle->stProcList, pstCell);
     RKADK_SIGNAL_Give(pstMuxerHandle->pSignal);
   }
@@ -987,6 +988,11 @@ static bool RKADK_MUXER_GetThumb(MUXER_HANDLE_S *pstMuxerHandle) {
   bool bGetThumb = false;
   RKADK_MUXER_HANDLE_S *pstMuxer = (RKADK_MUXER_HANDLE_S *)pstMuxerHandle->ptr;
 
+  if (pstMuxer->enMuxerType == RKADK_MUXER_TYPE_THIRD_STREAM) {
+    RKADK_MUXER_ProcessEvent(pstMuxerHandle, RKADK_MUXER_EVENT_BUILD_IN_THUMB, 0);
+    return false;
+  }
+
   memset(&stFrame, 0, sizeof(stFrame));
   memset(&stPack, 0, sizeof(stPack));
   stFrame.pstPack = &stPack;
@@ -1001,7 +1007,7 @@ static bool RKADK_MUXER_GetThumb(MUXER_HANDLE_S *pstMuxerHandle) {
     bGetThumb = true;
 
   if (bGetThumb) {
-    ret = RK_MPI_VENC_GetStream(pstMuxerHandle->u32ThumbVencChn, &stFrame, 1);
+    ret = RK_MPI_VENC_GetStream(pstMuxerHandle->s32ThumbVencChn, &stFrame, 1);
     if (ret == RK_SUCCESS) {
       pData = (RKADK_CHAR *)RK_MPI_MB_Handle2VirAddr(stFrame.pstPack->pMbBlk);
 
@@ -1024,18 +1030,18 @@ static bool RKADK_MUXER_GetThumb(MUXER_HANDLE_S *pstMuxerHandle) {
           RKADK_AOV_WakeupUnlock();
 #endif
         RKADK_LOGE("Open %s file failed, errno = %d", pstMuxerHandle->cFileName, errno);
-        RK_MPI_VENC_ReleaseStream(pstMuxerHandle->u32ThumbVencChn, &stFrame);
+        RK_MPI_VENC_ReleaseStream(pstMuxerHandle->s32ThumbVencChn, &stFrame);
         return false;
       }
 
       if (!fseek(fp, position, SEEK_SET)) {
         fwrite(pData, 1, stFrame.pstPack->u32Len, fp);
-        RKADK_LOGI("Stream [%d] thumbnail [seq: %d, len: %d] build in %s file position = %d done!",
-                    pstMuxerHandle->u32VencChn, stFrame.u32Seq, stFrame.pstPack->u32Len,
+        RKADK_LOGI("Muxer[%d] thumbnail[seq:%d, len:%d] build in file[%s] pos[%d] done!",
+                    pstMuxerHandle->muxerId, stFrame.u32Seq, stFrame.pstPack->u32Len,
                     pstMuxerHandle->cFileName, position);
         bBuildInOk = false;
       } else {
-        RKADK_LOGE("Seek failed");
+        RKADK_LOGE("Seek error[%d, %s]", errno, strerror(errno));
         bBuildInOk = true;
       }
 
@@ -1046,20 +1052,20 @@ static bool RKADK_MUXER_GetThumb(MUXER_HANDLE_S *pstMuxerHandle) {
         RKADK_AOV_WakeupUnlock();
 #endif
 
-      ret = RK_MPI_VENC_ReleaseStream(pstMuxerHandle->u32ThumbVencChn, &stFrame);
+      ret = RK_MPI_VENC_ReleaseStream(pstMuxerHandle->s32ThumbVencChn, &stFrame);
       if (ret != RK_SUCCESS) {
         RKADK_LOGE("RK_MPI_VENC_ReleaseStream fail %x", ret);
       }
 
-      RK_MPI_VENC_StopRecvFrame(pstMuxerHandle->u32ThumbVencChn);
-      RK_MPI_VENC_ResetChn(pstMuxerHandle->u32ThumbVencChn);
+      RK_MPI_VENC_StopRecvFrame(pstMuxerHandle->s32ThumbVencChn);
+      RK_MPI_VENC_ResetChn(pstMuxerHandle->s32ThumbVencChn);
       return bBuildInOk;
     } else {
-      RKADK_LOGD("Venc[%d] get thumb failed[%x]", pstMuxerHandle->u32VencChn, ret);
+      RKADK_LOGD("Muxer[%d] get thumb failed[%x]", pstMuxerHandle->muxerId, ret);
       return true;
     }
   } else {
-    RKADK_LOGW("Stream [%d] position[%d] invalid value!", pstMuxerHandle->u32VencChn, position);
+    RKADK_LOGW("Muxer[%d] position[%d] invalid value!", pstMuxerHandle->muxerId, position);
     return true;
   }
 }
@@ -1070,8 +1076,8 @@ static void RKADK_MUXER_Close(MUXER_HANDLE_S *pstMuxerHandle) {
   if (!pstMuxerHandle->bMuxering)
     return;
 
-  RKADK_LOGI("File end: chn = %d, duration: %d, frameCnt = %d, keyFrameCnt: %d",
-      pstMuxerHandle->u32VencChn, pstMuxerHandle->realDuration,
+  RKADK_LOGI("File end: muxer[%d] venc[%d], duration[%d], frameCnt[%d], keyFrameCnt[%d]",
+      pstMuxerHandle->muxerId, pstMuxerHandle->s32VencChn, pstMuxerHandle->realDuration,
       pstMuxerHandle->frameCnt, pstMuxerHandle->keyFrameCnt);
 
   if (pstMuxerHandle->realDuration <= 0) {
@@ -1130,6 +1136,10 @@ static void RKADK_MUXER_RequestThumb(MUXER_HANDLE_S *pstMuxerHandle,
   RKADK_U32 u32Duration;
   bool bThumbPts, bThumbFrame;
   bool bRequestThumb;
+  RKADK_MUXER_HANDLE_S *pstMuxer = (RKADK_MUXER_HANDLE_S *)pstMuxerHandle->ptr;
+
+  if (!pstMuxer)
+    return;
 
   if (pstMuxerHandle->duration <= 0)
     return;
@@ -1152,11 +1162,16 @@ static void RKADK_MUXER_RequestThumb(MUXER_HANDLE_S *pstMuxerHandle,
               ? true : false;
 
   if (bRequestThumb && (bThumbFrame || bThumbPts)) {
-    RKADK_LOGI("Stream [%d] request thumbnail frameCnt = %d, realDuration = %d",
-                pstMuxerHandle->u32VencChn, pstMuxerHandle->frameCnt, pstMuxerHandle->realDuration);
-    ret = RK_MPI_VENC_ThumbnailRequest(pstMuxerHandle->u32VencChn);
-    if (ret)
-      RKADK_LOGE("RK_MPI_VENC_ThumbnailRequest fail %x", ret);
+    RKADK_LOGI("Muxer[%d] venc[%d] request thumbnail frameCnt = %d, realDuration = %d",
+                pstMuxerHandle->muxerId, pstMuxerHandle->s32VencChn, pstMuxerHandle->frameCnt, pstMuxerHandle->realDuration);
+    if (pstMuxer->enMuxerType == RKADK_MUXER_TYPE_THIRD_STREAM) {
+      RKADK_MUXER_ProcessEvent(pstMuxerHandle, RKADK_MUXER_EVENT_REQUEST_THUMB, 0);
+    } else {
+      ret = RK_MPI_VENC_ThumbnailRequest(pstMuxerHandle->s32VencChn);
+      if (ret)
+        RKADK_LOGE("RK_MPI_VENC_ThumbnailRequest fail %x", ret);
+    }
+
     pstMuxerHandle->stThumbParam.bRequestThumb = false;
   }
 #else
@@ -1178,19 +1193,31 @@ static void RKADK_MUXER_RequestThumb(MUXER_HANDLE_S *pstMuxerHandle,
     }
 
     RKADK_LOGI("Request thumbnail frameCnt = %d, realDuration = %d", pstMuxerHandle->frameCnt, pstMuxerHandle->realDuration);
-    ThumbnailRequest(pstMuxerHandle->u32ThumbVencChn);
+    if (pstMuxer->enMuxerType == RKADK_MUXER_TYPE_THIRD_STREAM)
+      RKADK_MUXER_ProcessEvent(pstMuxerHandle, RKADK_MUXER_EVENT_REQUEST_THUMB, 0);
+    else
+      ThumbnailRequest(pstMuxerHandle->s32ThumbVencChn);
+
     pstMuxerHandle->stThumbParam.bRequestThumb = false;
   }
 #endif
 }
 
 static void RKADK_MUXER_ForceRequestThumb(MUXER_HANDLE_S *pstMuxerHandle) {
+  RKADK_MUXER_HANDLE_S *pstMuxer = (RKADK_MUXER_HANDLE_S *)pstMuxerHandle->ptr;
 
+  if (!pstMuxer)
+    return;
+
+  if (pstMuxer->enMuxerType == RKADK_MUXER_TYPE_THIRD_STREAM) {
+    RKADK_MUXER_ProcessEvent(pstMuxerHandle, RKADK_MUXER_EVENT_REQUEST_THUMB, 0);
+  } else {
 #ifndef THUMB_NORMAL
-  RK_MPI_VENC_ThumbnailRequest(pstMuxerHandle->u32VencChn);
+    RK_MPI_VENC_ThumbnailRequest(pstMuxerHandle->s32VencChn);
 #else
-  ThumbnailRequest(pstMuxerHandle->u32ThumbVencChn);
+    ThumbnailRequest(pstMuxerHandle->s32ThumbVencChn);
 #endif
+  }
 
   pstMuxerHandle->stThumbParam.bRequestThumb = false;
 }
@@ -1217,8 +1244,8 @@ static bool RKADK_MUXER_CheckEnd(MUXER_HANDLE_S *pstMuxerHandle,
     u32Duration = pstMuxerHandle->duration;
 
   if (pstMuxerHandle->stManualSplit.bEnableSplit) {
-    RKADK_LOGI("File switch: manual_split[%d], duration: %d",
-        pstMuxerHandle->u32VencChn, pstMuxerHandle->realDuration);
+    RKADK_LOGI("File switch: muxer[%d], duration: %d",
+        pstMuxerHandle->muxerId, pstMuxerHandle->realDuration);
     pstMuxerHandle->stManualSplit.bEnableSplit = false;
     RKADK_MUXER_Close(pstMuxerHandle);
     pstMuxerHandle->stManualSplit.bSplitRecord = true;
@@ -1357,7 +1384,7 @@ static bool RKADK_MUXER_Proc(void *params) {
                                                   pstMuxerHandle->cFileName,
                                                   pstMuxerHandle->muxerId);
         if (ret) {
-          RKADK_LOGE("request file name failed");
+          RKADK_LOGE("muxer[%d] request file name failed", pstMuxerHandle->muxerId);
           RKADK_MUXER_ProcessEvent(pstMuxerHandle, RKADK_MUXER_EVENT_ERR_GET_FILENAME, 0);
         } else {
           RKADK_LOGI("Ready to recod new video file path:[%s]", pstMuxerHandle->cFileName);
@@ -1396,9 +1423,9 @@ static bool RKADK_MUXER_Proc(void *params) {
           }
         }
       } else if (!pstMuxerHandle->bMuxering) {
-        if(cell->pool == &pstMuxerHandle->stVFree) {
-          RKADK_LOGI("Stream [%d] request idr!", pstMuxerHandle->u32VencChn);
-          RK_MPI_VENC_RequestIDR(pstMuxerHandle->u32VencChn, RK_FALSE);
+        if(cell->pool == &pstMuxerHandle->stVFree && pstMuxer->enMuxerType != RKADK_MUXER_TYPE_THIRD_STREAM) {
+          RKADK_LOGI("muxer[%d] venc[%d] request idr!", pstMuxerHandle->muxerId, pstMuxerHandle->s32VencChn);
+          RK_MPI_VENC_RequestIDR(pstMuxerHandle->s32VencChn, RK_FALSE);
         }
       }
 
@@ -1416,7 +1443,8 @@ static bool RKADK_MUXER_Proc(void *params) {
           } else {
             if (pstMuxer->pfnPtsCallback) {
               stPtsInfo.u32CamId = pstMuxer->u32CamId;
-              stPtsInfo.u32ChnId = pstMuxerHandle->u32VencChn;
+              stPtsInfo.u32ChnId = pstMuxerHandle->s32VencChn;
+              stPtsInfo.s32MuxerId = pstMuxerHandle->muxerId;
               stPtsInfo.u64PTS = pts;
               stPtsInfo.u32Seq = cell->seq - pstMuxerHandle->u32FirstSeq;
               stPtsInfo.pFileName = pstMuxerHandle->cFileName;
@@ -1425,19 +1453,20 @@ static bool RKADK_MUXER_Proc(void *params) {
           }
 
           if (pstMuxerHandle->bWriteFirstFrame) {
-            RKADK_KLOG("Muxer[%d] Stream[%d] write first frame pts: %lld",
-                       pstMuxerHandle->muxerId, pstMuxerHandle->u32VencChn, cell->pts);
+            RKADK_KLOG("Muxer[%d] venc[%d] write first frame pts: %lld",
+                       pstMuxerHandle->muxerId, pstMuxerHandle->s32VencChn, cell->pts);
             pstMuxerHandle->bWriteFirstFrame = false;
           }
 
           if (cell->pts < pstMuxerHandle->startTime)
-            RKADK_LOGE("Stream [%d] muxer pts err pts = %lld, startTime = %lld",
-                        pstMuxerHandle->u32VencChn, cell->pts, pstMuxerHandle->startTime);
+            RKADK_LOGE("Muxer[%d] venc[%d] pts err pts[%lld], startTime[%lld]",
+                        pstMuxerHandle->muxerId, pstMuxerHandle->s32VencChn, cell->pts, pstMuxerHandle->startTime);
           pstMuxerHandle->realDuration = (cell->pts - pstMuxerHandle->startTime) / 1000;
           pstMuxerHandle->frameCnt++;
 
           if(cell->isKeyFrame)
             pstMuxerHandle->keyFrameCnt++;
+
           RKADK_MUXER_RequestThumb(pstMuxerHandle, cell);
 
           if (pstMuxerHandle->stThumbParam.bGetThumb) {
@@ -1465,7 +1494,7 @@ static bool RKADK_MUXER_Proc(void *params) {
         if (pstMuxer->enRecType == RKADK_REC_TYPE_AOV_LAPSE) {
           RKADK_MUTEX_LOCK(stAovHandle.mutex);
           if (!pstMuxerHandle->stAovParam.bIsSleep)
-            RKADK_MUXER_EnterSleep(pstMuxer, pstMuxerHandle->u32VencChn);
+            RKADK_MUXER_EnterSleep(pstMuxer, pstMuxerHandle->s32VencChn);
           RKADK_MUTEX_UNLOCK(stAovHandle.mutex);
         }
 #endif
@@ -1489,14 +1518,7 @@ static RKADK_S32 RKADK_MUXER_SetAVParam(MUXER_HANDLE_S *pMuxerHandle,
                                     RKADK_MUXER_STREAM_ATTR_S *pstSrcStreamAttr,
                                     RKADK_U32 u32FragKeyFrame) {
   int i, ret = 0;
-  RKADK_PARAM_THUMB_CFG_S *ptsThumbCfg = NULL;
   RKADK_MUXER_TRACK_SOURCE_S *pstTrackSource = NULL;
-
-  ptsThumbCfg = RKADK_PARAM_GetThumbCfg(pMuxerHandle->u32CamId);
-  if (!ptsThumbCfg) {
-    RKADK_LOGE("RKADK_PARAM_GetThumbCfg failed");
-    return -1;
-  }
 
   RKADK_MUTEX_LOCK(pMuxerHandle->paramMutex);
   for (i = 0; i < (int)pstSrcStreamAttr->u32TrackCnt; i++) {
@@ -1529,13 +1551,13 @@ static RKADK_S32 RKADK_MUXER_SetAVParam(MUXER_HANDLE_S *pMuxerHandle,
       }
 
       //thumbnail infomation
-      if (!pMuxerHandle->stVideo.thumb.data) {
-        pMuxerHandle->stVideo.thumb.width = ptsThumbCfg->thumb_width;
-        pMuxerHandle->stVideo.thumb.height = ptsThumbCfg->thumb_height;
-        pMuxerHandle->stVideo.thumb.vir_width = ptsThumbCfg->thumb_width;
-        pMuxerHandle->stVideo.thumb.vir_height = ptsThumbCfg->thumb_height;
-        pMuxerHandle->stVideo.thumb.data_size = ptsThumbCfg->thumb_width *
-                                                ptsThumbCfg->thumb_height * 3 / 2;
+      if (!pMuxerHandle->stVideo.thumb.data && pstVideoInfo->u32ThumbWidth != 0 && pstVideoInfo->u32ThumbHeight != 0) {
+        pMuxerHandle->stVideo.thumb.width = pstVideoInfo->u32ThumbWidth;
+        pMuxerHandle->stVideo.thumb.height = pstVideoInfo->u32ThumbHeight;
+        pMuxerHandle->stVideo.thumb.vir_width = pstVideoInfo->u32ThumbWidth;
+        pMuxerHandle->stVideo.thumb.vir_height = pstVideoInfo->u32ThumbHeight;
+        pMuxerHandle->stVideo.thumb.data_size = pstVideoInfo->u32ThumbWidth *
+                                                pstVideoInfo->u32ThumbHeight * 3 / 2;
         pMuxerHandle->stVideo.thumb.data = (unsigned char *)malloc(pMuxerHandle->stVideo.thumb.data_size);
         if (pMuxerHandle->stVideo.thumb.data)
           memset(pMuxerHandle->stVideo.thumb.data, 0, pMuxerHandle->stVideo.thumb.data_size);
@@ -1587,7 +1609,6 @@ RKADK_S32 RKADK_MUXER_Enable(RKADK_MUXER_ATTR_S *pstMuxerAttr,
   char name[RKADK_THREAD_NAME_LEN];
   MUXER_HANDLE_S *pMuxerHandle = NULL;
   RKADK_MUXER_STREAM_ATTR_S *pstSrcStreamAttr = NULL;
-  RKADK_PARAM_THUMB_CFG_S *ptsThumbCfg = NULL;
   RKADK_MUXER_HANDLE_S *pstMuxer = NULL;
 
   RKADK_CHECK_POINTER(pHandle, RKADK_FAILURE);
@@ -1596,12 +1617,6 @@ RKADK_S32 RKADK_MUXER_Enable(RKADK_MUXER_ATTR_S *pstMuxerAttr,
   RKADK_CHECK_STREAM_CNT(pstMuxer->u32StreamCnt);
 
   RKADK_LOGI("Enable Muxer[%d] Start...", pstMuxer->u32CamId);
-
-  ptsThumbCfg = RKADK_PARAM_GetThumbCfg(pstMuxer->u32CamId);
-  if (!ptsThumbCfg) {
-    RKADK_LOGE("RKADK_PARAM_GetThumbCfg failed");
-    return -1;
-  }
 
   for (i = 0; i < (int)pstMuxerAttr->u32StreamCnt; i++) {
     pMuxerHandle = (MUXER_HANDLE_S *)malloc(sizeof(MUXER_HANDLE_S));
@@ -1619,8 +1634,6 @@ RKADK_S32 RKADK_MUXER_Enable(RKADK_MUXER_ATTR_S *pstMuxerAttr,
 #endif
 
     pMuxerHandle->u32CamId = pstMuxerAttr->u32CamId;
-    pMuxerHandle->muxerId =
-        i + (pstMuxerAttr->u32CamId * RKADK_MUXER_STREAM_MAX_CNT);
     pMuxerHandle->pcbRequestFileNames = pstMuxerAttr->pcbRequestFileNames;
     pMuxerHandle->pfnEventCallback = pstMuxerAttr->pfnEventCallback;
     pMuxerHandle->bReseting = false;
@@ -1630,9 +1643,10 @@ RKADK_S32 RKADK_MUXER_Enable(RKADK_MUXER_ATTR_S *pstMuxerAttr,
     pMuxerHandle->bFirstFile = true;
     pMuxerHandle->bFirstKeyFrame = true;
     pMuxerHandle->bWriteFirstFrame = true;
+    memcpy(&pstMuxer->stPipAttr[i], &pstMuxerAttr->astStreamAttr[i].stPipAttr, sizeof(RKADK_PIP_ATTR_S));
 
-    if (pstMuxerAttr->u32GetThumbTime[i] > 0)
-      pMuxerHandle->u32GetThumbTime = pstMuxerAttr->u32GetThumbTime[i];
+    if (pstMuxerAttr->astStreamAttr[i].u32GetThumbTime > 0)
+      pMuxerHandle->u32GetThumbTime = pstMuxerAttr->astStreamAttr[i].u32GetThumbTime;
     else
       pMuxerHandle->u32GetThumbTime = 3000;
 
@@ -1644,11 +1658,6 @@ RKADK_S32 RKADK_MUXER_Enable(RKADK_MUXER_ATTR_S *pstMuxerAttr,
       free(pMuxerHandle);
       return -1;
     }
-
-    if (i == 0)
-      pMuxerHandle->u32ThumbVencChn = ptsThumbCfg->record_main_venc_chn;
-    else
-      pMuxerHandle->u32ThumbVencChn = ptsThumbCfg->record_sub_venc_chn;
 
     switch (pstSrcStreamAttr->enType) {
     case RKADK_MUXER_TYPE_MP4:
@@ -1666,9 +1675,10 @@ RKADK_S32 RKADK_MUXER_Enable(RKADK_MUXER_ATTR_S *pstMuxerAttr,
       return -1;
     }
 
-    pMuxerHandle->u32ViChn = pstSrcStreamAttr->u32ViChn;
-    pMuxerHandle->u32VencChn = pstSrcStreamAttr->u32VencChn;
-    pMuxerHandle->bUseVpss = pstSrcStreamAttr->bUseVpss;
+    pMuxerHandle->muxerId = pstSrcStreamAttr->s32MuxerId;
+    pMuxerHandle->s32ViChn = pstSrcStreamAttr->s32ViChn;
+    pMuxerHandle->s32VencChn = pstSrcStreamAttr->s32VencChn;
+    pMuxerHandle->s32ThumbVencChn = pstSrcStreamAttr->s32ThumbVencChn;
     if (RKADK_MUXER_SetAVParam(pMuxerHandle, pstSrcStreamAttr, pstMuxer->u32FragKeyFrame)) {
       RKADK_LOGE("RKADK_MUXER_SetAVParam failed");
       free(pMuxerHandle);
@@ -1699,7 +1709,7 @@ RKADK_S32 RKADK_MUXER_Enable(RKADK_MUXER_ATTR_S *pstMuxerAttr,
       free(pMuxerHandle);
       return -1;
     }
-    snprintf(name, sizeof(name), "Muxer_%d", pMuxerHandle->u32VencChn);
+    snprintf(name, sizeof(name), "Muxer_%d", pMuxerHandle->muxerId);
     pMuxerHandle->ptr = (RKADK_MW_PTR)pstMuxer;
 
     pMuxerHandle->pThread = RKADK_THREAD_Create(RKADK_MUXER_Proc, pMuxerHandle, name);
@@ -1719,7 +1729,7 @@ RKADK_S32 RKADK_MUXER_Enable(RKADK_MUXER_ATTR_S *pstMuxerAttr,
     pstMuxer->pMuxerHandle[i] = (RKADK_MW_PTR)pMuxerHandle;
   }
 
-  RKADK_LOGI("Enable Muxer[%d] Stop...", pstMuxer->u32CamId);
+  RKADK_LOGI("Enable Muxer[%d] End...", pstMuxer->u32CamId);
   return 0;
 }
 
@@ -1727,7 +1737,7 @@ RKADK_S32 RKADK_MUXER_Create(RKADK_MUXER_ATTR_S *pstMuxerAttr,
                              RKADK_MW_PTR *ppHandle) {
   RKADK_MUXER_HANDLE_S *pstMuxer = NULL;
 
-  RKADK_LOGI("Create Record[%d] Start...", pstMuxerAttr->u32CamId);
+  RKADK_LOGI("Create Muxer[%d] Start...", pstMuxerAttr->u32CamId);
 
   RKADK_CHECK_POINTER(pstMuxerAttr, RKADK_FAILURE);
   RKADK_CHECK_CAMERAID(pstMuxerAttr->u32CamId, RKADK_FAILURE);
@@ -1747,12 +1757,13 @@ RKADK_S32 RKADK_MUXER_Create(RKADK_MUXER_ATTR_S *pstMuxerAttr,
   pstMuxer->u32CamId = pstMuxerAttr->u32CamId;
   pstMuxer->u32StreamCnt = pstMuxerAttr->u32StreamCnt;
   pstMuxer->enRecType = pstMuxerAttr->enRecType;
+  pstMuxer->enMuxerType = pstMuxerAttr->enMuxerType;
   pstMuxer->u32FragKeyFrame = pstMuxerAttr->u32FragKeyFrame;
   pstMuxer->enFrameMode = MULTI_FRAME_MODE;
   pstMuxer->pfnPtsCallback = pstMuxerAttr->pfnPtsCallback;
   pstMuxer->pfnMountSdcard = pstMuxerAttr->pfnMountSdcard;
+  pstMuxer->bEnableAiisp = pstMuxerAttr->bEnableAiisp;
   memcpy(&pstMuxer->stAovAttr, &pstMuxerAttr->stAovAttr, sizeof(RKADK_AOV_ATTR_S));
-  memcpy(&pstMuxer->stPipAttr, &pstMuxerAttr->stPipAttr, sizeof(RKADK_PIP_ATTR_S) * RECORD_FILE_NUM_MAX);
 
 #ifdef ENABLE_AOV
   if (pstMuxer->enRecType == RKADK_REC_TYPE_AOV_LAPSE)
@@ -1775,7 +1786,7 @@ RKADK_S32 RKADK_MUXER_Create(RKADK_MUXER_ATTR_S *pstMuxerAttr,
 
   *ppHandle = (RKADK_MW_PTR)pstMuxer;
 
-  RKADK_LOGI("Create Record[%d] Stop...", pstMuxerAttr->u32CamId);
+  RKADK_LOGI("Create Muxer[%d] End...", pstMuxerAttr->u32CamId);
   return 0;
 }
 
@@ -1837,7 +1848,7 @@ RKADK_S32 RKADK_MUXER_Disable(RKADK_MW_PTR pHandle) {
   RKADK_MUTEX_UNLOCK(stAovHandle.mutex);
 #endif
 
-  RKADK_LOGI("Disable Muxer[%d] Stop...", pstMuxer->u32CamId);
+  RKADK_LOGI("Disable Muxer[%d] End...", pstMuxer->u32CamId);
   return 0;
 }
 
@@ -1877,7 +1888,7 @@ RKADK_S32 RKADK_MUXER_Destroy(RKADK_MW_PTR pHandle) {
   g_pRecorder[pstMuxer->u32CamId] = NULL;
 #endif
 
-  RKADK_LOGI("Destory Muxer[%d] Stop...", pstMuxer->u32CamId);
+  RKADK_LOGI("Destory Muxer[%d] End...", pstMuxer->u32CamId);
 
   free(pstMuxer);
   pstMuxer = NULL;
@@ -1908,17 +1919,20 @@ RKADK_S32 RKADK_MUXER_Start(RKADK_MW_PTR pHandle) {
       continue;
     }
 
-    ret = RK_MPI_VENC_GetStream(pstMuxerHandle->u32ThumbVencChn, &stFrame, 0);
-    if (ret == RK_SUCCESS) {
-      ret = RK_MPI_VENC_ReleaseStream(pstMuxerHandle->u32ThumbVencChn, &stFrame);
-      if (ret != RK_SUCCESS)
-        RKADK_LOGE("RK_MPI_VENC_ReleaseStream failed[%x]", ret);
-    } else {
-      RK_MPI_VENC_StopRecvFrame(pstMuxerHandle->u32ThumbVencChn);
-      RK_MPI_VENC_ResetChn(pstMuxerHandle->u32ThumbVencChn);
+    if (pstMuxer->enMuxerType != RKADK_MUXER_TYPE_THIRD_STREAM) {
+      ret = RK_MPI_VENC_GetStream(pstMuxerHandle->s32ThumbVencChn, &stFrame, 0);
+      if (ret == RK_SUCCESS) {
+        ret = RK_MPI_VENC_ReleaseStream(pstMuxerHandle->s32ThumbVencChn, &stFrame);
+        if (ret != RK_SUCCESS)
+          RKADK_LOGE("RK_MPI_VENC_ReleaseStream failed[%x]", ret);
+      } else {
+        RK_MPI_VENC_StopRecvFrame(pstMuxerHandle->s32ThumbVencChn);
+        RK_MPI_VENC_ResetChn(pstMuxerHandle->s32ThumbVencChn);
+      }
+
+      RK_MPI_VENC_RequestIDR(pstMuxerHandle->s32VencChn, RK_FALSE);
     }
 
-    RK_MPI_VENC_RequestIDR(pstMuxerHandle->u32VencChn, RK_FALSE);
     RKADK_MUXER_ForceRequestThumb(pstMuxerHandle);
     pstMuxerHandle->bEnableStream = true;
     pstMuxerHandle->bFirstFile = true;
@@ -1954,43 +1968,39 @@ RKADK_S32 RKADK_MUXER_Stop(RKADK_MW_PTR pHandle) {
   return 0;
 }
 
-RKADK_S32 RKADK_MUXER_Single_Start(RKADK_MW_PTR pHandle, RKADK_STREAM_TYPE_E enStrmType) {
+RKADK_S32 RKADK_MUXER_Single_Start(RKADK_MW_PTR pHandle, int s32MuxerId, int s32VencChn) {
   int ret;
   VENC_PACK_S stPack;
   VENC_STREAM_S stFrame;
-  int s32VencChn = -1;
   MUXER_HANDLE_S *pstMuxerHandle = NULL;
   RKADK_MUXER_HANDLE_S *pstMuxer = NULL;
 
   RKADK_CHECK_POINTER(pHandle, RKADK_FAILURE);
   pstMuxer = (RKADK_MUXER_HANDLE_S *)pHandle;
 
-  s32VencChn = RKADK_PARAM_GetVencChnId(pstMuxer->u32CamId, enStrmType);
-  if (s32VencChn == -1) {
-    RKADK_LOGE("Not find venc channel");
-    return -1;
-  }
-
-  pstMuxerHandle = RKADK_MUXER_FindHandle(pstMuxer, s32VencChn);
+  pstMuxerHandle = RKADK_MUXER_FindHandle(pstMuxer, s32MuxerId, s32VencChn);
   if (!pstMuxerHandle) {
-    RKADK_LOGE("Not find muxer[%d] handle", s32VencChn);
+    RKADK_LOGE("Not find muxer[%d] venc[%d] handle", s32MuxerId, s32VencChn);
     return -1;
   }
 
-  memset(&stFrame, 0, sizeof(stFrame));
-  memset(&stPack, 0, sizeof(stPack));
-  stFrame.pstPack = &stPack;
-  ret = RK_MPI_VENC_GetStream(pstMuxerHandle->u32ThumbVencChn, &stFrame, 0);
-  if (ret == RK_SUCCESS) {
-    ret = RK_MPI_VENC_ReleaseStream(pstMuxerHandle->u32ThumbVencChn, &stFrame);
-    if (ret != RK_SUCCESS)
-      RKADK_LOGE("RK_MPI_VENC_ReleaseStream failed[%x]", ret);
-  } else {
-    RK_MPI_VENC_StopRecvFrame(pstMuxerHandle->u32ThumbVencChn);
-    RK_MPI_VENC_ResetChn(pstMuxerHandle->u32ThumbVencChn);
+  if (pstMuxer->enMuxerType != RKADK_MUXER_TYPE_THIRD_STREAM) {
+    memset(&stFrame, 0, sizeof(stFrame));
+    memset(&stPack, 0, sizeof(stPack));
+    stFrame.pstPack = &stPack;
+    ret = RK_MPI_VENC_GetStream(pstMuxerHandle->s32ThumbVencChn, &stFrame, 0);
+    if (ret == RK_SUCCESS) {
+      ret = RK_MPI_VENC_ReleaseStream(pstMuxerHandle->s32ThumbVencChn, &stFrame);
+      if (ret != RK_SUCCESS)
+        RKADK_LOGE("RK_MPI_VENC_ReleaseStream failed[%x]", ret);
+    } else {
+      RK_MPI_VENC_StopRecvFrame(pstMuxerHandle->s32ThumbVencChn);
+      RK_MPI_VENC_ResetChn(pstMuxerHandle->s32ThumbVencChn);
+    }
+
+    RK_MPI_VENC_RequestIDR(pstMuxerHandle->s32VencChn, RK_FALSE);
   }
 
-  RK_MPI_VENC_RequestIDR(pstMuxerHandle->u32VencChn, RK_FALSE);
   RKADK_MUXER_ForceRequestThumb(pstMuxerHandle);
   pstMuxerHandle->bEnableStream = true;
   pstMuxerHandle->bFirstFile = true;
@@ -1999,23 +2009,16 @@ RKADK_S32 RKADK_MUXER_Single_Start(RKADK_MW_PTR pHandle, RKADK_STREAM_TYPE_E enS
   return 0;
 }
 
-RKADK_S32 RKADK_MUXER_Single_Stop(RKADK_MW_PTR pHandle, RKADK_STREAM_TYPE_E enStrmType) {
+RKADK_S32 RKADK_MUXER_Single_Stop(RKADK_MW_PTR pHandle, int s32MuxerId, int s32VencChn) {
   MUXER_HANDLE_S *pstMuxerHandle = NULL;
   RKADK_MUXER_HANDLE_S *pstMuxer = NULL;
-  int s32VencChn = -1;
 
   RKADK_CHECK_POINTER(pHandle, RKADK_FAILURE);
   pstMuxer = (RKADK_MUXER_HANDLE_S *)pHandle;
 
-  s32VencChn = RKADK_PARAM_GetVencChnId(pstMuxer->u32CamId, enStrmType);
-  if (s32VencChn == -1) {
-    RKADK_LOGE("Not find venc channel");
-    return -1;
-  }
-
-  pstMuxerHandle = RKADK_MUXER_FindHandle(pstMuxer, s32VencChn);
+  pstMuxerHandle = RKADK_MUXER_FindHandle(pstMuxer, s32MuxerId, s32VencChn);
   if (!pstMuxerHandle) {
-    RKADK_LOGE("Not find muxer[%d] handle", s32VencChn);
+    RKADK_LOGE("Not find muxer[%d] venc[%d] handle", s32MuxerId, s32VencChn);
     return -1;
   }
 
@@ -2033,8 +2036,7 @@ RKADK_S32 RKADK_MUXER_SetFrameRate(RKADK_MW_PTR pHandle,
   return 0;
 }
 
-RKADK_S32
-RKADK_MUXER_ManualSplit(RKADK_MW_PTR pHandle,
+RKADK_S32 RKADK_MUXER_ManualSplit(RKADK_MW_PTR pHandle,
                         RKADK_MUXER_MANUAL_SPLIT_ATTR_S *pstSplitAttr) {
   int ret;
   VENC_PACK_S stPack;
@@ -2068,69 +2070,122 @@ RKADK_MUXER_ManualSplit(RKADK_MW_PTR pHandle,
     if (!pstMuxerHandle->bEnableStream)
       return -1;
 
-    ret = RK_MPI_VENC_GetStream(pstMuxerHandle->u32ThumbVencChn, &stFrame, 0);
-    if (ret == RK_SUCCESS) {
-      ret = RK_MPI_VENC_ReleaseStream(pstMuxerHandle->u32ThumbVencChn, &stFrame);
-      if (ret != RK_SUCCESS)
-        RKADK_LOGE("RK_MPI_VENC_ReleaseStream failed[%x]", ret);
-    } else {
-      RK_MPI_VENC_StopRecvFrame(pstMuxerHandle->u32ThumbVencChn);
-      RK_MPI_VENC_ResetChn(pstMuxerHandle->u32ThumbVencChn);
+    if (pstMuxer->enMuxerType != RKADK_MUXER_TYPE_THIRD_STREAM) {
+      ret = RK_MPI_VENC_GetStream(pstMuxerHandle->s32ThumbVencChn, &stFrame, 0);
+      if (ret == RK_SUCCESS) {
+        ret = RK_MPI_VENC_ReleaseStream(pstMuxerHandle->s32ThumbVencChn, &stFrame);
+        if (ret != RK_SUCCESS)
+          RKADK_LOGE("RK_MPI_VENC_ReleaseStream failed[%x]", ret);
+      } else {
+        RK_MPI_VENC_StopRecvFrame(pstMuxerHandle->s32ThumbVencChn);
+        RK_MPI_VENC_ResetChn(pstMuxerHandle->s32ThumbVencChn);
+      }
+
+      RK_MPI_VENC_RequestIDR(pstMuxerHandle->s32VencChn, RK_FALSE);
     }
 
+    RKADK_MUXER_ForceRequestThumb(pstMuxerHandle);
     if (pstSplitAttr->enManualType == MUXER_PRE_MANUAL_SPLIT)
       pstMuxerHandle->stPreRecParam.stAttr.enPreRecordMode = RKADK_MUXER_PRE_RECORD_MANUAL_SPLIT;
 
     pstMuxerHandle->stManualSplit.bEnableSplit = true;
-    RK_MPI_VENC_RequestIDR(pstMuxerHandle->u32VencChn, RK_FALSE);
-    RKADK_MUXER_ForceRequestThumb(pstMuxerHandle);
     pstMuxerHandle->stManualSplit.u32SplitDurationSec = pstSplitAttr->u32DurationSec;
   }
 
   return 0;
 }
 
-bool RKADK_MUXER_EnableAudio(RKADK_S32 s32CamId) {
-  bool bEnable = false;
-  RKADK_PARAM_REC_CFG_S *pstRecCfg = NULL;
-  RKADK_PARAM_AUDIO_CFG_S *pstAudioCfg = NULL;
+RKADK_S32 RKADK_MUXER_BuildInThumb(RKADK_MW_PTR pHandle, RKADK_MUXER_THUMB_INFO_S stThumbInfo) {
+  int ret, position = 0;
+  FILE *fp = NULL;
+  MUXER_HANDLE_S *pstMuxerHandle = NULL;
+  RKADK_MUXER_HANDLE_S *pstMuxer = NULL;
 
-  pstRecCfg = RKADK_PARAM_GetRecCfg(s32CamId);
-  if (!pstRecCfg) {
-    RKADK_LOGE("RKADK_PARAM_GetRecCfg failed");
-    return false;
+  RKADK_CHECK_POINTER(pHandle, RKADK_FAILURE);
+
+  pstMuxer = (RKADK_MUXER_HANDLE_S *)pHandle;
+  pstMuxerHandle = RKADK_MUXER_FindHandle(pstMuxer, stThumbInfo.s32MuxerId, -1);
+  if (!pstMuxerHandle) {
+    RKADK_LOGE("muxer[%d] venc[%d] not find pstMuxerHandle", stThumbInfo.s32MuxerId);
+    goto ERR;
   }
 
-  if (!pstRecCfg->enable_audio)
-    return false;
-
-  pstAudioCfg = RKADK_PARAM_GetAudioCfg();
-  if (!pstAudioCfg) {
-    RKADK_LOGE("RKADK_PARAM_GetAudioCfg failed");
-    return false;
+  if (strcmp(pstMuxerHandle->cOutputFmt, "mp4")) {
+    RKADK_LOGW("Format[%s] don't support built-in thumbnails", pstMuxerHandle->cOutputFmt);
+    goto ERR;
   }
 
-  switch (pstAudioCfg->codec_type) {
-  case RKADK_CODEC_TYPE_MP3:
-    bEnable = true;
-    break;
+  position = rkmuxer_get_thumb_pos(pstMuxerHandle->muxerId);
+  if (position > 0) {
+    fp = fopen(pstMuxerHandle->cFileName, "r+");
+    if (!fp) {
+      RKADK_LOGE("Open %s file failed, errno[%d]", pstMuxerHandle->cFileName, errno, strerror(errno));
+      goto ERR;
+    }
 
-  case RKADK_CODEC_TYPE_MP2:
-    if (pstRecCfg->file_type == RKADK_MUXER_TYPE_FLV)
-      bEnable = false;
-    else
-      bEnable = true;
-    break;
+    if (!fseek(fp, position, SEEK_SET)) {
+      ret = fwrite(stThumbInfo.pBuf, stThumbInfo.u32Len, 1, fp);
+      if (ret != 1) {
+        RKADK_LOGI("Muxer[%d] file[%s] pos[%d] build in thumb error[%d, %s]",
+                    pstMuxerHandle->muxerId, pstMuxerHandle->cFileName, position, errno, strerror(errno));
+        goto ERR;
+      }
 
-  default:
-    bEnable = false;
-    break;
+      RKADK_LOGI("Muxer[%d] file[%s] pos[%d] build in thumb done!",
+                  pstMuxerHandle->muxerId, pstMuxerHandle->cFileName, position);
+      fclose(fp);
+      return 0;
+    } else {
+      RKADK_LOGE("Seek error[%d, %s]", errno, strerror(errno));
+      goto ERR;
+    }
+  } else {
+    RKADK_LOGW("Muxer[%d] position[%d] invalid value!", pstMuxerHandle->muxerId, position);
   }
 
-  return bEnable;
+ERR:
+  if (fp)
+    fclose(fp);
+
+  pstMuxerHandle->stThumbParam.bGetThumb = true;
+  return -1;
 }
 
-RKADK_S32 RKADK_MUXER_ResetParam(RKADK_U32 chnId, RKADK_MW_PTR pHandle,
+RKADK_S32 RKADK_MUXER_ResetParam(RKADK_MUXER_ATTR_S *pstMuxerAttr, RKADK_MW_PTR pHandle) {
+  int ret;
+  MUXER_HANDLE_S *pstMuxerHandle = NULL;
+  RKADK_MUXER_HANDLE_S *pstMuxer = NULL;
+
+  RKADK_CHECK_POINTER(pHandle, RKADK_FAILURE);
+  RKADK_CHECK_POINTER(pstMuxerAttr, RKADK_FAILURE);
+
+  pstMuxer = (RKADK_MUXER_HANDLE_S *)pHandle;
+  RKADK_CHECK_STREAM_CNT(pstMuxer->u32StreamCnt);
+
+  for (int i = 0; i < (int)pstMuxer->u32StreamCnt; i++) {
+    pstMuxerHandle = (MUXER_HANDLE_S *)pstMuxer->pMuxerHandle[i];
+    if (!pstMuxerHandle) {
+      RKADK_LOGD("Muxer Handle[%d] is NULL", i);
+      continue;
+    }
+
+    pstMuxer->enRecType = pstMuxerAttr->enRecType;
+    pstMuxerHandle->duration = pstMuxerAttr->astStreamAttr[i].u32TimeLenSec;
+    if (pstMuxer->enRecType != RKADK_REC_TYPE_NORMAL)
+      memset(&pstMuxerHandle->stAudio, 0, sizeof(AudioParam));
+
+    ret = RKADK_MUXER_SetAVParam(pstMuxerHandle, &pstMuxerAttr->astStreamAttr[i],
+                                  pstMuxer->u32FragKeyFrame);
+    if (ret) {
+      RKADK_LOGE("RKADK_MUXER_SetAVParam failed");
+      return -1;
+    }
+  }
+
+  return 0;
+}
+
+RKADK_S32 RKADK_MUXER_Single_ResetParam(RKADK_U32 chnId, RKADK_MW_PTR pHandle,
                              RKADK_MUXER_ATTR_S *pstMuxerAttr, int index) {
   int ret;
   MUXER_HANDLE_S *pstMuxerHandle = NULL;
@@ -2142,7 +2197,7 @@ RKADK_S32 RKADK_MUXER_ResetParam(RKADK_U32 chnId, RKADK_MW_PTR pHandle,
   pstMuxer = (RKADK_MUXER_HANDLE_S *)pHandle;
   RKADK_CHECK_STREAM_CNT(pstMuxer->u32StreamCnt);
 
-  pstMuxerHandle = RKADK_MUXER_FindHandle(pstMuxer, chnId);
+  pstMuxerHandle = RKADK_MUXER_FindHandle(pstMuxer, -1, chnId);
   if (!pstMuxerHandle) {
     RKADK_LOGE("don't find muxer handle");
     return -1;
@@ -2173,12 +2228,6 @@ RKADK_S32 RKADK_MUXER_Reset(RKADK_MW_PTR pHandle) {
   pstMuxer = (RKADK_MUXER_HANDLE_S *)pHandle;
   RKADK_CHECK_STREAM_CNT(pstMuxer->u32StreamCnt);
 
-  RKADK_PARAM_REC_CFG_S *pstRecCfg = RKADK_PARAM_GetRecCfg(pstMuxer->u32CamId);
-  if (!pstRecCfg) {
-    RKADK_LOGE("RKADK_PARAM_GetRecCfg failed");
-    return -1;
-  }
-
   for (int i = 0; i < (int)pstMuxer->u32StreamCnt; i++) {
     pstMuxerHandle = (MUXER_HANDLE_S *)pstMuxer->pMuxerHandle[i];
     if (!pstMuxerHandle) {
@@ -2195,7 +2244,7 @@ RKADK_S32 RKADK_MUXER_Reset(RKADK_MW_PTR pHandle) {
     RKADK_THREAD_Destory(pstMuxerHandle->pThread);
     pstMuxerHandle->pThread = NULL;
 
-    snprintf(name, sizeof(name), "Muxer_%d", pstMuxerHandle->u32VencChn);
+    snprintf(name, sizeof(name), "Muxer_%d_%d", pstMuxerHandle->muxerId, pstMuxerHandle->s32VencChn);
     pstMuxerHandle->pThread = RKADK_THREAD_Create(RKADK_MUXER_Proc, pstMuxerHandle, name);
     if (!pstMuxerHandle->pThread) {
       RKADK_LOGE("RKADK_THREAD_Create failed");
@@ -2239,11 +2288,12 @@ void RKADK_MUXER_SetResetState(RKADK_MW_PTR pHandle, bool state) {
     }
 
     pstMuxerHandle->bReseting = state;
-    RKADK_MEDIA_SetVencState(pstMuxerHandle->u32CamId, pstMuxerHandle->u32VencChn, state);
+    if (pstMuxer->enMuxerType != RKADK_MUXER_TYPE_THIRD_STREAM)
+      RKADK_MEDIA_SetVencState(pstMuxerHandle->u32CamId, pstMuxerHandle->s32VencChn, state);
   }
 }
 
-int RKADK_MUXER_GetViChn(RKADK_MW_PTR pHandle, RKADK_U32 u32VencChn) {
+int RKADK_MUXER_GetViChn(RKADK_MW_PTR pHandle, RKADK_S32 s32VencChn) {
   MUXER_HANDLE_S *pstMuxerHandle = NULL;
   RKADK_MUXER_HANDLE_S *pstRecorder = NULL;
 
@@ -2252,16 +2302,16 @@ int RKADK_MUXER_GetViChn(RKADK_MW_PTR pHandle, RKADK_U32 u32VencChn) {
   pstRecorder = (RKADK_MUXER_HANDLE_S *)pHandle;
   RKADK_CHECK_STREAM_CNT(pstRecorder->u32StreamCnt);
 
-  pstMuxerHandle = RKADK_MUXER_FindHandle(pstRecorder, u32VencChn);
+  pstMuxerHandle = RKADK_MUXER_FindHandle(pstRecorder, -1, s32VencChn);
   if (!pstMuxerHandle) {
     RKADK_LOGD("Muxer Handle is NULL");
     return -1;
   }
 
-  return pstMuxerHandle->u32ViChn;
+  return pstMuxerHandle->s32ViChn;
 }
 
-bool RKADK_MUXER_IsUseVpss(RKADK_MW_PTR pHandle, RKADK_U32 u32VencChn) {
+bool RKADK_MUXER_IsUseVpss(RKADK_MW_PTR pHandle, RKADK_S32 s32VencChn) {
   MUXER_HANDLE_S *pstMuxerHandle = NULL;
   RKADK_MUXER_HANDLE_S *pstRecorder = NULL;
 
@@ -2271,7 +2321,7 @@ bool RKADK_MUXER_IsUseVpss(RKADK_MW_PTR pHandle, RKADK_U32 u32VencChn) {
   }
 
   pstRecorder = (RKADK_MUXER_HANDLE_S *)pHandle;
-  pstMuxerHandle = RKADK_MUXER_FindHandle(pstRecorder, u32VencChn);
+  pstMuxerHandle = RKADK_MUXER_FindHandle(pstRecorder, -1, s32VencChn);
   if (!pstMuxerHandle) {
     RKADK_LOGD("Muxer Handle is NULL");
     return false;
@@ -2291,7 +2341,7 @@ RKADK_S32 RKADK_MUXER_UpdateRes(RKADK_MW_PTR pHandle, RKADK_U32 chnId,
   }
 
   pstRecorder = (RKADK_MUXER_HANDLE_S *)pHandle;
-  pstMuxerHandle = RKADK_MUXER_FindHandle(pstRecorder, chnId);
+  pstMuxerHandle = RKADK_MUXER_FindHandle(pstRecorder, -1, chnId);
   if (!pstMuxerHandle) {
     RKADK_LOGD("Muxer Handle is NULL");
     return -1;
@@ -2424,8 +2474,28 @@ static void RKADK_MUXER_NotifyCallback(int cmd, void *msg0, void *msg1) {
 void RKADK_MUXER_FsCacheNotify() {
   file_msg_reg_callback(RKADK_MUXER_NotifyCallback);
 }
-
-void RKADK_MUXER_FileCacheInit() {
-  memset(g_stFileCachehandle, 0, sizeof(FILE_CACHE_HANDLE_S) * RKADK_MUXER_STREAM_MAX_CNT * RKADK_MAX_SENSOR_CNT);
-}
 #endif
+
+int RKADK_MUXER_FileCacheInit(FILE_CACHE_ARG *pstFileCacheAttr) {
+#ifdef FILE_CACHE
+  int ret = 0;
+
+  RKADK_CHECK_POINTER(pstFileCacheAttr, RKADK_FAILURE);
+  ret = file_cache_init(pstFileCacheAttr);
+  memset(g_stFileCachehandle, 0, sizeof(FILE_CACHE_HANDLE_S) * RKADK_MUXER_STREAM_MAX_CNT * RKADK_MAX_SENSOR_CNT);
+  RKADK_MUXER_FsCacheNotify();
+  return ret;
+#else
+  RKADK_LOGE("Not define FILE_CACHE");
+  return -1;
+#endif
+}
+
+RKADK_S32 RKADK_MUXER_FileCacheDeInit() {
+#ifdef FILE_CACHE
+  return file_cache_deinit();
+#else
+  RKADK_LOGE("Not define FILE_CACHE");
+  return -1;
+#endif
+}

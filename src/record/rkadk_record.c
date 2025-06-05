@@ -196,6 +196,46 @@ static RKADK_U32 GetPreRecordCacheTime(RKADK_PARAM_REC_CFG_S *pstRecCfg,
   return u32PreRecCacheTime;
 }
 
+static bool RKADK_RECORD_EnableAudio(RKADK_S32 s32CamId) {
+  bool bEnable = false;
+  RKADK_PARAM_REC_CFG_S *pstRecCfg = NULL;
+  RKADK_PARAM_AUDIO_CFG_S *pstAudioCfg = NULL;
+
+  pstRecCfg = RKADK_PARAM_GetRecCfg(s32CamId);
+  if (!pstRecCfg) {
+    RKADK_LOGE("RKADK_PARAM_GetRecCfg failed");
+    return false;
+  }
+
+  if (!pstRecCfg->enable_audio)
+    return false;
+
+  pstAudioCfg = RKADK_PARAM_GetAudioCfg();
+  if (!pstAudioCfg) {
+    RKADK_LOGE("RKADK_PARAM_GetAudioCfg failed");
+    return false;
+  }
+
+  switch (pstAudioCfg->codec_type) {
+  case RKADK_CODEC_TYPE_MP3:
+    bEnable = true;
+    break;
+
+  case RKADK_CODEC_TYPE_MP2:
+    if (pstRecCfg->file_type == RKADK_MUXER_TYPE_FLV)
+      bEnable = false;
+    else
+      bEnable = true;
+    break;
+
+  default:
+    bEnable = false;
+    break;
+  }
+
+  return bEnable;
+}
+
 static int RKADK_RECORD_GetAvsViAttr(RKADK_U32 u32CamId, RKADK_STREAM_TYPE_E enSubStreamType,
                                     RKADK_PRAAM_VI_ATTR_S **pAvsViChnAttr) {
   switch(enSubStreamType) {
@@ -977,6 +1017,7 @@ static void RKADK_RECORD_AencOutCb(AUDIO_STREAM_S stFrame,
   int duration = 0;
   RKADK_PARAM_AUDIO_CFG_S *pstAudioCfg = NULL;
   RKADK_MUXER_HANDLE_S *pstMuxer = NULL;
+  RKADK_MUXER_DATA_S stMuxerData;
 
   RKADK_CHECK_POINTER_N(pHandle);
 
@@ -992,14 +1033,38 @@ static void RKADK_RECORD_AencOutCb(AUDIO_STREAM_S stFrame,
   if (!pstMuxer->u64AudioPts)
     pstMuxer->u64AudioPts = stFrame.u64TimeStamp;
 
-  RKADK_MUXER_WriteAudioFrame(stFrame.pMbBlk, stFrame.u32Len, stFrame.u64TimeStamp, pHandle);
+  memset(&stMuxerData, 0, sizeof(stMuxerData));
+  stMuxerData.s32VencChn = -1;
+  stMuxerData.s32MuxerId = -1;
+  stMuxerData.u64Pts = stFrame.u64TimeStamp;
+  stMuxerData.u32Len = stFrame.u32Len;
+  stMuxerData.u32Seq = stFrame.u32Seq;
+  stMuxerData.pMbBlk = stFrame.pMbBlk;
+  RKADK_MUXER_WriteAudioFrame(stMuxerData, pHandle);
   pstMuxer->u64AudioPts += duration;
 }
 
 static void RKADK_RECORD_VencOutCb(RKADK_MEDIA_VENC_DATA_S stData,
                                    RKADK_VOID *pHandle) {
+  RKADK_MUXER_DATA_S stMuxerData;
+
   RKADK_CHECK_POINTER_N(pHandle);
-  RKADK_MUXER_WriteVideoFrame(stData, pHandle);
+
+  memset(&stMuxerData, 0, sizeof(stMuxerData));
+  stMuxerData.s32VencChn = stData.u32ChnId;
+  stMuxerData.s32MuxerId = stData.s32MuxerId;
+  stMuxerData.u64Pts = stData.stFrame.pstPack->u64PTS;
+  stMuxerData.u32Seq = stData.stFrame.u32Seq;
+  stMuxerData.u32Len = stData.stFrame.pstPack->u32Len;
+  stMuxerData.pMbBlk = stData.stFrame.pstPack->pMbBlk;
+
+  if ((stData.stFrame.pstPack->DataType.enH264EType == H264E_NALU_ISLICE ||
+      stData.stFrame.pstPack->DataType.enH264EType == H264E_NALU_IDRSLICE) ||
+      (stData.stFrame.pstPack->DataType.enH265EType == H265E_NALU_ISLICE ||
+      stData.stFrame.pstPack->DataType.enH265EType == H265E_NALU_IDRSLICE))
+      stMuxerData.isKeyFrame = 1;
+
+  RKADK_MUXER_WriteVideoFrame(stMuxerData, pHandle);
 }
 
 static RKADK_S32 RKADK_RECORD_VencGetData(RKADK_U32 u32CamId,
@@ -1053,7 +1118,7 @@ static int RKADK_RECORD_BindChn(RKADK_RECORD_ATTR_S *pstRecAttr, RKADK_MW_PTR pR
   }
 
   if (pstRecCfg->record_type == RKADK_REC_TYPE_NORMAL &&
-      RKADK_MUXER_EnableAudio(pstRecAttr->s32CamID)) {
+      RKADK_RECORD_EnableAudio(pstRecAttr->s32CamID)) {
     RKADK_RECORD_SetAudioChn(pstRecAttr->s32CamID, &stSrcChn, &stDestChn);
 
     // Get aenc data
@@ -1194,7 +1259,7 @@ static int RKADK_RECORD_UnBindChn(RKADK_U32 u32CamId,
   }
 
   if (pstRecorder->enRecType == RKADK_REC_TYPE_NORMAL &&
-      RKADK_MUXER_EnableAudio(u32CamId)) {
+      RKADK_RECORD_EnableAudio(u32CamId)) {
     RKADK_RECORD_SetAudioChn(u32CamId, &stSrcChn, &stDestChn);
 
     // Stop get aenc data
@@ -1316,6 +1381,7 @@ static int RKADK_RECORD_UnBindChn(RKADK_U32 u32CamId,
 }
 
 static RKADK_S32 RKADK_RECORD_SetMuxerAttr(RKADK_U32 u32CamId, bool *pbUseVpss,
+                                           RKADK_RECORD_ATTR_S *pstRecAttr,
                                            RKADK_MUXER_ATTR_S *pstMuxerAttr) {
   int ret;
   bool bEnableAudio = false;
@@ -1323,6 +1389,7 @@ static RKADK_S32 RKADK_RECORD_SetMuxerAttr(RKADK_U32 u32CamId, bool *pbUseVpss,
   RKADK_PARAM_AUDIO_CFG_S *pstAudioParam = NULL;
   RKADK_PARAM_REC_CFG_S *pstRecCfg = NULL;
   RKADK_PARAM_SENSOR_CFG_S *pstSensorCfg = NULL;
+  RKADK_PARAM_THUMB_CFG_S *ptsThumbCfg = NULL;
 
   RKADK_CHECK_CAMERAID(u32CamId, RKADK_FAILURE);
 
@@ -1338,7 +1405,13 @@ static RKADK_S32 RKADK_RECORD_SetMuxerAttr(RKADK_U32 u32CamId, bool *pbUseVpss,
     return -1;
   }
 
-  bEnableAudio = RKADK_MUXER_EnableAudio(u32CamId);
+  ptsThumbCfg = RKADK_PARAM_GetThumbCfg(u32CamId);
+  if (!ptsThumbCfg) {
+    RKADK_LOGE("RKADK_PARAM_GetThumbCfg failed");
+    return -1;
+  }
+
+  bEnableAudio = RKADK_RECORD_EnableAudio(u32CamId);
 
   pstSensorCfg = RKADK_PARAM_GetSensorCfg(u32CamId);
   if (!pstSensorCfg) {
@@ -1348,6 +1421,7 @@ static RKADK_S32 RKADK_RECORD_SetMuxerAttr(RKADK_U32 u32CamId, bool *pbUseVpss,
 
   memset(pstMuxerAttr, 0, sizeof(RKADK_MUXER_ATTR_S));
 
+  pstMuxerAttr->enMuxerType = RKADK_MUXER_TYPE_RECORD;
   pstMuxerAttr->enRecType = pstRecCfg->record_type;
   pstMuxerAttr->u32CamId = u32CamId;
   pstMuxerAttr->u32StreamCnt = pstRecCfg->file_num;
@@ -1357,12 +1431,26 @@ static RKADK_S32 RKADK_RECORD_SetMuxerAttr(RKADK_U32 u32CamId, bool *pbUseVpss,
   pstMuxerAttr->pcbRequestFileNames = GetRecordFileName;
 
   for (int i = 0; i < (int)pstMuxerAttr->u32StreamCnt; i++) {
+    if (pstRecAttr) {
+      pstMuxerAttr->astStreamAttr[i].u32GetThumbTime = pstRecAttr->u32GetThumbTime[i];
+      memcpy(&pstMuxerAttr->astStreamAttr[i].stPipAttr, &pstRecAttr->stPipAttr[i], sizeof(RKADK_PIP_ATTR_S));
+    }
+
+    if (pstRecCfg->attribute[i].post_aiisp)
+      pstMuxerAttr->bEnableAiisp = true;
+
+    if (i == 0)
+      pstMuxerAttr->astStreamAttr[i].s32ThumbVencChn = ptsThumbCfg->record_main_venc_chn;
+    else
+      pstMuxerAttr->astStreamAttr[i].s32ThumbVencChn = ptsThumbCfg->record_sub_venc_chn;
+
     ret = RK_MPI_VENC_GetChnRotation(pstRecCfg->attribute[i].venc_chn, &enRotation);
     if (ret != RK_SUCCESS)
       RKADK_LOGW("Get venc[%d] rotation failed[%x]", pstRecCfg->attribute[i].venc_chn, ret);
 
-    pstMuxerAttr->astStreamAttr[i].u32ViChn = pstRecCfg->vi_attr[i].u32ViChn;
-    pstMuxerAttr->astStreamAttr[i].u32VencChn = pstRecCfg->attribute[i].venc_chn;
+    pstMuxerAttr->astStreamAttr[i].s32MuxerId = i + (pstMuxerAttr->u32CamId * RKADK_MUXER_STREAM_MAX_CNT);
+    pstMuxerAttr->astStreamAttr[i].s32ViChn = pstRecCfg->vi_attr[i].u32ViChn;
+    pstMuxerAttr->astStreamAttr[i].s32VencChn = pstRecCfg->attribute[i].venc_chn;
     pstMuxerAttr->astStreamAttr[i].bUseVpss = pbUseVpss[i];
     pstMuxerAttr->astStreamAttr[i].enType = pstRecCfg->file_type;
     if (pstRecCfg->record_type != RKADK_REC_TYPE_NORMAL) {
@@ -1408,6 +1496,9 @@ static RKADK_S32 RKADK_RECORD_SetMuxerAttr(RKADK_U32 u32CamId, bool *pbUseVpss,
       aHTrackSrcHandle->unTrackSourceAttr.stVideoInfo.u32Height =
           pstRecCfg->attribute[i].height;
     }
+
+    aHTrackSrcHandle->unTrackSourceAttr.stVideoInfo.u32ThumbWidth = ptsThumbCfg->thumb_width;
+    aHTrackSrcHandle->unTrackSourceAttr.stVideoInfo.u32ThumbHeight = ptsThumbCfg->thumb_height;
 
     if (pstRecCfg->record_type != RKADK_REC_TYPE_NORMAL || !bEnableAudio)
       continue;
@@ -1592,7 +1683,7 @@ static RKADK_S32 RKADK_RECORD_ResetVideo(RKADK_U32 u32CamId,
   for (index = 0; index < pstRecCfg->file_num; index++)
     bUseVpss[index] = RKADK_MUXER_IsUseVpss(pRecorder, pstRecCfg->attribute[index].venc_chn);
 
-  ret = RKADK_RECORD_SetMuxerAttr(u32CamId, bUseVpss, &stMuxerAttr);
+  ret = RKADK_RECORD_SetMuxerAttr(u32CamId, bUseVpss, NULL, &stMuxerAttr);
   if (ret) {
     RKADK_LOGE("RKADK_RECORD_SetMuxerAttr failed");
     return -1;
@@ -1657,8 +1748,8 @@ static RKADK_S32 RKADK_RECORD_ResetVideo(RKADK_U32 u32CamId,
     } else {
       ret = RK_MPI_SYS_UnBind(&stSrcChn, &stRecVencChn);
       if (ret != RK_SUCCESS) {
-        RKADK_LOGE("Camid: %d Record index[%d] Src[%d] UnBind VENC [%d]failed: %x",
-                    u32CamId, index, stSrcChn.s32ChnId,stRecVencChn.s32ChnId, ret);
+        RKADK_LOGE("Camid: %d Record index[%d] Src[%d] UnBind VENC [%d] failed: %x",
+                    u32CamId, index, stSrcChn.s32ChnId, stRecVencChn.s32ChnId, ret);
         return -1;
       }
 
@@ -1688,7 +1779,7 @@ static RKADK_S32 RKADK_RECORD_ResetVideo(RKADK_U32 u32CamId,
       }
     }
 
-    ret = RKADK_MUXER_ResetParam(stRecVencChn.s32ChnId, pRecorder, &stMuxerAttr, index);
+    ret = RKADK_MUXER_Single_ResetParam(stRecVencChn.s32ChnId, pRecorder, &stMuxerAttr, index);
     if (ret) {
       RKADK_LOGE("RKADK_MUXER_Change(%d) failed", stRecVencChn.s32ChnId);
       return -1;
@@ -1697,7 +1788,7 @@ static RKADK_S32 RKADK_RECORD_ResetVideo(RKADK_U32 u32CamId,
     if (bReset) {
       ret = RK_MPI_SYS_Bind(&stSrcChn, &stRecVencChn);
       if(ret != RK_SUCCESS) {
-        RKADK_LOGE("Record index[%d] VI Bind VENC [%d, %d] failed[%x]",
+        RKADK_LOGE("Record index[%d] VI[%d] Bind VENC [%d] failed[%x]",
                     index, stSrcChn.s32ChnId, stRecVencChn.s32ChnId, ret);
         return -1;
       }
@@ -1728,7 +1819,7 @@ static RKADK_S32 RKADK_RECORD_ResetAudio(RKADK_PARAM_REC_CFG_S *pstRecCfg,
               pstRecorder->u32CamId, pstRecCfg->record_type);
 
   if (pstRecCfg->record_type != RKADK_REC_TYPE_NORMAL &&
-      RKADK_MUXER_EnableAudio(pstRecorder->u32CamId)) {
+      RKADK_RECORD_EnableAudio(pstRecorder->u32CamId)) {
     RKADK_RECORD_SetAudioChn(pstRecorder->u32CamId, &stSrcChn, &stDestChn);
 
     // Stop get aenc data
@@ -1745,7 +1836,7 @@ static RKADK_S32 RKADK_RECORD_ResetAudio(RKADK_PARAM_REC_CFG_S *pstRecCfg,
 
     RKADK_RECORD_DestoryAudioChn(pstRecorder->u32CamId);
   } else if (pstRecCfg->record_type == RKADK_REC_TYPE_NORMAL &&
-             RKADK_MUXER_EnableAudio(pstRecorder->u32CamId)){
+             RKADK_RECORD_EnableAudio(pstRecorder->u32CamId)){
     if (RKADK_RECORD_CreateAudioChn(pstRecorder->u32CamId)) {
       RKADK_LOGE("RKADK_RECORD_CreateAudioChn failed");
       return -1;
@@ -1805,7 +1896,7 @@ RKADK_S32 RKADK_RECORD_Create(RKADK_RECORD_ATTR_S *pstRecAttr,
   if (RKADK_RECORD_CreateVideoChn(pstRecAttr, bUseVpss, u32VpssBufCnt))
     return -1;
 
-  bEnableAudio = RKADK_MUXER_EnableAudio(pstRecAttr->s32CamID);
+  bEnableAudio = RKADK_RECORD_EnableAudio(pstRecAttr->s32CamID);
   if (pstRecCfg->record_type == RKADK_REC_TYPE_NORMAL && bEnableAudio) {
     if (RKADK_RECORD_CreateAudioChn(pstRecAttr->s32CamID)) {
       RKADK_RECORD_DestoryVideoChn(pstRecAttr->s32CamID, bUseVpss, NULL, pstRecAttr->stPipAttr);
@@ -1816,7 +1907,7 @@ RKADK_S32 RKADK_RECORD_Create(RKADK_RECORD_ATTR_S *pstRecAttr,
   g_pfnRequestFileNames[pstRecAttr->s32CamID] = pstRecAttr->pfnRequestFileNames;
 
   RKADK_MUXER_ATTR_S stMuxerAttr;
-  ret = RKADK_RECORD_SetMuxerAttr(pstRecAttr->s32CamID, bUseVpss, &stMuxerAttr);
+  ret = RKADK_RECORD_SetMuxerAttr(pstRecAttr->s32CamID, bUseVpss, pstRecAttr, &stMuxerAttr);
   if (ret) {
     RKADK_LOGE("RKADK_RECORD_SetMuxerAttr failed");
     goto failed;
@@ -1826,8 +1917,6 @@ RKADK_S32 RKADK_RECORD_Create(RKADK_RECORD_ATTR_S *pstRecAttr,
   stMuxerAttr.pfnPtsCallback = pstRecAttr->pfnPtsCallback;
   stMuxerAttr.pfnMountSdcard = pstRecAttr->pfnMountSdcard;
   memcpy(&stMuxerAttr.stAovAttr, &pstRecAttr->stAovAttr, sizeof(RKADK_AOV_ATTR_S));
-  memcpy(stMuxerAttr.stPipAttr, pstRecAttr->stPipAttr, sizeof(RKADK_PIP_ATTR_S) * RECORD_FILE_NUM_MAX);
-  memcpy(stMuxerAttr.u32GetThumbTime, pstRecAttr->u32GetThumbTime, sizeof(RKADK_U32) * RECORD_FILE_NUM_MAX);
 
   if (RKADK_MUXER_Create(&stMuxerAttr, ppRecorder))
     goto failed;
@@ -1905,7 +1994,7 @@ RKADK_S32 RKADK_RECORD_Destroy(RKADK_MW_PTR pRecorder) {
   }
 
   if (stRecorder->enRecType == RKADK_REC_TYPE_NORMAL &&
-      RKADK_MUXER_EnableAudio(u32CamId)) {
+      RKADK_RECORD_EnableAudio(u32CamId)) {
     ret = RKADK_RECORD_DestoryAudioChn(u32CamId);
     if (ret) {
       RKADK_LOGE("RKADK_RECORD_DestoryAudioChn failed, ret = %d", ret);
@@ -1920,7 +2009,7 @@ RKADK_S32 RKADK_RECORD_Destroy(RKADK_MW_PTR pRecorder) {
   }
 
   g_pfnRequestFileNames[u32CamId] = NULL;
-  RKADK_LOGI("Destory Record[%d, %d] End...", u32CamId, stRecorder->enRecType);
+  RKADK_LOGI("Destory Record[%d] End...", u32CamId);
   return 0;
 }
 
@@ -1933,21 +2022,45 @@ RKADK_S32 RKADK_RECORD_Stop(RKADK_MW_PTR pRecorder) {
 }
 
 RKADK_S32 RKADK_RECORD_Single_Start(RKADK_MW_PTR pRecorder, RKADK_STREAM_TYPE_E enStrmType) {
+  int s32VencChn = -1;
+  RKADK_MUXER_HANDLE_S *pstMuxer = NULL;
+
+  RKADK_CHECK_POINTER(pRecorder, RKADK_FAILURE);
+  pstMuxer = (RKADK_MUXER_HANDLE_S *)pRecorder;
+
   if (enStrmType != RKADK_STREAM_TYPE_VIDEO_MAIN && enStrmType != RKADK_STREAM_TYPE_VIDEO_SUB) {
     RKADK_LOGE("Invalid stream type[%d]", enStrmType);
     return -1;
   }
 
-  return RKADK_MUXER_Single_Start(pRecorder, enStrmType);
+  s32VencChn = RKADK_PARAM_GetVencChnId(pstMuxer->u32CamId, enStrmType);
+  if (s32VencChn == -1) {
+    RKADK_LOGE("Not find venc channel");
+    return -1;
+  }
+
+  return RKADK_MUXER_Single_Start(pRecorder, -1, s32VencChn);
 }
 
 RKADK_S32 RKADK_RECORD_Single_Stop(RKADK_MW_PTR pRecorder, RKADK_STREAM_TYPE_E enStrmType) {
+  int s32VencChn = -1;
+  RKADK_MUXER_HANDLE_S *pstMuxer = NULL;
+
+  RKADK_CHECK_POINTER(pRecorder, RKADK_FAILURE);
+  pstMuxer = (RKADK_MUXER_HANDLE_S *)pRecorder;
+
   if (enStrmType != RKADK_STREAM_TYPE_VIDEO_MAIN && enStrmType != RKADK_STREAM_TYPE_VIDEO_SUB) {
     RKADK_LOGE("Invalid stream type[%d]", enStrmType);
     return -1;
   }
 
-  return RKADK_MUXER_Single_Stop(pRecorder, enStrmType);
+  s32VencChn = RKADK_PARAM_GetVencChnId(pstMuxer->u32CamId, enStrmType);
+  if (s32VencChn == -1) {
+    RKADK_LOGE("Not find venc channel");
+    return -1;
+  }
+
+  return RKADK_MUXER_Single_Stop(pRecorder, -1, s32VencChn);
 }
 
 static int RKADK_RECORD_ResetCheck(RKADK_U32 u32CamId,
@@ -2034,7 +2147,9 @@ RKADK_S32 RKADK_RECORD_Reset(RKADK_MW_PTR *pRecorder) {
   RKADK_PARAM_SENSOR_CFG_S *pstSensorCfg = NULL;
   RKADK_PARAM_REC_CFG_S *pstRecCfg = NULL;
   RKADK_MUXER_HANDLE_S *pstRecorder = NULL;
+#ifdef ENABLE_AOV
   RKADK_MUXER_REC_TYPE_E enPreRecType;
+#endif
 
   RKADK_CHECK_POINTER(*pRecorder, RKADK_FAILURE);
   pstRecorder = (RKADK_MUXER_HANDLE_S *)*pRecorder;
@@ -2045,7 +2160,9 @@ RKADK_S32 RKADK_RECORD_Reset(RKADK_MW_PTR *pRecorder) {
 
   RKADK_LOGI("Record[%d] reset start...", pstRecorder->u32CamId);
 
+#ifdef ENABLE_AOV
   enPreRecType = pstRecorder->enRecType;
+#endif
   u32CamId = pstRecorder->u32CamId;
   RKADK_CHECK_CAMERAID(u32CamId, RKADK_FAILURE);
 
@@ -2290,27 +2407,11 @@ RKADK_S32 RKADK_RECORD_SetPipAttr(RKADK_MW_PTR pRecorder, RKADK_PIP_ATTR_S *pstP
 }
 
 RKADK_S32 RKADK_RECORD_FileCacheInit(FILE_CACHE_ARG *pstFileCacheAttr) {
-#ifdef FILE_CACHE
-  int ret = 0;
-
-  RKADK_CHECK_POINTER(pstFileCacheAttr, RKADK_FAILURE);
-  ret = file_cache_init(pstFileCacheAttr);
-  RKADK_MUXER_FileCacheInit();
-  RKADK_MUXER_FsCacheNotify();
-  return ret;
-#else
-  RKADK_LOGE("Not define FILE_CACHE");
-  return -1;
-#endif
+  return RKADK_MUXER_FileCacheInit(pstFileCacheAttr);
 }
 
 RKADK_S32 RKADK_RECORD_FileCacheDeInit() {
-#ifdef FILE_CACHE
-  return file_cache_deinit();
-#else
-  RKADK_LOGE("Not define FILE_CACHE");
-  return -1;
-#endif
+  return RKADK_MUXER_FileCacheDeInit();
 }
 
 void RKADK_RECORD_FileCacheSetMode(RKADK_REC_TYPE_E enRecType) {

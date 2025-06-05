@@ -29,6 +29,12 @@ extern "C" {
 #include "rkadk_aov.h"
 #include "rkadk_media_comm.h"
 
+#ifndef OS_RTT
+#include "file_common.h"
+#else
+#include "../../common_algorithm/misc/include/file_common.h"
+#endif
+
 #define RKADK_MUXER_FILE_NAME_LEN RKADK_MAX_FILE_PATH_LEN
 #define RKADK_MUXER_STREAM_MAX_CNT RECORD_FILE_NUM_MAX
 #define RKADK_MUXER_TRACK_MAX_CNT 2 /* a video track and a audio track */
@@ -45,8 +51,16 @@ typedef enum {
   RKADK_MUXER_EVENT_ERR_WRITE_FILE_FAIL,
   RKADK_MUXER_EVENT_FILE_WRITING_SLOW,
   RKADK_MUXER_EVENT_ERR_CARD_NONEXIST,
+  RKADK_MUXER_EVENT_REQUEST_THUMB,
+  RKADK_MUXER_EVENT_BUILD_IN_THUMB,
   RKADK_MUXER_EVENT_BUTT
 } RKADK_MUXER_EVENT_E;
+
+typedef struct {
+  RKADK_S32 s32MuxerId;
+  unsigned char* pBuf;
+  RKADK_U32 u32Len;
+} RKADK_MUXER_THUMB_INFO_S;
 
 typedef struct {
   RKADK_CHAR asFileName[RKADK_MUXER_FILE_NAME_LEN];
@@ -59,15 +73,22 @@ typedef struct {
 } RKADK_MUXER_ERROR_EVENT_INFO_S;
 
 typedef struct {
+  RKADK_S32 s32MuxerId;
+  RKADK_CHAR asFileName[RKADK_MUXER_FILE_NAME_LEN];
+} RKADK_MUXER_THUMB_EVENT_INFO_S;
+
+typedef struct {
   RKADK_MUXER_EVENT_E enEvent;
   union {
     RKADK_MUXER_FILE_EVENT_INFO_S stFileInfo;
     RKADK_MUXER_ERROR_EVENT_INFO_S stErrorInfo;
+    RKADK_MUXER_THUMB_EVENT_INFO_S stThumbInfo;
   } unEventInfo;
 } RKADK_MUXER_EVENT_INFO_S;
 
 typedef struct {
   RKADK_U32 u32CamId;
+  RKADK_S32 s32MuxerId;
   RKADK_U32 u32ChnId;
   RKADK_U64 u64PTS;
   RKADK_U32 u32Seq;
@@ -86,7 +107,7 @@ typedef int (*RKADK_MUXER_REQUEST_FILE_NAME_CB)(RKADK_VOID *pHandle, RKADK_CHAR 
                                           RKADK_U32 u32MuxerId);
 
 /* cell release buf callback */
-typedef int (*RKADK_MUXER_CELL_CALLBACK)(void *pMbBlk);
+typedef int (*RKADK_MUXER_RELEASE_CALLBACK)(void *pMbBlk);
 
 /* muxer manual split type enum */
 typedef enum {
@@ -123,6 +144,8 @@ typedef struct {
   RKADK_U32 u32Gop;
   RKADK_U16 u16Profile;
   RKADK_U16 u16Level;
+  RKADK_U32 u32ThumbWidth;
+  RKADK_U32 u32ThumbHeight;
 } RKADK_TRACK_VIDEO_SOURCE_INFO_S;
 
 typedef struct {
@@ -142,12 +165,28 @@ typedef struct {
   } unTrackSourceAttr;
 } RKADK_MUXER_TRACK_SOURCE_S;
 
+typedef struct {
+  RKADK_BOOL bEnablePip;                      /* enable picture-in-picture */
+  RKADK_U32 u32AvsGrpId;                      /* avs group id [0, AVS_MAX_GRP_NUM)] */
+  RKADK_U32 u32AvsBufCnt;                     /* default 2, min value 2 */
+  RKADK_U32 u32SubCamId;                      /* subwindow camera id */
+  RKADK_STREAM_TYPE_E enSubStreamType;        /* subwindow stream type */
+  RKADK_RECT_S stSubRect;                     /* The subwindow is based on the display area of the main window */
+} RKADK_PIP_ATTR_S;
+
 /* muxer stream attribute */
 typedef struct {
-  RKADK_U32 u32ViChn;
-  RKADK_U32 u32VencChn;
+  RKADK_S32 s32MuxerId;
+  /* If it is a third-party stream that is not Rockit(such as a network stream),
+    * s32ViChn/s32VencChn must set to -1.
+  */
+  RKADK_S32 s32ViChn;
+  RKADK_S32 s32VencChn;
+  RKADK_S32 s32ThumbVencChn;
   bool bUseVpss;
   RKADK_U32 u32TimeLenSec; /* record time */
+  RKADK_PIP_ATTR_S stPipAttr;
+  RKADK_U32 u32GetThumbTime;
   RKADK_U32 u32TrackCnt;   /* track cnt*/
   RKADK_MUXER_TRACK_SOURCE_S
   aHTrackSrcHandle[RKADK_MUXER_TRACK_MAX_CNT]; /* array of track source cnt */
@@ -188,25 +227,21 @@ typedef void (*RKADK_ISP_WAKE_UP_RESUME_FN)(RKADK_U32 u32CamId);
 typedef int (*RKADK_ISP_SET_FRAME_RATE_FN)(RKADK_U32 u32CamId, unsigned int uFps);
 typedef int (*RKADK_MOUMNT_SDCARD_FN)(void);
 
-
 typedef struct {
   RKADK_ISP_WAKE_UP_PAUSE_FN pfnSingleFrame;
   RKADK_ISP_WAKE_UP_RESUME_FN pfnMultiFrame;
 } RKADK_AOV_ATTR_S;
 
-typedef struct {
-  RKADK_BOOL bEnablePip;                      /* enable picture-in-picture */
-  RKADK_U32 u32AvsGrpId;                      /* avs group id [0, AVS_MAX_GRP_NUM)] */
-  RKADK_U32 u32AvsBufCnt;                     /* default 2, min value 2 */
-  RKADK_U32 u32SubCamId;                      /* subwindow camera id */
-  RKADK_STREAM_TYPE_E enSubStreamType;        /* subwindow stream type */
-  RKADK_RECT_S stSubRect;                     /* The subwindow is based on the display area of the main window */
-} RKADK_PIP_ATTR_S;
+typedef enum {
+  RKADK_MUXER_TYPE_RECORD = 0,
+  RKADK_MUXER_TYPE_THIRD_STREAM,
+} RKADK_MUXER_TYPE_E;
 
 /* muxer attribute param */
 typedef struct {
   RKADK_U32 u32CamId;
   RKADK_MUXER_REC_TYPE_E enRecType;
+  RKADK_MUXER_TYPE_E enMuxerType;
   RKADK_U32 u32StreamCnt; /* stream cnt */
   RKADK_U32 u32FragKeyFrame;
   RKADK_MUXER_STREAM_ATTR_S
@@ -217,8 +252,7 @@ typedef struct {
   RKADK_MUXER_PTS_CALLBACK_FN pfnPtsCallback;
   RKADK_AOV_ATTR_S stAovAttr;
   RKADK_MOUMNT_SDCARD_FN pfnMountSdcard;
-  RKADK_PIP_ATTR_S stPipAttr[RECORD_FILE_NUM_MAX];
-  RKADK_U32 u32GetThumbTime[RECORD_FILE_NUM_MAX];
+  bool bEnableAiisp;
 } RKADK_MUXER_ATTR_S;
 
 typedef enum {
@@ -227,8 +261,19 @@ typedef enum {
 } RKADK_ISP_FRAME_MODE;
 
 typedef struct {
+  RKADK_S32 s32MuxerId;
+  RKADK_S32 s32VencChn;
+  int isKeyFrame;
+  RKADK_U64 u64Pts;
+  RKADK_U32 u32Seq;
+  RKADK_U32 u32Len;
+  MB_BLK pMbBlk;
+} RKADK_MUXER_DATA_S;
+
+typedef struct {
   RKADK_U32 u32CamId;
   RKADK_MUXER_REC_TYPE_E enRecType;
+  RKADK_MUXER_TYPE_E enMuxerType;
   RKADK_U32 u32StreamCnt;
   RKADK_MW_PTR pMuxerHandle[RKADK_MUXER_STREAM_MAX_CNT];
   RKADK_U64 u64AudioPts;
@@ -239,6 +284,7 @@ typedef struct {
   RKADK_MUXER_PTS_CALLBACK_FN pfnPtsCallback;
   RKADK_MOUMNT_SDCARD_FN pfnMountSdcard;
   RKADK_PIP_ATTR_S stPipAttr[RECORD_FILE_NUM_MAX];
+  bool bEnableAiisp;
 } RKADK_MUXER_HANDLE_S;
 
 /**
@@ -287,7 +333,7 @@ RKADK_S32 RKADK_MUXER_Stop(RKADK_MW_PTR pHandle);
  * @return 0 success
  * @return -1 failure
  */
-RKADK_S32 RKADK_MUXER_Single_Start(RKADK_MW_PTR pHandle, RKADK_STREAM_TYPE_E enStrmType);
+RKADK_S32 RKADK_MUXER_Single_Start(RKADK_MW_PTR pHandle, int s32MuxerId, int s32VencChn);
 
 /**
  * @brief stop muxer
@@ -296,7 +342,7 @@ RKADK_S32 RKADK_MUXER_Single_Start(RKADK_MW_PTR pHandle, RKADK_STREAM_TYPE_E enS
  * @return 0 success
  * @return others failure
  */
-RKADK_S32 RKADK_MUXER_Single_Stop(RKADK_MW_PTR pHandle, RKADK_STREAM_TYPE_E enStrmType);
+RKADK_S32 RKADK_MUXER_Single_Stop(RKADK_MW_PTR pHandle, int s32MuxerId, int s32VencChn);
 
 /**
  * @brief set muxer framerate
@@ -320,38 +366,36 @@ RKADK_S32 RKADK_MUXER_ManualSplit(RKADK_MW_PTR pHandle,
                                 RKADK_MUXER_MANUAL_SPLIT_ATTR_S *pstSplitAttr);
 
 /**
- * @brief whether to enable audio
- */
-bool RKADK_MUXER_EnableAudio(RKADK_S32 s32CamId);
-
-/**
  * @brief write video frame
  */
-int RKADK_MUXER_WriteVideoFrame(RKADK_MEDIA_VENC_DATA_S stData, void *handle);
+int RKADK_MUXER_WriteVideoFrame(RKADK_MUXER_DATA_S stData, void *handle);
 
 /**
  * @brief write audio frame
  */
-int RKADK_MUXER_WriteAudioFrame(void *pMbBlk, RKADK_U32 size, int64_t pts, void *handle);
+int RKADK_MUXER_WriteAudioFrame(RKADK_MUXER_DATA_S stData, void *handle);
 
-RKADK_S32 RKADK_MUXER_ResetParam(RKADK_U32 chnId, RKADK_MW_PTR pHandle,
+RKADK_S32 RKADK_MUXER_BuildInThumb(RKADK_MW_PTR pHandle, RKADK_MUXER_THUMB_INFO_S stThumbInfo);
+
+RKADK_S32 RKADK_MUXER_ResetParam(RKADK_MUXER_ATTR_S *pstMuxerAttr, RKADK_MW_PTR pHandle);
+
+RKADK_S32 RKADK_MUXER_Single_ResetParam(RKADK_U32 chnId, RKADK_MW_PTR pHandle,
                               RKADK_MUXER_ATTR_S *pstMuxerAttr, int index);
 
 RKADK_S32 RKADK_MUXER_Reset(RKADK_MW_PTR pHandle);
 
 void RKADK_MUXER_SetResetState(RKADK_MW_PTR pHandle, bool state);
 
-int RKADK_MUXER_GetViChn(RKADK_MW_PTR pHandle, RKADK_U32 u32VencChn);
+int RKADK_MUXER_GetViChn(RKADK_MW_PTR pHandle, RKADK_S32 s32VencChn);
 
-bool RKADK_MUXER_IsUseVpss(RKADK_MW_PTR pHandle, RKADK_U32 u32VencChn);
+bool RKADK_MUXER_IsUseVpss(RKADK_MW_PTR pHandle, RKADK_S32 s32VencChn);
 
 RKADK_S32 RKADK_MUXER_UpdateRes(RKADK_MW_PTR pHandle, RKADK_U32 chnId,
                               RKADK_U32 u32Wdith, RKADK_U32 u32Hieght);
 
-#ifdef FILE_CACHE
 void RKADK_MUXER_FsCacheNotify();
-void RKADK_MUXER_FileCacheInit();
-#endif
+int RKADK_MUXER_FileCacheInit(FILE_CACHE_ARG *pstFileCacheAttr);
+RKADK_S32 RKADK_MUXER_FileCacheDeInit();
 
 #ifdef __cplusplus
 }
