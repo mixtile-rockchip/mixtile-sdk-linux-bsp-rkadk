@@ -199,6 +199,11 @@ typedef struct tagRKADK_PARAM_VENC_PARAM_S {
 
   bool full_range;
   bool scaling_list;
+
+  RKADK_S32 flt_str_i;  /* RW; Range:[0,3] */
+  RKADK_S32 flt_str_p;  /* RW; Range:[0,3] */
+  char aq_step_i[RKADK_BUFFER_LEN];
+  char aq_step_p[RKADK_BUFFER_LEN];
 } RKADK_PARAM_VENC_PARAM_S;
 
 typedef struct tagRKADK_PARAM_VENC_ATTR_S {

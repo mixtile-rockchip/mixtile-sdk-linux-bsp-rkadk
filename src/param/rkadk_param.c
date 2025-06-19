@@ -1220,6 +1220,14 @@ static void RKADK_PARAM_Dump() {
              pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.full_range);
       printf("\t\tsensor[%d] stRecCfg[%d] scaling_list: %d\n", i, j,
              pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.scaling_list);
+      printf("\t\tsensor[%d] stRecCfg[%d] flt_str_i: %d\n", i, j,
+             pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.flt_str_i);
+      printf("\t\tsensor[%d] stRecCfg[%d] flt_str_p: %d\n", i, j,
+             pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.flt_str_p);
+      printf("\t\tsensor[%d] stRecCfg[%d] aq_step_i: %s\n", i, j,
+             pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.aq_step_i);
+      printf("\t\tsensor[%d] stRecCfg[%d] aq_step_p: %s\n", i, j,
+             pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.aq_step_p);
     }
 
     printf("\tPhoto Config\n");
@@ -1316,6 +1324,14 @@ static void RKADK_PARAM_Dump() {
            pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.full_range);
     printf("\t\tsensor[%d] stStreamCfg scaling_list: %d\n", i,
            pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.scaling_list);
+    printf("\t\tsensor[%d] stStreamCfg flt_str_i: %d\n", i,
+            pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.flt_str_i);
+    printf("\t\tsensor[%d] stStreamCfg flt_str_p: %d\n", i,
+            pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.flt_str_p);
+    printf("\t\tsensor[%d] stStreamCfg aq_step_i: %s\n", i,
+            pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.aq_step_i);
+    printf("\t\tsensor[%d] stStreamCfg aq_step_p: %s\n", i,
+            pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.aq_step_p);
 
     printf("\tLive Config\n");
     printf("\t\tsensor[%d] stLiveCfg width: %d\n", i,
@@ -1376,6 +1392,14 @@ static void RKADK_PARAM_Dump() {
            pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.full_range);
     printf("\t\tsensor[%d] stLiveCfg scaling_list: %d\n", i,
            pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.scaling_list);
+    printf("\t\tsensor[%d] stLiveCfg flt_str_i: %d\n", i,
+            pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.flt_str_i);
+    printf("\t\tsensor[%d] stLiveCfg flt_str_p: %d\n", i,
+            pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.flt_str_p);
+    printf("\t\tsensor[%d] stLiveCfg aq_step_i: %s\n", i,
+            pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.aq_step_i);
+    printf("\t\tsensor[%d] stLiveCfg aq_step_p: %s\n", i,
+            pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.aq_step_p);
 
     printf("\tDisplay Config\n");
     printf("\t\tsensor[%d] stDispCfg x: %d\n", i,
@@ -2625,6 +2649,23 @@ static void RKADK_PARAM_SetVolume() {
   RKADK_PARAM_SetSpeakerVolume(pstCommCfg->speaker_volume);
 }
 
+static void RKADK_PARAM_Strtok(char *input, RKADK_S32 *s32Output,
+                               RKADK_S32 u32OutputLen, const char *delim) {
+  char *p;
+
+  for (int i = 0; i < u32OutputLen; i++) {
+    if (!i)
+      p = strtok(input, delim);
+    else
+      p = strtok(NULL, delim);
+
+    if (!p)
+      break;
+
+    s32Output[i] = atoi(p);
+  }
+}
+
 VENC_RC_MODE_E RKADK_PARAM_GetRcMode(char *rcMode,
                                      RKADK_CODEC_TYPE_E enCodecType) {
   VENC_RC_MODE_E enRcMode = VENC_RC_MODE_BUTT;
@@ -2670,6 +2711,7 @@ static RKADK_S32 RKADK_PARAM_SetRcParam(RKADK_PARAM_VENC_ATTR_S stVencAttr) {
   RKADK_S32 u32FrmMinIQp, u32FrmMaxIQp;
   RKADK_S32 u32MinIQp, u32MaxIQp;
   VENC_RC_PARAM_S stRcParam;
+  VENC_RC_PARAM2_S stRcParam2;
 
   ret = RK_MPI_VENC_GetRcParam(stVencAttr.venc_chn, &stRcParam);
   if (ret) {
@@ -2748,39 +2790,88 @@ static RKADK_S32 RKADK_PARAM_SetRcParam(RKADK_PARAM_VENC_ATTR_S stVencAttr) {
     bSetRcParam = true;
   }
 
-  if (!bSetRcParam)
-    return 0;
+  if (bSetRcParam) {
+    switch (stVencAttr.codec_type) {
+    case RKADK_CODEC_TYPE_H264:
+      stRcParam.stParamH264.u32StepQp = u32StepQp;
+      stRcParam.stParamH264.u32MaxQp = u32MaxQp;
+      stRcParam.stParamH264.u32MinQp = u32MinQp;
+      stRcParam.stParamH264.u32FrmMinQp = u32FrmMinQp;
+      stRcParam.stParamH264.u32FrmMaxQp = u32FrmMaxQp;
+      stRcParam.stParamH264.u32FrmMinIQp = u32FrmMinIQp;
+      stRcParam.stParamH264.u32FrmMaxIQp = u32FrmMaxIQp;
+      stRcParam.stParamH264.u32MinIQp = u32MinIQp;
+      break;
+    case RKADK_CODEC_TYPE_H265:
+      stRcParam.stParamH265.u32StepQp = u32StepQp;
+      stRcParam.stParamH265.u32MaxQp = u32MaxQp;
+      stRcParam.stParamH265.u32MinQp = u32MinQp;
+      stRcParam.stParamH265.u32FrmMinQp = u32FrmMinQp;
+      stRcParam.stParamH265.u32FrmMaxQp = u32FrmMaxQp;
+      stRcParam.stParamH265.u32FrmMinIQp = u32FrmMinIQp;
+      stRcParam.stParamH265.u32FrmMaxIQp = u32FrmMaxIQp;
+      stRcParam.stParamH265.u32MinIQp = u32MinIQp;
+      break;
+    default:
+      RKADK_LOGE("Nonsupport codec type: %d", stVencAttr.codec_type);
+      return -1;
+    }
 
-  switch (stVencAttr.codec_type) {
-  case RKADK_CODEC_TYPE_H264:
-    stRcParam.stParamH264.u32StepQp = u32StepQp;
-    stRcParam.stParamH264.u32MaxQp = u32MaxQp;
-    stRcParam.stParamH264.u32MinQp = u32MinQp;
-    stRcParam.stParamH264.u32FrmMinQp = u32FrmMinQp;
-    stRcParam.stParamH264.u32FrmMaxQp = u32FrmMaxQp;
-    stRcParam.stParamH264.u32FrmMinIQp = u32FrmMinIQp;
-    stRcParam.stParamH264.u32FrmMaxIQp = u32FrmMaxIQp;
-    stRcParam.stParamH264.u32MinIQp = u32MinIQp;
-    break;
-  case RKADK_CODEC_TYPE_H265:
-    stRcParam.stParamH265.u32StepQp = u32StepQp;
-    stRcParam.stParamH265.u32MaxQp = u32MaxQp;
-    stRcParam.stParamH265.u32MinQp = u32MinQp;
-    stRcParam.stParamH265.u32FrmMinQp = u32FrmMinQp;
-    stRcParam.stParamH265.u32FrmMaxQp = u32FrmMaxQp;
-    stRcParam.stParamH265.u32FrmMinIQp = u32FrmMinIQp;
-    stRcParam.stParamH265.u32FrmMaxIQp = u32FrmMaxIQp;
-    stRcParam.stParamH265.u32MinIQp = u32MinIQp;
-    break;
-  default:
-    RKADK_LOGE("Nonsupport codec type: %d", stVencAttr.codec_type);
-    return -1;
+    ret = RK_MPI_VENC_SetRcParam(stVencAttr.venc_chn, &stRcParam);
+    if (ret) {
+      RKADK_LOGE("venc_chn[%d] SetRcParam failed[%d]", stVencAttr.venc_chn, ret);
+      return -1;
+    }
   }
 
-  ret = RK_MPI_VENC_SetRcParam(stVencAttr.venc_chn, &stRcParam);
-  if (ret) {
-    RKADK_LOGE("venc_chn[%d] SetRcParam failed[%d]", stVencAttr.venc_chn, ret);
-    return -1;
+  // set rc param2
+  if (strcmp(stVencAttr.venc_param.aq_step_i, "NONE") || strcmp(stVencAttr.venc_param.aq_step_p, "NONE")) {
+    memset(&stRcParam2, 0, sizeof(VENC_RC_PARAM2_S));
+    ret = RK_MPI_VENC_GetRcParam2(stVencAttr.venc_chn, &stRcParam2);
+    if (ret) {
+      RKADK_LOGE("venc_chn[%d] GetRcParam2 failed[%d]", stVencAttr.venc_chn, ret);
+      return -1;
+    }
+
+    if (strcmp(stVencAttr.venc_param.aq_step_i, "NONE"))
+      RKADK_PARAM_Strtok(stVencAttr.venc_param.aq_step_i, stRcParam2.s32AqStepI, 17, ",");
+
+    if (strcmp(stVencAttr.venc_param.aq_step_p, "NONE"))
+      RKADK_PARAM_Strtok(stVencAttr.venc_param.aq_step_p, stRcParam2.s32AqStepP, 17, ",");
+
+    ret = RK_MPI_VENC_SetRcParam2(stVencAttr.venc_chn, &stRcParam2);
+    if (ret) {
+      RKADK_LOGE("venc_chn[%d] SetRcParam2 failed[%d]", stVencAttr.venc_chn, ret);
+      return -1;
+    }
+  }
+
+  return 0;
+}
+
+static RKADK_S32 RKADK_PARAM_SetVencFilter(RKADK_PARAM_VENC_ATTR_S stVencAttr) {
+  int ret = 0;
+  VENC_FILTER_S stFilter;
+
+  if (stVencAttr.venc_param.flt_str_i != -1 || stVencAttr.venc_param.flt_str_p != -1) {
+    memset(&stFilter, 0, sizeof(VENC_FILTER_S));
+    ret = RK_MPI_VENC_GetFilter(stVencAttr.venc_chn, &stFilter);
+    if (ret) {
+      RKADK_LOGE("venc_chn[%d] GetFilter failed[%d]", stVencAttr.venc_chn, ret);
+      return -1;
+    }
+
+    if (stVencAttr.venc_param.flt_str_i >= 0 && stVencAttr.venc_param.flt_str_i <= 3)
+      stFilter.u32StrengthI = stVencAttr.venc_param.flt_str_i;
+
+    if (stVencAttr.venc_param.flt_str_p >= 0 && stVencAttr.venc_param.flt_str_p <= 3)
+      stFilter.u32StrengthP = stVencAttr.venc_param.flt_str_p;
+
+    ret = RK_MPI_VENC_SetFilter(stVencAttr.venc_chn, &stFilter);
+    if (ret) {
+      RKADK_LOGE("venc_chn[%d] SetFilter failed[%d]", stVencAttr.venc_chn, ret);
+      return -1;
+    }
   }
 
   return 0;
@@ -2891,23 +2982,6 @@ static RKADK_S32 RKADK_PARAM_SetVencVui(RKADK_PARAM_VENC_ATTR_S stVencAttr) {
   return 0;
 }
 
-static void RKADK_PARAM_Strtok(char *input, RKADK_S32 *s32Output,
-                               RKADK_S32 u32OutputLen, const char *delim) {
-  char *p;
-
-  for (int i = 0; i < u32OutputLen; i++) {
-    if (!i)
-      p = strtok(input, delim);
-    else
-      p = strtok(NULL, delim);
-
-    if (!p)
-      break;
-
-    s32Output[i] = atoi(p);
-  }
-}
-
 static RKADK_S32 RKADK_PARAM_SetVencHierarchicalQp(RKADK_PARAM_VENC_ATTR_S stVencAttr) {
   int ret = 0;
   VENC_HIERARCHICAL_QP_S stHierarchicalQp;
@@ -2947,6 +3021,7 @@ RKADK_S32 RKADK_PARAM_SetVAdvancedParam(RKADK_PARAM_VENC_ATTR_S stVencAttr) {
   ret |= RKADK_PARAM_SetVencTrans(stVencAttr);
   ret |= RKADK_PARAM_SetVencVui(stVencAttr);
   ret |= RKADK_PARAM_SetVencHierarchicalQp(stVencAttr);
+  ret |= RKADK_PARAM_SetVencFilter(stVencAttr);
 
   return ret;
 }

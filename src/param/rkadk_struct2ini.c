@@ -93,7 +93,9 @@ RKADK_S32 RKADK_Ini2Struct(char *iniFile, void *structAddr,
         && strcmp(mapTable[i].structMember, "frame_max_qp")
         && strcmp(mapTable[i].structMember, "i_min_qp")
         && strcmp(mapTable[i].structMember, "i_frame_min_qp")
-        && strcmp(mapTable[i].structMember, "i_frame_max_qp")) {
+        && strcmp(mapTable[i].structMember, "i_frame_max_qp")
+        && strcmp(mapTable[i].structMember, "flt_str_i")
+        && strcmp(mapTable[i].structMember, "flt_str_p")) {
 #ifdef RKADK_DUMP_CONFIG
         RKADK_LOGE("int [%s]: not exist", sectionKey);
 #endif

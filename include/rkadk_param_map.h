@@ -147,6 +147,10 @@ static RKADK_SI_CONFIG_MAP_S g_stRecParamMapTable_0[] = {
     DEFINE_MAP(record.0, tagRKADK_PARAM_VENC_PARAM_S, bool_e, hier_qp_en),
     DEFINE_MAP(record.0, tagRKADK_PARAM_VENC_PARAM_S, string_e, hier_qp_delta),
     DEFINE_MAP(record.0, tagRKADK_PARAM_VENC_PARAM_S, string_e, hier_frame_num),
+    DEFINE_MAP(record.0, tagRKADK_PARAM_VENC_PARAM_S, int_e, flt_str_i),
+    DEFINE_MAP(record.0, tagRKADK_PARAM_VENC_PARAM_S, int_e, flt_str_p),
+    DEFINE_MAP(record.0, tagRKADK_PARAM_VENC_PARAM_S, string_e, aq_step_i),
+    DEFINE_MAP(record.0, tagRKADK_PARAM_VENC_PARAM_S, string_e, aq_step_p),
 };
 
 static RKADK_SI_CONFIG_MAP_S g_stRecTimeCfgMapTable_1[] = {
@@ -187,6 +191,10 @@ static RKADK_SI_CONFIG_MAP_S g_stRecParamMapTable_1[] = {
     DEFINE_MAP(record.1, tagRKADK_PARAM_VENC_PARAM_S, bool_e, hier_qp_en),
     DEFINE_MAP(record.1, tagRKADK_PARAM_VENC_PARAM_S, string_e, hier_qp_delta),
     DEFINE_MAP(record.1, tagRKADK_PARAM_VENC_PARAM_S, string_e, hier_frame_num),
+    DEFINE_MAP(record.1, tagRKADK_PARAM_VENC_PARAM_S, int_e, flt_str_i),
+    DEFINE_MAP(record.1, tagRKADK_PARAM_VENC_PARAM_S, int_e, flt_str_p),
+    DEFINE_MAP(record.1, tagRKADK_PARAM_VENC_PARAM_S, string_e, aq_step_i),
+    DEFINE_MAP(record.1, tagRKADK_PARAM_VENC_PARAM_S, string_e, aq_step_p),
 };
 
 /* preview map table */
@@ -222,6 +230,10 @@ static RKADK_SI_CONFIG_MAP_S g_stPreviewParamMapTable[] = {
     DEFINE_MAP(preview, tagRKADK_PARAM_VENC_PARAM_S, bool_e, hier_qp_en),
     DEFINE_MAP(preview, tagRKADK_PARAM_VENC_PARAM_S, string_e, hier_qp_delta),
     DEFINE_MAP(preview, tagRKADK_PARAM_VENC_PARAM_S, string_e, hier_frame_num),
+    DEFINE_MAP(preview, tagRKADK_PARAM_VENC_PARAM_S, int_e, flt_str_i),
+    DEFINE_MAP(preview, tagRKADK_PARAM_VENC_PARAM_S, int_e, flt_str_p),
+    DEFINE_MAP(preview, tagRKADK_PARAM_VENC_PARAM_S, string_e, aq_step_i),
+    DEFINE_MAP(preview, tagRKADK_PARAM_VENC_PARAM_S, string_e, aq_step_p),
 };
 
 /* live map table */
@@ -257,6 +269,10 @@ static RKADK_SI_CONFIG_MAP_S g_stLiveParamMapTable[] = {
     DEFINE_MAP(live, tagRKADK_PARAM_VENC_PARAM_S, bool_e, hier_qp_en),
     DEFINE_MAP(live, tagRKADK_PARAM_VENC_PARAM_S, string_e, hier_qp_delta),
     DEFINE_MAP(live, tagRKADK_PARAM_VENC_PARAM_S, string_e, hier_frame_num),
+    DEFINE_MAP(live, tagRKADK_PARAM_VENC_PARAM_S, int_e, flt_str_i),
+    DEFINE_MAP(live, tagRKADK_PARAM_VENC_PARAM_S, int_e, flt_str_p),
+    DEFINE_MAP(live, tagRKADK_PARAM_VENC_PARAM_S, string_e, aq_step_i),
+    DEFINE_MAP(live, tagRKADK_PARAM_VENC_PARAM_S, string_e, aq_step_p),
 };
 
 /* photo map table */
