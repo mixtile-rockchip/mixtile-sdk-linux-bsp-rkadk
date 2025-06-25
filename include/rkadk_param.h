@@ -491,6 +491,7 @@ RKADK_S32 RKADK_PARAM_GetThumbChnId(RKADK_U32 u32CamId,
 void RKADK_PARAM_GetVpssId(RKADK_U32 u32CamId, RKADK_STREAM_TYPE_E enStrmType,
                                    RKADK_S32 *s32VpssGrp, RKADK_S32 *s32VpssChn);
 
+RKADK_S32 RKADK_PARAM_GetViDevId(RKADK_U32 u32CamId);
 
 RKADK_PARAM_CONTEXT_S *RKADK_PARAM_GetCtx(RKADK_VOID);
 
@@ -526,6 +527,9 @@ RKADK_VO_INTF_TYPE_E RKADK_PARAM_GetIntfType(char *intfType);
 RKADK_U32 RKADK_PARAM_GetStreamBufCnt(RKADK_U32 u32CamId, bool bIsAudio);
 
 RKADK_VO_INTF_TYPE_E RKADK_PARAM_GetSpliceMode(char *spliceMode);
+
+int RKADK_PARAM_GetViAttr(RKADK_U32 u32CamId, RKADK_STREAM_TYPE_E enSubStreamType,
+                          RKADK_PRAAM_VI_ATTR_S **pViChnAttr);
 
 #ifdef __cplusplus
 }

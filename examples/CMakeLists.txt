@@ -227,6 +227,7 @@ install(TARGETS rkadk_storage_test DESTINATION "bin")
 endif()
 
 if(ENABLE_DISPLAY)
+if(ENABLE_COMMON_FUNCTIONS)
 #--------------------------
 # rkadk_disp_test
 #--------------------------
@@ -241,6 +242,7 @@ endif()
 target_include_directories(rkadk_disp_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
 target_include_directories(rkadk_disp_test PRIVATE ${CMAKE_SOURCE_DIR}/examples/common)
 install(TARGETS rkadk_disp_test DESTINATION "bin")
+endif()
 
 #--------------------------
 # rkadk_ui_test

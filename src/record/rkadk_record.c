@@ -236,98 +236,16 @@ static bool RKADK_RECORD_EnableAudio(RKADK_S32 s32CamId) {
   return bEnable;
 }
 
-static int RKADK_RECORD_GetAvsViAttr(RKADK_U32 u32CamId, RKADK_STREAM_TYPE_E enSubStreamType,
-                                    RKADK_PRAAM_VI_ATTR_S **pAvsViChnAttr) {
-  switch(enSubStreamType) {
-    case RKADK_STREAM_TYPE_VIDEO_MAIN: {
-      RKADK_PARAM_REC_CFG_S *pstRecCfg = RKADK_PARAM_GetRecCfg(u32CamId);
-      if (!pstRecCfg) {
-        RKADK_LOGE("RKADK_PARAM_GetRecCfg[%d] failed", u32CamId);
-        return -1;
-      }
-      *pAvsViChnAttr = &(pstRecCfg->vi_attr[0]);
-      break;
-    }
-
-    case RKADK_STREAM_TYPE_VIDEO_SUB: {
-      RKADK_PARAM_REC_CFG_S *pstRecCfg = RKADK_PARAM_GetRecCfg(u32CamId);
-      if (!pstRecCfg) {
-        RKADK_LOGE("RKADK_PARAM_GetRecCfg[%d] failed", u32CamId);
-        return -1;
-      }
-      *pAvsViChnAttr = &(pstRecCfg->vi_attr[1]);
-      break;
-    }
-
-    case RKADK_STREAM_TYPE_SNAP: {
-      RKADK_PARAM_PHOTO_CFG_S *pstPhotoCfg = RKADK_PARAM_GetPhotoCfg(u32CamId);
-      if (!pstPhotoCfg) {
-        RKADK_LOGE("RKADK_PARAM_GetPhotoCfg[%d] failed", u32CamId);
-        return -1;
-      }
-      *pAvsViChnAttr = &(pstPhotoCfg->vi_attr);
-      break;
-    }
-
-    case RKADK_STREAM_TYPE_PREVIEW: {
-      RKADK_PARAM_STREAM_CFG_S *pstStreamCfg = RKADK_PARAM_GetStreamCfg(u32CamId, RKADK_STREAM_TYPE_PREVIEW);
-      if (!pstStreamCfg) {
-        RKADK_LOGE("RKADK_PARAM_GetStreamCfg[%d] failed", u32CamId);
-        return -1;
-      }
-      *pAvsViChnAttr = &(pstStreamCfg->vi_attr);
-      break;
-    }
-
-    case RKADK_STREAM_TYPE_LIVE: {
-      RKADK_PARAM_STREAM_CFG_S *pstLiveCfg = RKADK_PARAM_GetStreamCfg(u32CamId, RKADK_STREAM_TYPE_LIVE);
-      if (!pstLiveCfg) {
-        RKADK_LOGE("RKADK_PARAM_GetStreamCfg[%d] failed", u32CamId);
-        return -1;
-      }
-      *pAvsViChnAttr = &(pstLiveCfg->vi_attr);
-      break;
-    }
-
-    case RKADK_STREAM_TYPE_DISP: {
-      RKADK_PARAM_DISP_CFG_S *pstDispCfg = RKADK_PARAM_GetDispCfg(u32CamId);
-      if (!pstDispCfg) {
-        RKADK_LOGE("RKADK_PARAM_GetDispCfg[%d] failed", u32CamId);
-        return -1;
-      }
-      *pAvsViChnAttr = &(pstDispCfg->vi_attr);
-      break;
-    }
-
-    case RKADK_STREAM_TYPE_THUMB: {
-      RKADK_PARAM_THUMB_CFG_S *ptsThumbCfg = RKADK_PARAM_GetThumbCfg(u32CamId);
-      if (!ptsThumbCfg) {
-        RKADK_LOGE("RKADK_PARAM_GetThumbCfg[%d] failed", u32CamId);
-        return -1;
-      }
-      *pAvsViChnAttr = &(ptsThumbCfg->vi_attr);
-      break;
-    }
-
-    default: {
-      RKADK_LOGE("Invalid enSubStreamType[%d]", enSubStreamType);
-      return -1;
-    }
-  }
-
-  return 0;
-}
-
 static int RKADK_RECORD_SetAvsChn(int index, MPP_CHN_S *pstAvsSubViChn, MPP_CHN_S *pstAvspipe0Chn,
                                      MPP_CHN_S *pstAvspipe1Chn, MPP_CHN_S *pstAvsChn, RKADK_MW_PTR pRecorder) {
   int ret;
   RKADK_PRAAM_VI_ATTR_S *pAvsViChnAttr = NULL;
   RKADK_MUXER_HANDLE_S *pstMuxer = (RKADK_MUXER_HANDLE_S *)pRecorder;
 
-  ret = RKADK_RECORD_GetAvsViAttr(pstMuxer->stPipAttr[index].u32SubCamId,
+  ret = RKADK_PARAM_GetViAttr(pstMuxer->stPipAttr[index].u32SubCamId,
                                   pstMuxer->stPipAttr[index].enSubStreamType, &pAvsViChnAttr);
   if (ret) {
-    RKADK_LOGE("RKADK_RECORD_GetAvsViAttr[%d, %d] failed", pstMuxer->stPipAttr[index].u32SubCamId,
+    RKADK_LOGE("RKADK_PARAM_GetViAttr[%d, %d] failed", pstMuxer->stPipAttr[index].u32SubCamId,
               pstMuxer->stPipAttr[index].enSubStreamType);
     return -1;
   }
@@ -490,10 +408,10 @@ static int RKADK_RECORD_CreateAvsChn(RKADK_RECORD_ATTR_S *pstRecAttr, RKADK_PARA
   if (pstRecAttr->stPipAttr[index].u32AvsBufCnt <= 0)
     pstRecAttr->stPipAttr[index].u32AvsBufCnt = 2;
 
-  ret = RKADK_RECORD_GetAvsViAttr(pstRecAttr->stPipAttr[index].u32SubCamId,
+  ret = RKADK_PARAM_GetViAttr(pstRecAttr->stPipAttr[index].u32SubCamId,
                                   pstRecAttr->stPipAttr[index].enSubStreamType, &pAvsViChnAttr);
   if (ret || !pAvsViChnAttr) {
-    RKADK_LOGE("RKADK_RECORD_GetAvsViAttr[%d, %d] failed", pstRecAttr->stPipAttr[index].u32SubCamId,
+    RKADK_LOGE("RKADK_PARAM_GetViAttr[%d, %d] failed", pstRecAttr->stPipAttr[index].u32SubCamId,
               pstRecAttr->stPipAttr[index].enSubStreamType);
     return -1;
   }
@@ -606,9 +524,9 @@ static int RKADK_RECORD_DestoryAvsChn(RKADK_PIP_ATTR_S stPipAttr) {
   if (!stPipAttr.bEnablePip)
     return 0;
 
-  ret = RKADK_RECORD_GetAvsViAttr(stPipAttr.u32SubCamId, stPipAttr.enSubStreamType, &pAvsViChnAttr);
+  ret = RKADK_PARAM_GetViAttr(stPipAttr.u32SubCamId, stPipAttr.enSubStreamType, &pAvsViChnAttr);
   if (ret || !pAvsViChnAttr) {
-    RKADK_LOGE("RKADK_RECORD_GetAvsViAttr[%d, %d] failed", stPipAttr.u32SubCamId, stPipAttr.enSubStreamType);
+    RKADK_LOGE("RKADK_PARAM_GetViAttr[%d, %d] failed", stPipAttr.u32SubCamId, stPipAttr.enSubStreamType);
     return ret;
   }
 

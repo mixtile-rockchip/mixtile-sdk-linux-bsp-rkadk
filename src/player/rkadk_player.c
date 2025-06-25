@@ -67,21 +67,15 @@ typedef enum {
 } RKADK_PLAYER_SEEK_STATUS_E;
 
 typedef struct {
-  const RKADK_CHAR *srcFileUri;
-  const RKADK_CHAR *dstFilePath;
   RKADK_U32   srcWidth;
   RKADK_U32   srcHeight;
   RKADK_U32   chnIndex;
-  RKADK_U32   chNum;
   RKADK_VDEC_DECODE_MODE_E   inputMode;
   RKADK_CODEC_TYPE_E eCodecType;
   RKADK_U32   compressMode;
   RKADK_U32   frameBufferCnt;
   RKADK_U32   streamBufferCnt;
-  RKADK_U32   extraDataSize;
-  RKADK_U32   readSize;
   RKADK_S32   chnFd;
-  MB_POOL     pool;
   PIXEL_FORMAT_E outputPixFmt;
   RKADK_BOOL  bEnableDei;
   RKADK_BOOL  bEnableColmv;
@@ -94,11 +88,6 @@ typedef struct {
   RKADK_U32  u32Width;
   RKADK_U32  u32Height;
 } VO_Timing_S;
-
-typedef struct {
-  RKADK_U32 u32FrameBufferCnt;
-  COMPRESS_MODE_E enCompressMode;
-} VDEC_CFG_S;
 
 typedef struct {
   RKADK_U32 u32Screen0VoLayer;
@@ -275,42 +264,6 @@ static void RKADK_PLAYER_ProcessEvent(RKADK_PLAYER_HANDLE_S *pstPlayer,
     pstPlayer->pfnPlayerCallback((RKADK_MW_PTR)pstPlayer, enEvent, pData);
 }
 
-VIDEO_MODE_E RKADK_PLAYER_GetRkDecodeMode(RKADK_VDEC_DECODE_MODE_E enMode) {
-  VIDEO_MODE_E enDecodeMode;
-
-  switch (enMode) {
-  case RKADK_DECODE_MODE_FRAME:
-    enDecodeMode = VIDEO_MODE_FRAME;
-    break;
-
-  case RKADK_DECODE_MODE_STREAM:
-    enDecodeMode = VIDEO_MODE_STREAM;
-    break;
-#if 0
-  case RKADK_DECODE_MODE_FRAME_SLICE:
-    enDecodeMode = VIDEO_MODE_FRAME_SLICE;
-    break;
-
-  case RKADK_DECODE_MODE_SLICE:
-    enDecodeMode = VIDEO_MODE_SLICE;
-    break;
-#endif
-  case RKADK_DECODE_MODE_COMPAT:
-    enDecodeMode = VIDEO_MODE_COMPAT;
-    break;
-
-  case RKADK_DECODE_MODE_BUTT:
-    enDecodeMode = VIDEO_MODE_BUTT;
-    break;
-
-  default:
-    enDecodeMode = VIDEO_MODE_FRAME;
-    break;
-  }
-
-  return enDecodeMode;
-}
-
 static RKADK_S32 VdecCtxInit(RKADK_PLAYER_VDEC_CTX_S *pstVdecCtx, RKADK_PLAYER_VDEC_CFG_S stVdecCfg) {
   memset(pstVdecCtx, 0, sizeof(RKADK_PLAYER_VDEC_CTX_S));
 
@@ -318,8 +271,6 @@ static RKADK_S32 VdecCtxInit(RKADK_PLAYER_VDEC_CTX_S *pstVdecCtx, RKADK_PLAYER_V
   pstVdecCtx->compressMode = COMPRESS_MODE_NONE;
   pstVdecCtx->frameBufferCnt = stVdecCfg.u32FrameBufCnt;
   pstVdecCtx->streamBufferCnt = stVdecCfg.u32StreamBufCnt;
-  pstVdecCtx->readSize = 1024;
-  pstVdecCtx->chNum = 1;
   pstVdecCtx->chnIndex = 0;
   pstVdecCtx->bEnableColmv = RKADK_TRUE;
   pstVdecCtx->outputPixFmt = RK_FMT_YUV420SP;
@@ -374,7 +325,7 @@ static RKADK_S32 CreateVdec(RKADK_PLAYER_VDEC_CTX_S *pstVdecCtx) {
     return ret;
   }
 
-  stAttr.enMode = RKADK_PLAYER_GetRkDecodeMode(pstVdecCtx->inputMode);
+  stAttr.enMode = RKADK_MEDIA_GetRkDecodeMode(pstVdecCtx->inputMode);
   stAttr.enType = RKADK_MEDIA_GetRkCodecType(pstVdecCtx->eCodecType);
   stAttr.u32PicWidth = pstVdecCtx->srcWidth;
   stAttr.u32PicHeight = pstVdecCtx->srcHeight;

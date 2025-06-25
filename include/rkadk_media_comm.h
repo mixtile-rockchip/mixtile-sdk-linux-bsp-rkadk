@@ -220,6 +220,8 @@ int RKADK_MEDIA_VencResetCheck(RKADK_U32 u32CamId, RKADK_PARAM_VENC_ATTR_S attri
 
 int RKADK_MEDIA_VideoReset(RKADK_U32 u32CamId, RKADK_PRAAM_VI_ATTR_S vi_attr, RKADK_PARAM_VENC_ATTR_S attribute);
 
+VIDEO_MODE_E RKADK_MEDIA_GetRkDecodeMode(RKADK_VDEC_DECODE_MODE_E enMode);
+
 #ifdef __cplusplus
 }
 #endif

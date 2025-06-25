@@ -3234,6 +3234,18 @@ void RKADK_PARAM_GetVpssId(RKADK_U32 u32CamId, RKADK_STREAM_TYPE_E enStrmType,
   return;
 }
 
+RKADK_S32 RKADK_PARAM_GetViDevId(RKADK_U32 u32CamId) {
+  RKADK_PARAM_SENSOR_CFG_S *pstSensorCfg;
+
+  pstSensorCfg = RKADK_PARAM_GetSensorCfg(u32CamId);
+  if (!pstSensorCfg) {
+    RKADK_LOGE("RKADK_PARAM_GetSensorCfg failed");
+    return -1;
+  }
+
+  return pstSensorCfg->dev_id;
+}
+
 RKADK_PARAM_RES_E RKADK_PARAM_GetResType(RKADK_U32 width, RKADK_U32 height) {
   RKADK_PARAM_RES_E type = RKADK_RES_BUTT;
 
@@ -4635,4 +4647,86 @@ RKADK_U32 RKADK_PARAM_GetStreamBufCnt(RKADK_U32 u32CamId, bool bIsAudio) {
     u32BufCount = (u32PreRecCacheTime + 2) * pstRecCfg->attribute[0].framerate;
 
   return u32BufCount;
+}
+
+int RKADK_PARAM_GetViAttr(RKADK_U32 u32CamId, RKADK_STREAM_TYPE_E enSubStreamType,
+                          RKADK_PRAAM_VI_ATTR_S **pViChnAttr) {
+  switch(enSubStreamType) {
+    case RKADK_STREAM_TYPE_VIDEO_MAIN: {
+      RKADK_PARAM_REC_CFG_S *pstRecCfg = RKADK_PARAM_GetRecCfg(u32CamId);
+      if (!pstRecCfg) {
+        RKADK_LOGE("RKADK_PARAM_GetRecCfg[%d] failed", u32CamId);
+        return -1;
+      }
+      *pViChnAttr = &(pstRecCfg->vi_attr[0]);
+      break;
+    }
+
+    case RKADK_STREAM_TYPE_VIDEO_SUB: {
+      RKADK_PARAM_REC_CFG_S *pstRecCfg = RKADK_PARAM_GetRecCfg(u32CamId);
+      if (!pstRecCfg) {
+        RKADK_LOGE("RKADK_PARAM_GetRecCfg[%d] failed", u32CamId);
+        return -1;
+      }
+      *pViChnAttr = &(pstRecCfg->vi_attr[1]);
+      break;
+    }
+
+    case RKADK_STREAM_TYPE_SNAP: {
+      RKADK_PARAM_PHOTO_CFG_S *pstPhotoCfg = RKADK_PARAM_GetPhotoCfg(u32CamId);
+      if (!pstPhotoCfg) {
+        RKADK_LOGE("RKADK_PARAM_GetPhotoCfg[%d] failed", u32CamId);
+        return -1;
+      }
+      *pViChnAttr = &(pstPhotoCfg->vi_attr);
+      break;
+    }
+
+    case RKADK_STREAM_TYPE_PREVIEW: {
+      RKADK_PARAM_STREAM_CFG_S *pstStreamCfg = RKADK_PARAM_GetStreamCfg(u32CamId, RKADK_STREAM_TYPE_PREVIEW);
+      if (!pstStreamCfg) {
+        RKADK_LOGE("RKADK_PARAM_GetStreamCfg[%d] failed", u32CamId);
+        return -1;
+      }
+      *pViChnAttr = &(pstStreamCfg->vi_attr);
+      break;
+    }
+
+    case RKADK_STREAM_TYPE_LIVE: {
+      RKADK_PARAM_STREAM_CFG_S *pstLiveCfg = RKADK_PARAM_GetStreamCfg(u32CamId, RKADK_STREAM_TYPE_LIVE);
+      if (!pstLiveCfg) {
+        RKADK_LOGE("RKADK_PARAM_GetStreamCfg[%d] failed", u32CamId);
+        return -1;
+      }
+      *pViChnAttr = &(pstLiveCfg->vi_attr);
+      break;
+    }
+
+    case RKADK_STREAM_TYPE_DISP: {
+      RKADK_PARAM_DISP_CFG_S *pstDispCfg = RKADK_PARAM_GetDispCfg(u32CamId);
+      if (!pstDispCfg) {
+        RKADK_LOGE("RKADK_PARAM_GetDispCfg[%d] failed", u32CamId);
+        return -1;
+      }
+      *pViChnAttr = &(pstDispCfg->vi_attr);
+      break;
+    }
+
+    case RKADK_STREAM_TYPE_THUMB: {
+      RKADK_PARAM_THUMB_CFG_S *ptsThumbCfg = RKADK_PARAM_GetThumbCfg(u32CamId);
+      if (!ptsThumbCfg) {
+        RKADK_LOGE("RKADK_PARAM_GetThumbCfg[%d] failed", u32CamId);
+        return -1;
+      }
+      *pViChnAttr = &(ptsThumbCfg->vi_attr);
+      break;
+    }
+
+    default: {
+      RKADK_LOGE("Invalid enSubStreamType[%d]", enSubStreamType);
+      return -1;
+    }
+  }
+
+  return 0;
 }

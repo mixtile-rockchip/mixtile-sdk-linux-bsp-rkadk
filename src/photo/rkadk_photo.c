@@ -966,7 +966,7 @@ static void RKADK_PHOTO_ResetAttr(RKADK_PARAM_SENSOR_CFG_S *pstSensorCfg,
   pstVpssAttr->u32Height = pstPhotoCfg->image_height;
 }
 
-static int RKADK_RECORD_CreateVpssChn(RKADK_PARAM_PHOTO_CFG_S *pstPhotoCfg,
+static int RKADK_PHOTO_CreateVpssChn(RKADK_PARAM_PHOTO_CFG_S *pstPhotoCfg,
                                     RKADK_PARAM_SENSOR_CFG_S *pstSensorCfg,
                                     RKADK_PHOTO_ATTR_S *pstPhotoAttr, RKADK_U32 u32VpssBufCnt) {
   int ret = 0;
@@ -1178,7 +1178,7 @@ static int RKADK_PHOTO_CreateVideoChn(RKADK_PHOTO_HANDLE_S *pHandle, RKADK_PHOTO
 
   // Create VPSS
   if (pHandle->bUseVpss) {
-    ret = RKADK_RECORD_CreateVpssChn(pstPhotoCfg, pstSensorCfg, pstPhotoAttr, u32VpssBufCnt);
+    ret = RKADK_PHOTO_CreateVpssChn(pstPhotoCfg, pstSensorCfg, pstPhotoAttr, u32VpssBufCnt);
     if (ret)
       goto failed;
   }
