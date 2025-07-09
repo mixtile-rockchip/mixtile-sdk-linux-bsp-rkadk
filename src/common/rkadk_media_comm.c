@@ -1669,12 +1669,14 @@ static void *RKADK_MEDIA_GetVencMb(void *params) {
         //dump video info
         if (g_stMediaCtx.dumpDebugInfo) {
 #if defined(RV1106_1103) || defined(RV1103B) || defined(RV1126B)
-          system("cat proc/rkisp-vir0 | grep frame");
+          system("cat /proc/rkisp-vir0 | grep frame");
+#ifdef RV1126B
+          system("cat /proc/rkvpss-vir0");
+#endif
           system("cat /dev/mpi/vsys");
           system("cat /proc/vcodec/enc/venc_info");
-
 #else
-          system("cat proc/rkispp0 | grep frame");
+          system("cat /proc/rkispp0 | grep frame");
           system("dumpsys sys");
           system("dumpsys vi");
           system("dumpsys vpss");

@@ -1141,7 +1141,9 @@ int SAMPLE_ISP_Get_AiqHandle(RKADK_U32 u32CamId, RKADK_MW_PTR *ppAiqCtx) {
   pthread_mutex_unlock(&gstIspHandle[u32CamId].aiqCtxMutex);
   return ret;
 }
+#endif
 
+#if defined(RV1106_1103) || defined(RV1126B)
 int SAMPLE_ISP_SingleFrame(RKADK_U32 u32CamId) {
   if (u32CamId >= RKADK_MAX_SENSOR_CNT) {
     printf("Invalid u32CamId[%d]", u32CamId);

@@ -454,7 +454,7 @@ static void RKADK_MUXER_AovDropFrame(RKADK_MUXER_HANDLE_S *pstMuxer) {
 static bool RKADK_MUXER_IsEnableAiisp() {
   RKADK_MUXER_HANDLE_S *pstMuxer = NULL;
 
-  for (i = 0; i < RKADK_MAX_SENSOR_CNT; i++) {
+  for (int i = 0; i < RKADK_MAX_SENSOR_CNT; i++) {
     if (g_pRecorder[i]) {
       pstMuxer = (RKADK_MUXER_HANDLE_S *)g_pRecorder[i];
       if (pstMuxer->bEnableAiisp)

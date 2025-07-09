@@ -49,6 +49,11 @@ int SAMPLE_ISP_GetAINrParams(RKADK_U32 u32CamId, rk_ainr_param *param);
 int SAMPLE_ISP_GET_MirrorFlip(RKADK_U32 u32CamId, bool *mirror, bool *flip);
 int SAMPLE_ISP_SET_MirrorFlip(RKADK_U32 u32CamId, bool mirror, bool flip);
 
+#if defined(RV1106_1103) || defined(RV1126B) || defined(RV1126_1109)
+int SAMPLE_ISP_SingleFrame(RKADK_U32 u32CamId);
+int SAMPLE_ISP_MultiFrame(RKADK_U32 u32CamId);
+#endif
+
 #if defined(RV1106_1103) || defined(RV1103B) || defined(RV1126_1109)
 int SAMPLE_ISP_UpdateIq(RKADK_U32 u32CamId, char *iqfile);
 int SAMPLE_ISP_SET_FecEn(RKADK_U32 u32CamId, bool bFECEnable);
@@ -105,8 +110,6 @@ int SAMPLE_ISP_SET_Correction(RKADK_U32 u32CamId, RKADK_S32 u32Mode,
 int SAMPLE_ISP_SET_Crop(RKADK_U32 u32CamId, rk_aiq_rect_t rect);
 
 int SAMPLE_ISP_Get_AiqHandle(RKADK_U32 u32CamId, RKADK_MW_PTR *ppAiqCtx);
-int SAMPLE_ISP_SingleFrame(RKADK_U32 u32CamId);
-int SAMPLE_ISP_MultiFrame(RKADK_U32 u32CamId);
 int SAMPLE_ISP_RegMemsSensorIntf(RKADK_U32 u32CamId, rk_aiq_mems_sensor_intf_t *api);
 
 #ifndef RV1103B

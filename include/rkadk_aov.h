@@ -45,6 +45,8 @@ int RKADK_AOV_SetSuspendTime(int u32WakeupSuspendTime);
 int RKADK_AOV_DisableNonBootCPUs();
 int RKADK_AOV_EnableNonBootCPUs();
 void RKADK_AOV_Notify(RKADK_AOV_EVENT_E enEvent, void *msg);
+int RKADK_AOV_ReadReg(int addr, unsigned char *buf, int len);
+int RKADK_AOV_WriteReg(int addr, int value);
 //void RKADK_AOV_DumpPtsToTMP(uint32_t seq, uint64_t pts, int max_dump_pts_count);
 
 #ifdef __cplusplus

@@ -44,26 +44,37 @@ static RKADK_CHAR optstr[] = "a:I:p:m:S:c:t:o:x:y:W:H:kdh";
 
 #define MAX_LINE_SIZE 256
 #define MAX_NL_BUF_SIZE (1024 * 16)
-#define MAX_SELECT_TIMEOUT (2 * 1000 * 1000)
 #define MOUNT_PATH "/mnt/sdcard"
 
-#ifdef RV1106_1103
-#define MOUNT_DEV_1 "/dev/mmcblk1p1"
-#define MOUNT_DEV_2 "/dev/mmcblk1"
-
-#define SDCARD_DEVICE "ffaa0000.mmc"
-#define SDCARD_BIND_DONE "bind@/devices/platform/ffaa0000.mmc/mmc_host/mmc1/mmc1"
-#define SDCARD_UNBIND_DONE "unbind@/devices/platform/ffaa0000.mmc"
 #define SDCARD_DRIVER "/sys/bus/platform/drivers/dwmmc_rockchip"
-#else
+
+#ifdef RV1126_1109
 #define MOUNT_DEV_1 "/dev/mmcblk2p1"
 #define MOUNT_DEV_2 "/dev/mmcblk2"
+#else
+#define MOUNT_DEV_1 "/dev/mmcblk1p1"
+#define MOUNT_DEV_2 "/dev/mmcblk1"
+#endif
 
+#ifdef RV1126_1109
+#define MAX_SELECT_TIMEOUT (2 * 1000 * 1000)
 #define SDCARD_DEVICE "ffc60000.dwmmc"
 #define SDCARD_BIND_DONE "bind@/devices/platform/ffc60000.dwmmc/mmc_host/mmc2/mmc2:b368"
 #define SDCARD_UNBIND_DONE "unbind@/devices/platform/ffc60000.dwmmc"
-#define SDCARD_DRIVER "/sys/bus/platform/drivers/dwmmc_rockchip"
+#elif defined(RV1106_1103)
+#define MAX_SELECT_TIMEOUT (2 * 1000 * 1000)
+#define SDCARD_DEVICE "ffaa0000.mmc"
+#define SDCARD_DRIVER_PREPARED "bind@/devices/platform/ffaa0000.mmc"
+#define SDCARD_BIND_DONE "bind@/devices/platform/ffaa0000.mmc/mmc_host/mmc1/mmc1"
+#define SDCARD_UNBIND_DONE "unbind@/devices/platform/ffaa0000.mmc"
+#else
+#define MAX_SELECT_TIMEOUT (5 * 1000 * 1000)
+#define SDCARD_DEVICE "21d60000.mmc"
+#define SDCARD_DRIVER_PREPARED "bind@/devices/platform/21d60000.mmc"
+#define SDCARD_BIND_DONE "bind@/devices/platform/21d60000.mmc/mmc_host/mmc1/mmc1"
+#define SDCARD_UNBIND_DONE "unbind@/devices/platform/21d60000.mmc"
 #endif
+
 
 static bool is_quit = false;
 #define IQ_FILE_PATH "/etc/iqfiles"
@@ -252,6 +263,22 @@ static int DeviceDetachDriver(const char *device, const char *driver) {
   return RKADK_SUCCESS;
 }
 
+static bool DetectSdcardIsEnable() {
+  int value = 0;
+#ifdef RV1106_1103
+  int addr = 0xffaa0050;
+#else
+  int addr = 0x21D60050;
+#endif
+
+  if (RKADK_AOV_ReadReg(addr, (unsigned char *)&value, sizeof(value)) != RK_SUCCESS)
+    return false;
+  if (value == 0)
+    return true;
+  else
+    return false;
+}
+
 static int BindSdcard() {
   int ret = 0;
   int fd = -1;
@@ -295,6 +322,18 @@ __RETRY:
     memset(&buf, 0, sizeof(buf));
     read(fd, buf, sizeof(buf));
     buf[MAX_NL_BUF_SIZE - 1] = '\0';
+#ifndef RV1126_1109
+    if (strncmp(buf, SDCARD_DRIVER_PREPARED, strlen(SDCARD_DRIVER_PREPARED)) == 0) {
+      // printf("[%s()] sdcard driver is prepared\n", __func__);
+      // read sdmmc-cd register to speed up bind procedure.
+      if (DetectSdcardIsEnable()) {
+        RKADK_LOGP("sdcard is enable\n");
+      } else {
+        RKADK_LOGP("sdcard is disable\n");
+        goto __FAILED;
+      }
+    }
+#endif
     // printf("[%s()] bind msg: %s\n", __func__, buf);
     if (strncmp(buf, SDCARD_BIND_DONE, strlen(SDCARD_BIND_DONE)) == 0) {
       RKADK_LOGP("Bind success: %s", buf);
@@ -379,7 +418,6 @@ __FAILED:
   return RKADK_FAILURE;
 }
 
-#ifdef RV1106_1103
 static int CheckSDcardMount(void) {
   int fd = -1, ret = -1, pos = 0;
   char line[MAX_LINE_SIZE];
@@ -413,29 +451,6 @@ static int CheckSDcardMount(void) {
   return ret;
 }
 
-#else
-static int CheckSDcardMount(void) {
-  char line[256];
-  FILE *file = fopen("/proc/mounts", "r");
-  int ret = RKADK_FAILURE;
-
-  if (file == NULL) {
-    printf("Failed to open file\n");
-    return ret;
-  }
-
-  while (fgets(line, sizeof(line), file)) {
-    if (strstr(line, "/mnt/sdcard")) {
-      printf("Found '/mnt/sdcard' in line: %s", line);
-      ret = RKADK_SUCCESS;
-    }
-  }
-
-  fclose(file);
-  return ret;
-}
-#endif
-
 static int MountSdcard() {
   RKADK_LOGP("Enter mount");
 
@@ -455,7 +470,6 @@ static int MountSdcard() {
       RKADK_LOGE("mount failed, errno = %s", strerror(errno));
     else
       RKADK_LOGP("mount success");
-
   } else if (access(MOUNT_DEV_2, F_OK) == 0) {
     ret = mount(MOUNT_DEV_2, "/mnt/sdcard", "vfat", 0, NULL);
     if (ret != 0)

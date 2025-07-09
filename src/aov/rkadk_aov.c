@@ -27,13 +27,15 @@
 
 #ifdef RV1106_1103
 #define SUSPEND_TIME_REG 0xff300048
+#elif defined(RV1126B)
+#define SUSPEND_TIME_REG 0x20834310
 #else
 #define SUSPEND_TIME_REG 0xff3e0048
 #endif
 
 #define SOC_SLEEP_STR "mem"
 #define SOC_SLEEP_PATH "/sys/power/state"
-static pthread_mutex_t gWakeupRunMutex = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t gWakeupRunMutex;
 static RKADK_AOV_NOTIFY_CALLBACK gpfnNotifyCallback = NULL;
 
 void RKADK_AOV_WakeupLock() {
@@ -45,7 +47,14 @@ void RKADK_AOV_WakeupUnlock() {
 }
 
 int RKADK_AOV_Init(RKADK_AOV_ARG_S *pstAovAttr) {
-  pthread_mutex_init(&gWakeupRunMutex, NULL);
+  int ret;
+
+  ret = pthread_mutex_init(&gWakeupRunMutex, NULL);
+  if (ret) {
+    RKADK_LOGE("aov mutex init failed[%d]", ret);
+    return -1;
+  }
+
   gpfnNotifyCallback = pstAovAttr->pfnNotifyCallback;
   return 0;
 }
@@ -91,10 +100,50 @@ void RKADK_AOV_Notify(RKADK_AOV_EVENT_E enEvent, void *msg) {
     RKADK_LOGW("Unregistered notify callback");
 }
 
-static int RKADK_AOV_WriteReg(int addr, int value) {
+int RKADK_AOV_ReadReg(int addr, unsigned char *buf, int len) {
+  int mem_fd = open("/dev/mem", O_RDWR | O_SYNC);
+  if (mem_fd < 0) {
+    RKADK_LOGE("Error opening /dev/mem");
+    return -1;
+  }
+
+  //get page size
+  size_t page_size = getpagesize();
+  if (len > page_size) {
+    RKADK_LOGE("Dump length is too long!");
+    return -1;
+  }
+
+  //calculates the address and offset of the page alignment
+  off_t page_base = (addr & ~(page_size - 1));
+  off_t page_offset = addr - page_base;
+
+  //mapped memory
+  void *mem_map =
+      mmap(NULL, page_size, PROT_READ | PROT_WRITE, MAP_SHARED, mem_fd, page_base);
+  if (mem_map == MAP_FAILED) {
+    RKADK_LOGE("Error mapping memory");
+    close(mem_fd);
+    return -1;
+  }
+
+  //compute register address
+  const RK_U8 *target_reg = (RK_U8 *)((char *)mem_map + page_offset);
+
+  //read data
+  memcpy(buf, target_reg, len);
+
+  //unmap memory
+  munmap(mem_map, page_size);
+  close(mem_fd);
+
+  return 0;
+}
+
+int RKADK_AOV_WriteReg(int addr, int value) {
   int memFd = open("/dev/mem", O_RDWR | O_SYNC);
   if (memFd < 0) {
-    perror("Error opening /dev/mem");
+    RKADK_LOGE("Error opening /dev/mem");
     return -1;
   }
 
@@ -129,10 +178,10 @@ static int RKADK_AOV_WriteReg(int addr, int value) {
 int RKADK_AOV_SetSuspendTime(int u32WakeupSuspendTime) {
   int ret;
 
-#ifdef RV1106_1103
-  ret = RKADK_AOV_WriteReg(SUSPEND_TIME_REG, u32WakeupSuspendTime * 32.768);
-#else
+#ifdef RV1126_1109
   ret = RKADK_AOV_WriteReg(SUSPEND_TIME_REG, u32WakeupSuspendTime * 91);
+#else
+  ret = RKADK_AOV_WriteReg(SUSPEND_TIME_REG, u32WakeupSuspendTime * 32.768);
 #endif
   if (ret != 0) {
     RKADK_LOGD("Failed to set suspend time!");
