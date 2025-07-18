@@ -881,11 +881,8 @@ static RKADK_S32 RKADK_MPI_VI_DevInit(RKADK_U32 u32CamId, RKADK_U32 u32DevId) {
       stModParam.stExtChnParam.extChn[i] = 0;
     }
     ret = RK_MPI_VI_SetModParam(&stModParam);
-    if (ret) {
+    if (ret)
       RKADK_LOGE("CamId[%d] RK_MPI_VI_SetModParam[%d] failed[%x]", u32CamId, u32DevId, ret);
-      RK_MPI_VI_DisableDev(u32DevId);
-      return ret;
-    }
 
     memset(&stModParam, 0, sizeof(stModParam));
     stModParam.enViModType = VI_EXT_CHN_MODE;
