@@ -38,6 +38,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/stat.h>
 
 #define MUXER_TEST_DEBUG
 
@@ -46,6 +47,11 @@ extern char *optarg;
 
 static bool is_quit = false;
 #define IQ_FILE_PATH "/etc/iqfiles"
+
+static void *pIData = NULL;
+static void *pPData = NULL;
+static size_t ISize = 0;
+static size_t PSize = 0;
 
 typedef struct {
   RKADK_U32 u32ViChn;
@@ -57,6 +63,7 @@ typedef struct {
   RKADK_U32 u32MuxerId;
   RKADK_U32 u32VencChn;
   pthread_t videoTid;
+  int WriteCnt;
 } MUXER_TEST_VIDEO_THREAD_CTX_S;
 
 typedef struct {
@@ -95,6 +102,7 @@ typedef struct {
   RKADK_U32 u32FrameRate;
   RKADK_U32 u32Bitrate;
   RKADK_U32 u32FragKeyFrame;
+  RKADK_CODEC_TYPE_E enCodecType;
 
   bool bEnableAudio;
   char* audioNode;
@@ -104,6 +112,7 @@ typedef struct {
   int samplesPerFrame;
   int audioBitrate;
 
+  int number;
   RKADK_MUXER_ATTR_S stMuxerAttr;
   MUXER_TEST_THUMB_CTX_S stThumbCtx;
 } MUXER_TEST_CTX_S;
@@ -116,7 +125,7 @@ static int g_u32AudioMallocCnt;
 static int g_u32BufFreeCnt;
 #endif
 
-static RKADK_CHAR optstr[] = "a:W:H:f:d:c:A:t:p:kh";
+static RKADK_CHAR optstr[] = "a:W:H:f:d:c:A:t:p:I:P:C:n:kh";
 
 static void print_usage(const RKADK_CHAR *name) {
   printf("usage example:\n");
@@ -127,12 +136,16 @@ static void print_usage(const RKADK_CHAR *name) {
   printf("\t-W: width, Default: 1920\n");
   printf("\t-H: height, Default: 1080\n");
   printf("\t-f: framerate, Default: 30\n");
+  printf("\t-C: codec type, Default: 0(h264), options: 0(h264), 1(h265)\n");
   printf("\t-d: audio device node, Default: hw:0,0\n");
   printf("\t-k: key frame fragment, Default: disable\n");
   printf("\t-c: stream count, Default: 1, options: 1(main stream), 2(main + sub stream)\n");
   printf("\t-t: process third-party stream, Default: 1(enable), options: 0(disable), 1(enable)\n");
   printf("\t-A: enable audio, Default: 1(enable), options: 0(disable), 1(enable)\n");
   printf("\t-p: pre-record time(s), Default: 0\n");
+  printf("\t-I: third-party I frame file, Default: null\n");
+  printf("\t-P: third-party P frame file, Default: null\n");
+  printf("\t-n: write stream number, Default: -1\n");
 }
 
 static void sigterm_handler(int sig) {
@@ -174,6 +187,8 @@ static void MuxerCtxInit() {
   for (int i = 0; i < RKADK_MUXER_STREAM_MAX_CNT; i++) {
     pCtx->stThumbCtx.thumbThreads[i].u32VencChn = RKADK_MUXER_STREAM_MAX_CNT + i;
   }
+
+  pCtx->number = -1;
 }
 
 RKADK_U32 MuxerGetStreamBufCnt(bool bIsAudio) {
@@ -341,7 +356,7 @@ static int VideoInit(RKADK_U32 u32CamId, RKADK_U32 u32ViChn, RKADK_U32 u32VencCh
 
   //init venc
   memset(&stVencChnAttr, 0, sizeof(VENC_CHN_ATTR_S));
-  stVencChnAttr.stVencAttr.enType = RK_VIDEO_ID_AVC;
+  stVencChnAttr.stVencAttr.enType = RKADK_MEDIA_GetRkCodecType(pCtx->enCodecType);
   stVencChnAttr.stVencAttr.enPixelFormat = RK_FMT_YUV420SP;
   stVencChnAttr.stVencAttr.u32MaxPicWidth = pCtx->u32Width;
   stVencChnAttr.stVencAttr.u32MaxPicHeight = pCtx->u32Height;
@@ -353,12 +368,26 @@ static int VideoInit(RKADK_U32 u32CamId, RKADK_U32 u32ViChn, RKADK_U32 u32VencCh
   stVencChnAttr.stVencAttr.u32StreamBufCnt = MuxerGetStreamBufCnt(false);
   stVencChnAttr.stVencAttr.u32BufSize = pCtx->u32Width * pCtx->u32Height * 2;
   stVencChnAttr.stRcAttr.enRcMode = VENC_RC_MODE_H264VBR;
-  stVencChnAttr.stRcAttr.stH264Vbr.u32Gop = pCtx->u32FrameRate;
-  stVencChnAttr.stRcAttr.stH264Vbr.u32BitRate = pCtx->u32Bitrate / 1000; //4M
-  stVencChnAttr.stRcAttr.stH264Vbr.fr32DstFrameRateDen = 1;
-  stVencChnAttr.stRcAttr.stH264Vbr.fr32DstFrameRateNum = pCtx->u32FrameRate;
-  stVencChnAttr.stRcAttr.stH264Vbr.u32SrcFrameRateDen = 1;
-  stVencChnAttr.stRcAttr.stH264Vbr.u32SrcFrameRateNum = pCtx->u32FrameRate;
+
+  if (stVencChnAttr.stVencAttr.enType == RK_VIDEO_ID_AVC) {
+    stVencChnAttr.stRcAttr.stH264Vbr.u32Gop = pCtx->u32FrameRate;
+    stVencChnAttr.stRcAttr.stH264Vbr.u32BitRate = pCtx->u32Bitrate / 1000; //4M
+    stVencChnAttr.stRcAttr.stH264Vbr.fr32DstFrameRateDen = 1;
+    stVencChnAttr.stRcAttr.stH264Vbr.fr32DstFrameRateNum = pCtx->u32FrameRate;
+    stVencChnAttr.stRcAttr.stH264Vbr.u32SrcFrameRateDen = 1;
+    stVencChnAttr.stRcAttr.stH264Vbr.u32SrcFrameRateNum = pCtx->u32FrameRate;
+  } else if (stVencChnAttr.stVencAttr.enType == RK_VIDEO_ID_HEVC) {
+    stVencChnAttr.stRcAttr.stH265Vbr.u32Gop = pCtx->u32FrameRate;
+    stVencChnAttr.stRcAttr.stH265Vbr.u32BitRate = pCtx->u32Bitrate / 1000; //4M
+    stVencChnAttr.stRcAttr.stH265Vbr.fr32DstFrameRateDen = 1;
+    stVencChnAttr.stRcAttr.stH265Vbr.fr32DstFrameRateNum = pCtx->u32FrameRate;
+    stVencChnAttr.stRcAttr.stH265Vbr.u32SrcFrameRateDen = 1;
+    stVencChnAttr.stRcAttr.stH265Vbr.u32SrcFrameRateNum = pCtx->u32FrameRate;
+  } else {
+    RKADK_LOGE("Codec type[%d] not support", stVencChnAttr.stVencAttr.enType);
+    return -1;
+  }
+
   ret = RK_MPI_VENC_CreateChn(u32VencChn, &stVencChnAttr);
   if (ret) {
     RKADK_LOGE("Create VENC[%d] failed[%x]", u32VencChn, ret);
@@ -981,7 +1010,7 @@ static int MuxerInit(RKADK_U32 u32CamId, RKADK_MW_PTR *ppHandle) {
         &(pCtx->stMuxerAttr.astStreamAttr[i].aHTrackSrcHandle[0]);
     aHTrackSrcHandle->enTrackType = RKADK_TRACK_SOURCE_TYPE_VIDEO;
     memcpy(aHTrackSrcHandle->unTrackSourceAttr.stVideoInfo.cPixFmt, "NV12", strlen("NV12"));
-    aHTrackSrcHandle->unTrackSourceAttr.stVideoInfo.enCodecType = RKADK_CODEC_TYPE_H264;
+    aHTrackSrcHandle->unTrackSourceAttr.stVideoInfo.enCodecType = pCtx->enCodecType;
     aHTrackSrcHandle->unTrackSourceAttr.stVideoInfo.u32FrameRate = pCtx->u32FrameRate;
     aHTrackSrcHandle->unTrackSourceAttr.stVideoInfo.u16Level = 41;
     aHTrackSrcHandle->unTrackSourceAttr.stVideoInfo.u16Profile = 100;
@@ -1034,7 +1063,8 @@ static RKADK_S32 MuxerBufFree(void *buf) {
 
 static void *MuxerGetVencMb(void *params) {
   int ret;
-  void *buf;
+  void *buf, *pThirdBuf = NULL;
+  size_t thirdBufSize = 0;
   VENC_PACK_S stPack;
   VENC_STREAM_S stFrame;
   RKADK_MUXER_DATA_S stMuxerData;
@@ -1054,20 +1084,40 @@ static void *MuxerGetVencMb(void *params) {
     if (ret == RK_SUCCESS) {
       memset(&stMuxerData, 0, sizeof(stMuxerData));
 
+      if (pCtx->number > 0 && pstThreadCtx->WriteCnt > pCtx->number) {
+        RKADK_LOGP("only write %d frame, current frame = %d", pCtx->number, pstThreadCtx->WriteCnt);
+        RK_MPI_VENC_ReleaseStream(pstThreadCtx->u32VencChn, &stFrame);
+        break;
+      }
+
       if (pCtx->bThirdPartyStream) {
         /* If it is a third-party stream that is not Rockit(such as a network stream),
          * 1. buf simulates third-party streaming input venc data
          * 2. MB_BLK must be created to store the data, then release after write RKADK_MUXER_WriteVideoFrame,
          * 3. s32VencChn must set to -1.
         */
-        buf = malloc(stFrame.pstPack->u32Len);
-        if (!buf) {
-          RKADK_LOGE("malloc video buffer failed, size = %d", stFrame.pstPack->u32Len);
-          RK_MPI_VENC_ReleaseStream(pstThreadCtx->u32VencChn, &stFrame);
-          continue;
+        if (!pIData || !pPData || ISize == 0 || PSize == 0) {
+          thirdBufSize = stFrame.pstPack->u32Len;
+          pThirdBuf = RK_MPI_MB_Handle2VirAddr(stFrame.pstPack->pMbBlk);
+        } else {
+          if (pstThreadCtx->WriteCnt % pCtx->u32FrameRate == 0) {
+            pThirdBuf = pIData;
+            thirdBufSize = ISize;
+            stMuxerData.isKeyFrame = 1;
+          } else {
+            pThirdBuf = pPData;
+            thirdBufSize = PSize;
+          }
         }
-        memset(buf, 0, stFrame.pstPack->u32Len);
-        memcpy(buf, RK_MPI_MB_Handle2VirAddr(stFrame.pstPack->pMbBlk), stFrame.pstPack->u32Len);
+
+        buf = malloc(thirdBufSize);
+        if (!buf) {
+          RKADK_LOGE("malloc video buffer failed, size = %d", thirdBufSize);
+          RK_MPI_VENC_ReleaseStream(pstThreadCtx->u32VencChn, &stFrame);
+          break;
+        }
+        memset(buf, 0, thirdBufSize);
+        memcpy(buf, pThirdBuf, thirdBufSize);
 
 #ifdef MUXER_TEST_DEBUG
         g_u32VideoMallocCnt++;
@@ -1076,7 +1126,7 @@ static void *MuxerGetVencMb(void *params) {
         stMbExtConfig.pFreeCB = MuxerBufFree;
         stMbExtConfig.pOpaque = buf;
         stMbExtConfig.pu8VirAddr = buf;
-        stMbExtConfig.u64Size = stFrame.pstPack->u32Len;
+        stMbExtConfig.u64Size = thirdBufSize;
         ret = RK_MPI_SYS_CreateMB(&stMuxerData.pMbBlk, &stMbExtConfig);
         if (ret) {
           RKADK_LOGE("Create video[%d] MB failed[%x]", pstThreadCtx->u32VencChn, ret);
@@ -1091,17 +1141,21 @@ static void *MuxerGetVencMb(void *params) {
         stMuxerData.pMbBlk = stFrame.pstPack->pMbBlk;
       }
 
-      if ((stFrame.pstPack->DataType.enH264EType == H264E_NALU_ISLICE ||
-          stFrame.pstPack->DataType.enH264EType == H264E_NALU_IDRSLICE) ||
-          (stFrame.pstPack->DataType.enH265EType == H265E_NALU_ISLICE ||
-          stFrame.pstPack->DataType.enH265EType == H265E_NALU_IDRSLICE))
-          stMuxerData.isKeyFrame = 1;
+      if (!pIData || !pPData || ISize == 0 || PSize == 0) {
+        if ((stFrame.pstPack->DataType.enH264EType == H264E_NALU_ISLICE ||
+            stFrame.pstPack->DataType.enH264EType == H264E_NALU_IDRSLICE) ||
+            (stFrame.pstPack->DataType.enH265EType == H265E_NALU_ISLICE ||
+            stFrame.pstPack->DataType.enH265EType == H265E_NALU_IDRSLICE))
+            stMuxerData.isKeyFrame = 1;
+      }
 
       stMuxerData.s32MuxerId = pstThreadCtx->u32MuxerId; // must set it, otherwise get wrong MuxerHandle
       stMuxerData.u64Pts = stFrame.pstPack->u64PTS;
-      stMuxerData.u32Len = stFrame.pstPack->u32Len;
+      stMuxerData.u32Len = thirdBufSize;
       stMuxerData.u32Seq = stFrame.u32Seq;
       RKADK_MUXER_WriteVideoFrame(stMuxerData, pstThreadCtx->pHandle);
+      RKADK_LOGD("write pstThreadCtx->WriteCnt: %d, isKeyFrame: %d", pstThreadCtx->WriteCnt, stMuxerData.isKeyFrame);
+      pstThreadCtx->WriteCnt++;
 
       if (pCtx->bThirdPartyStream && stMuxerData.pMbBlk)
         RK_MPI_MB_ReleaseMB(stMuxerData.pMbBlk);
@@ -1520,6 +1574,8 @@ int main(int argc, char *argv[]) {
   MUXER_TEST_CTX_S *pCtx = &g_ctx;
   RKADK_MW_PTR pHandle = NULL;
   FILE_CACHE_ARG stFileCacheAttr;
+  const char *pIFile = NULL;
+  const char *pPFile = NULL;
 
 #ifdef RKAIQ
   const char *tmp_optarg = optarg;
@@ -1564,6 +1620,10 @@ int main(int argc, char *argv[]) {
       pCtx->u32StreamCnt = atoi(optarg);
       break;
 
+    case 'C':
+      pCtx->enCodecType = (RKADK_CODEC_TYPE_E)atoi(optarg);
+      break;
+
     case 'k':
       pCtx->u32FragKeyFrame = 1;
       break;
@@ -1588,6 +1648,18 @@ int main(int argc, char *argv[]) {
       pCtx->u32PreRecTimeSec = atoi(optarg);
       break;
 
+    case 'n':
+      pCtx->number = atoi(optarg);
+      break;
+
+    case 'I':
+      pIFile = optarg;
+      break;
+
+    case 'P':
+      pPFile = optarg;
+      break;
+
     case 'h':
     default:
       print_usage(argv[0]);
@@ -1607,10 +1679,65 @@ int main(int argc, char *argv[]) {
   RKADK_LOGP("u32Height = %d", pCtx->u32Height);
   RKADK_LOGP("u32FrameRate = %d", pCtx->u32FrameRate);
   RKADK_LOGP("u32FragKeyFrame = %d", pCtx->u32FragKeyFrame);
+  RKADK_LOGP("enCodecType = %d", pCtx->enCodecType);
   RKADK_LOGP("audioNode = %s", pCtx->audioNode);
   RKADK_LOGP("bThirdPartyStream = %d", pCtx->bThirdPartyStream);
   RKADK_LOGP("bEnableAudio = %d", pCtx->bEnableAudio);
   RKADK_LOGP("u32PreRecTimeSec = %d", pCtx->u32PreRecTimeSec);
+  RKADK_LOGP("pIFile = %s", pIFile);
+  RKADK_LOGP("pPFile = %s", pPFile);
+  RKADK_LOGP("number: %d", pCtx->number);
+
+  if (pCtx->enCodecType > RKADK_CODEC_TYPE_H265) {
+    RKADK_LOGE("invalid codec type(%d)", pCtx->enCodecType);
+    return -1;
+  }
+
+  if (pIFile && pPFile) {
+    FILE *IFile = fopen(pIFile, "rb");
+    if (IFile) {
+      struct stat st;
+      if (fstat(fileno(IFile), &st) == 0) {
+        ISize = st.st_size;
+        pIData = malloc(ISize);
+        if (pIData) {
+          if (fread(pIData, 1, ISize, IFile) != ISize) {
+              RKADK_LOGP("fread %s failed", pIFile);
+              free(pIData);
+              pIData = NULL;
+          } else {
+            RKADK_LOGP("read %s ok, size: %d", pIFile, ISize);
+          }
+        }
+      }
+
+      fclose(IFile);
+    } else {
+      RKADK_LOGE("open %s failed", pIFile);
+    }
+
+    FILE *PFile = fopen(pPFile, "rb");
+    if (PFile) {
+      struct stat st;
+      if (fstat(fileno(PFile), &st) == 0) {
+        PSize = st.st_size;
+        pPData = malloc(PSize);
+        if (pPData) {
+          if (fread(pPData, 1, PSize, PFile) != PSize) {
+              RKADK_LOGE("fread %s failed", pPFile);
+              free(pPData);
+              pPData = NULL;
+          } else {
+            RKADK_LOGP("read %s ok, size: %d", pPFile, PSize);
+          }
+        }
+      }
+
+      fclose(PFile);
+    } else {
+      RKADK_LOGE("open %s failed", pPFile);
+    }
+  }
 
 #ifdef RKAIQ
   stIspParam.WDRMode = RK_AIQ_WORKING_MODE_NORMAL;
@@ -1733,6 +1860,12 @@ EXIT:
   RKADK_LOGP("video malloc[%d], audio malloc[%d], total[%d]", g_u32VideoMallocCnt, g_u32AudioMallocCnt, g_u32VideoMallocCnt + g_u32AudioMallocCnt);
   RKADK_LOGP("free aenc frame cnt = %d", g_u32BufFreeCnt);
 #endif
+
+  if (pIData)
+    free(pIData);
+
+  if (pPData)
+    free(pPData);
 
   RKADK_LOGP("Exit");
   return 0;
