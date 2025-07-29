@@ -78,7 +78,7 @@ typedef struct {
 
 typedef struct {
   RKADK_BOOL bEnable;                       /* enable subwindow */
-  RKADK_S32 s32CamId;                       /* subwindow camera id, set -1 when RKADK_STREAM_TYPE_DISP */
+  RKADK_S32 s32CamId;                       /* subwindow camera id, set -1 when RKADK_STREAM_TYPE_THIRD_STREAM */
   RKADK_STREAM_TYPE_E enStreamType;         /* subwindow stream type */
   RKADK_DISP_VO_CFG_S stVoCfg;              /* VO configuration reads from ini when RKADK_STREAM_TYPE_DISP */
   RKADK_DISP_VDEC_CFG_S stVdecCfg;          /* stream must set stVdecCfg when RKADK_STREAM_TYPE_THIRD_STREAM */

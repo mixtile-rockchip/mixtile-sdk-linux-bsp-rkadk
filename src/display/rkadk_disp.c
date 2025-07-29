@@ -762,7 +762,7 @@ static RKADK_S32 RKADK_DISP_SubStreamInit(RKADK_DISP_HANDLE_S *pHandle) {
       stVoChn.s32DevId = pstDispCfg->vo_layer;
       stVoChn.s32ChnId = pstSubStream->stVoCfg.u32VoChn;
 
-      if (pstSubStream->enStreamType == RKADK_STREAM_TYPE_THIRD_STREAM)  {
+      if (pstSubStream->enStreamType == RKADK_STREAM_TYPE_THIRD_STREAM) {
 #if 0
         // VDEC Bind VO
         MPP_CHN_S stVdecChn;

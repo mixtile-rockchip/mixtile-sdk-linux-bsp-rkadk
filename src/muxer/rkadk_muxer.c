@@ -1362,9 +1362,7 @@ static bool RKADK_MUXER_Proc(void *params) {
     // Create muxer
     if (pstMuxerHandle->bEnableStream) {
       pts = cell->pts;
-      if (pstMuxer->enRecType == RKADK_REC_TYPE_LAPSE) {
-        cell->pts = cell->pts / pstMuxerHandle->stVideo.frame_rate_num;
-      } else if (pstMuxer->enRecType == RKADK_REC_TYPE_AOV_LAPSE) {
+      if (pstMuxer->enRecType != RKADK_REC_TYPE_NORMAL) {
         if (pstMuxerHandle->startTime != 0 && cell->pool == &pstMuxerHandle->stVFree) {
           u32LapseFrameInterval = 1000000 / pstMuxerHandle->stVideo.frame_rate_num; // us
           pstMuxerHandle->lapseTimeStamp += u32LapseFrameInterval;
@@ -2471,7 +2469,7 @@ static void RKADK_MUXER_NotifyCallback(int cmd, void *msg0, void *msg1) {
   }
 }
 
-void RKADK_MUXER_FsCacheNotify() {
+static void RKADK_MUXER_FsCacheNotify() {
   file_msg_reg_callback(RKADK_MUXER_NotifyCallback);
 }
 #endif

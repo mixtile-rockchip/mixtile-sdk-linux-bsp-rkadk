@@ -393,7 +393,6 @@ bool RKADK_MUXER_IsUseVpss(RKADK_MW_PTR pHandle, RKADK_S32 s32VencChn);
 RKADK_S32 RKADK_MUXER_UpdateRes(RKADK_MW_PTR pHandle, RKADK_U32 chnId,
                               RKADK_U32 u32Wdith, RKADK_U32 u32Hieght);
 
-void RKADK_MUXER_FsCacheNotify();
 int RKADK_MUXER_FileCacheInit(FILE_CACHE_ARG *pstFileCacheAttr);
 RKADK_S32 RKADK_MUXER_FileCacheDeInit();
 
