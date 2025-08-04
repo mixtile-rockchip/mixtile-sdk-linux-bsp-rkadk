@@ -515,7 +515,7 @@ RKADK_PARAM_AUDIO_CFG_S *RKADK_PARAM_GetAudioCfg(RKADK_VOID);
 VENC_RC_MODE_E RKADK_PARAM_GetRcMode(char *rcMode,
                                      RKADK_CODEC_TYPE_E enCodecType);
 
-RKADK_S32 RKADK_PARAM_SetVAdvancedParam(RKADK_PARAM_VENC_ATTR_S stVencAttr);
+RKADK_S32 RKADK_PARAM_SetVAdvancedParam(RKADK_U32 u32CamId, RKADK_STREAM_TYPE_E enStreamType, RKADK_PARAM_VENC_ATTR_S stVencAttr);
 
 RKADK_STREAM_TYPE_E RKADK_PARAM_VencChnMux(RKADK_U32 u32CamId,
                                            RKADK_U32 u32ChnId);

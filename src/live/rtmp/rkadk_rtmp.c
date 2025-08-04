@@ -348,15 +348,14 @@ static RKADK_S32 RKADK_RTMP_EnableVideo(RKADK_U32 u32CamId, MPP_CHN_S stViChn,
   }
   RKADK_BUFINFO("create venc[%d]", stVencChn.s32ChnId);
 
-  RKADK_PARAM_SetVAdvancedParam(pstLiveCfg->attribute);
+  RKADK_PARAM_SetVAdvancedParam(u32CamId, RKADK_STREAM_TYPE_LIVE, pstLiveCfg->attribute);
 
   //if use isp, set mirror/flip using aiq
   if (!pstSensorCfg->used_isp) {
-    RKADK_STREAM_TYPE_E enStrmType = RKADK_STREAM_TYPE_LIVE;
     if (pstSensorCfg->mirror)
-      RKADK_MEDIA_ToggleVencMirror(u32CamId, enStrmType, pstSensorCfg->mirror);
+      RKADK_MEDIA_ToggleVencMirror(u32CamId, RKADK_STREAM_TYPE_LIVE, pstSensorCfg->mirror);
     if (pstSensorCfg->flip)
-      RKADK_MEDIA_ToggleVencFlip(u32CamId, enStrmType, pstSensorCfg->flip);
+      RKADK_MEDIA_ToggleVencFlip(u32CamId, RKADK_STREAM_TYPE_LIVE, pstSensorCfg->flip);
   }
 
   return 0;

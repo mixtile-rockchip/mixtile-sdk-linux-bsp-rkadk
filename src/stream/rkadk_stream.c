@@ -419,15 +419,14 @@ RKADK_S32 RKADK_STREAM_VideoInit(RKADK_STREAM_VIDEO_ATTR_S *pstVideoAttr,
   RKADK_BUFINFO("create venc[%d]", stVencChn.s32ChnId);
 
   RK_MPI_VENC_SetSceneMode(stVencChn.s32ChnId, RKADK_ENCODE_SENSE_CVR);
-  RKADK_PARAM_SetVAdvancedParam(pstStreamCfg->attribute);
+  RKADK_PARAM_SetVAdvancedParam(pVideoHandle->u32CamId, RKADK_STREAM_TYPE_PREVIEW, pstStreamCfg->attribute);
 
   //if use isp, set mirror/flip using aiq
   if (!pstSensorCfg->used_isp) {
-    RKADK_STREAM_TYPE_E enStrmType = RKADK_STREAM_TYPE_PREVIEW;
     if (pstSensorCfg->mirror)
-      RKADK_MEDIA_ToggleVencMirror(pstVideoAttr->u32CamId, enStrmType, pstSensorCfg->mirror);
+      RKADK_MEDIA_ToggleVencMirror(pstVideoAttr->u32CamId, RKADK_STREAM_TYPE_PREVIEW, pstSensorCfg->mirror);
     if (pstSensorCfg->flip)
-      RKADK_MEDIA_ToggleVencFlip(pstVideoAttr->u32CamId, enStrmType, pstSensorCfg->flip);
+      RKADK_MEDIA_ToggleVencFlip(pstVideoAttr->u32CamId, RKADK_STREAM_TYPE_PREVIEW, pstSensorCfg->flip);
   }
 
   ret = RKADK_STREAM_VencGetData(pVideoHandle->u32CamId, &stVencChn, pVideoHandle);

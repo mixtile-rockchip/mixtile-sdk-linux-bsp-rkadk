@@ -182,31 +182,6 @@ typedef enum {
   RKADK_DECODE_MODE_BUTT,
 } RKADK_VDEC_DECODE_MODE_E;
 
-typedef struct tagRKADK_PARAM_VENC_PARAM_S {
-  /* rc param */
-  RKADK_S32 first_frame_qp; /* start QP value of the first frame */
-  RKADK_S32 qp_step;
-  RKADK_S32 max_qp; /* max QP: [8, 51] */
-  RKADK_S32 min_qp; /* min QP: [0, 48], can't be larger than max_qp */
-  RKADK_S32 frame_min_qp; /* range:[0, 51]; the frame min QP value, recommended larger than min_qp */
-  RKADK_S32 frame_max_qp; /* range:[0, 51]; the frame max QP value */
-  RKADK_S32 i_min_qp; /* min qp for i frame */
-  RKADK_S32 i_frame_min_qp; /* range:[0, 51]; the I frame min QP value, recommended larger than i_min_qp */
-  RKADK_S32 i_frame_max_qp; /* range:[0, 51]; the I frame max QP value */
-
-  bool hier_qp_en;
-  char hier_qp_delta[RKADK_BUFFER_LEN];
-  char hier_frame_num[RKADK_BUFFER_LEN];
-
-  bool full_range;
-  bool scaling_list;
-
-  RKADK_S32 flt_str_i;  /* RW; Range:[0,3] */
-  RKADK_S32 flt_str_p;  /* RW; Range:[0,3] */
-  char aq_step_i[RKADK_BUFFER_LEN];
-  char aq_step_p[RKADK_BUFFER_LEN];
-} RKADK_PARAM_VENC_PARAM_S;
-
 typedef struct tagRKADK_PARAM_VENC_ATTR_S {
   RKADK_U32 max_width;
   RKADK_U32 max_height;
@@ -224,7 +199,6 @@ typedef struct tagRKADK_PARAM_VENC_ATTR_S {
   RKADK_U32 vpss_chn;
   bool post_aiisp;
   char rc_mode[RKADK_RC_MODE_LEN]; /* options: CBR/VBR/AVBR */
-  RKADK_PARAM_VENC_PARAM_S venc_param;
 } RKADK_PARAM_VENC_ATTR_S;
 
 typedef struct {
@@ -258,7 +232,7 @@ typedef struct {
 /* CameraID Check */
 #define RKADK_CHECK_CAMERAID(id, errcode)                                      \
   do {                                                                         \
-    if ((id) >= RKADK_MAX_SENSOR_CNT) {                                        \
+    if ((id) < 0 || (id) >= RKADK_MAX_SENSOR_CNT) {                            \
       RKADK_LOGE("invalid camera id: %d", id);                                 \
       return errcode;                                                          \
     }                                                                          \

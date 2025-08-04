@@ -682,15 +682,14 @@ RKADK_S32 RKADK_RTSP_Init(RKADK_U32 u32CamId, RKADK_U32 port, const char *path,
   RKADK_BUFINFO("create venc[%d]", stVencChn.s32ChnId);
 
   RK_MPI_VENC_SetSceneMode(stVencChn.s32ChnId, RKADK_ENCODE_SENSE_CVR);
-  RKADK_PARAM_SetVAdvancedParam(pstLiveCfg->attribute);
+  RKADK_PARAM_SetVAdvancedParam(u32CamId, RKADK_STREAM_TYPE_LIVE, pstLiveCfg->attribute);
 
   //if use isp, set mirror/flip using aiq
   if (!pstSensorCfg->used_isp) {
-    RKADK_STREAM_TYPE_E enStrmType = RKADK_STREAM_TYPE_LIVE;
     if (pstSensorCfg->mirror)
-      RKADK_MEDIA_ToggleVencMirror(u32CamId, enStrmType, pstSensorCfg->mirror);
+      RKADK_MEDIA_ToggleVencMirror(u32CamId, RKADK_STREAM_TYPE_LIVE, pstSensorCfg->mirror);
     if (pstSensorCfg->flip)
-      RKADK_MEDIA_ToggleVencFlip(u32CamId, enStrmType, pstSensorCfg->flip);
+      RKADK_MEDIA_ToggleVencFlip(u32CamId, RKADK_STREAM_TYPE_LIVE, pstSensorCfg->flip);
   }
 
   ret = RKADK_RTSP_VencGetData(u32CamId, &stVencChn, pHandle);

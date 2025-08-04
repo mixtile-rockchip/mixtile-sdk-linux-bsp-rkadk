@@ -49,7 +49,7 @@ static void SetVersion() {
 
   strcpy(stParamVersion.version, RKADK_PARAM_VERSION);
 
-  RKADK_Struct2Ini(RKADK_PARAM_PATH, &stParamVersion, g_stVersionMapTable,
+  RKADK_Struct2Ini(-1, RKADK_PARAM_PATH, &stParamVersion, g_stVersionMapTable,
                    sizeof(g_stVersionMapTable) / sizeof(RKADK_SI_CONFIG_MAP_S));
 }
 
@@ -62,7 +62,7 @@ static void SetCommCfg() {
   stParamCommCfg.mic_volume = 100;
   stParamCommCfg.vpss_devcie = 1;
 
-  RKADK_Struct2Ini(RKADK_PARAM_PATH, &stParamCommCfg, g_stCommCfgMapTable,
+  RKADK_Struct2Ini(-1, RKADK_PARAM_PATH, &stParamCommCfg, g_stCommCfgMapTable,
                    sizeof(g_stCommCfgMapTable) / sizeof(RKADK_SI_CONFIG_MAP_S));
 }
 
@@ -83,7 +83,7 @@ static void SetSensorCfg() {
 
   memset(sensorPath, 0, RKADK_PATH_LEN);
   sprintf(sensorPath, "%s_%d.ini", RKADK_PARAM_PATH_SENSOR_PREFIX, 0);
-  RKADK_Struct2Ini(sensorPath, &stSensorCfg, g_stSensorCfgMapTable,
+  RKADK_Struct2Ini(0, sensorPath, &stSensorCfg, g_stSensorCfgMapTable,
                    sizeof(g_stSensorCfgMapTable) /
                        sizeof(RKADK_SI_CONFIG_MAP_S));
 }
@@ -103,7 +103,7 @@ static void SetAudioCfg() {
   stAudioCfg.vqe_mode = RKADK_VQE_MODE_AI_RECORD;
   stAudioCfg.codec_type = RKADK_CODEC_TYPE_MP3;
 
-  RKADK_Struct2Ini(RKADK_PARAM_PATH, &stAudioCfg, g_stAudioCfgMapTable,
+  RKADK_Struct2Ini(-1, RKADK_PARAM_PATH, &stAudioCfg, g_stAudioCfgMapTable,
                    sizeof(g_stAudioCfgMapTable) /
                        sizeof(RKADK_SI_CONFIG_MAP_S));
 }
@@ -135,13 +135,6 @@ static void SetRecCfg() {
   stParamRecCfg.attribute[0].vpss_grp = 0;
   stParamRecCfg.attribute[0].vpss_chn = 0;
   strcpy(stParamRecCfg.attribute[0].rc_mode, "CBR");
-  stParamRecCfg.attribute[0].venc_param.max_qp = 48;
-  stParamRecCfg.attribute[0].venc_param.min_qp = 8;
-  stParamRecCfg.attribute[0].venc_param.full_range = true;
-  stParamRecCfg.attribute[0].venc_param.scaling_list = true;
-  stParamRecCfg.attribute[0].venc_param.hier_qp_en = true;
-  strcpy(stParamRecCfg.attribute[0].venc_param.hier_qp_delta, "-3,0,0,0");
-  strcpy(stParamRecCfg.attribute[0].venc_param.hier_frame_num, "3,0,0,0");
 
   stParamRecCfg.record_time_cfg[1].record_time = 60;
   stParamRecCfg.record_time_cfg[1].splite_time = 60;
@@ -158,37 +151,20 @@ static void SetRecCfg() {
   stParamRecCfg.attribute[1].vpss_grp = 2;
   stParamRecCfg.attribute[1].vpss_chn = 0;
   strcpy(stParamRecCfg.attribute[1].rc_mode, "VBR");
-  stParamRecCfg.attribute[1].venc_param.max_qp = 48;
-  stParamRecCfg.attribute[1].venc_param.min_qp = 8;
-  stParamRecCfg.attribute[1].venc_param.full_range = true;
-  stParamRecCfg.attribute[1].venc_param.scaling_list = true;
-  stParamRecCfg.attribute[1].venc_param.hier_qp_en = true;
-  strcpy(stParamRecCfg.attribute[1].venc_param.hier_qp_delta, "-3,0,0,0");
-  strcpy(stParamRecCfg.attribute[1].venc_param.hier_frame_num, "3,0,0,0");
 
   memset(sensorPath, 0, RKADK_PATH_LEN);
   sprintf(sensorPath, "%s_%d.ini", RKADK_PARAM_PATH_SENSOR_PREFIX, 0);
 
-  RKADK_Struct2Ini(sensorPath, &stParamRecCfg, g_stRecCfgMapTable,
+  RKADK_Struct2Ini(0, sensorPath, &stParamRecCfg, g_stRecCfgMapTable,
                    sizeof(g_stRecCfgMapTable) / sizeof(RKADK_SI_CONFIG_MAP_S));
-  RKADK_Struct2Ini(
-      sensorPath, &stParamRecCfg.attribute[0], g_stRecCfgMapTable_0,
+  RKADK_Struct2Ini(0, sensorPath, &stParamRecCfg.attribute[0], g_stRecCfgMapTable_0,
       sizeof(g_stRecCfgMapTable_0) / sizeof(RKADK_SI_CONFIG_MAP_S));
-  RKADK_Struct2Ini(
-      sensorPath, &stParamRecCfg.attribute[1], g_stRecCfgMapTable_1,
+  RKADK_Struct2Ini(0, sensorPath, &stParamRecCfg.attribute[1], g_stRecCfgMapTable_1,
       sizeof(g_stRecCfgMapTable_1) / sizeof(RKADK_SI_CONFIG_MAP_S));
-  RKADK_Struct2Ini(
-      sensorPath, &stParamRecCfg.record_time_cfg[0], g_stRecTimeCfgMapTable_0,
+  RKADK_Struct2Ini(0, sensorPath, &stParamRecCfg.record_time_cfg[0], g_stRecTimeCfgMapTable_0,
       sizeof(g_stRecTimeCfgMapTable_0) / sizeof(RKADK_SI_CONFIG_MAP_S));
-  RKADK_Struct2Ini(
-      sensorPath, &stParamRecCfg.record_time_cfg[1], g_stRecTimeCfgMapTable_1,
+  RKADK_Struct2Ini(0, sensorPath, &stParamRecCfg.record_time_cfg[1], g_stRecTimeCfgMapTable_1,
       sizeof(g_stRecTimeCfgMapTable_1) / sizeof(RKADK_SI_CONFIG_MAP_S));
-  RKADK_Struct2Ini(sensorPath, &stParamRecCfg.attribute[0].venc_param,
-                   g_stRecParamMapTable_0, sizeof(g_stRecParamMapTable_0) /
-                                               sizeof(RKADK_SI_CONFIG_MAP_S));
-  RKADK_Struct2Ini(sensorPath, &stParamRecCfg.attribute[1].venc_param,
-                   g_stRecParamMapTable_1, sizeof(g_stRecParamMapTable_1) /
-                                               sizeof(RKADK_SI_CONFIG_MAP_S));
 }
 
 static void SetStreamCfg() {
@@ -208,24 +184,13 @@ static void SetStreamCfg() {
   stStreamCfg.attribute.vpss_grp = 2;
   stStreamCfg.attribute.vpss_chn = 0;
   strcpy(stStreamCfg.attribute.rc_mode, "VBR");
-  stStreamCfg.attribute.venc_param.max_qp = 48;
-  stStreamCfg.attribute.venc_param.min_qp = 8;
-  stStreamCfg.attribute.venc_param.full_range = true;
-  stStreamCfg.attribute.venc_param.scaling_list = true;
-  stStreamCfg.attribute.venc_param.hier_qp_en = true;
-  strcpy(stStreamCfg.attribute.venc_param.hier_qp_delta, "-3,0,0,0");
-  strcpy(stStreamCfg.attribute.venc_param.hier_frame_num, "3,0,0,0");
 
   memset(sensorPath, 0, RKADK_PATH_LEN);
   sprintf(sensorPath, "%s_%d.ini", RKADK_PARAM_PATH_SENSOR_PREFIX, 0);
 
-  RKADK_Struct2Ini(sensorPath, &stStreamCfg, g_stPreviewCfgMapTable,
+  RKADK_Struct2Ini(0, sensorPath, &stStreamCfg, g_stPreviewCfgMapTable,
                    sizeof(g_stPreviewCfgMapTable) /
                       sizeof(RKADK_SI_CONFIG_MAP_S));
-
-  RKADK_Struct2Ini(sensorPath, &stStreamCfg.attribute.venc_param,
-                   g_stPreviewParamMapTable, sizeof(g_stPreviewParamMapTable) /
-                                                 sizeof(RKADK_SI_CONFIG_MAP_S));
 }
 
 static void SetLiveCfg() {
@@ -244,23 +209,12 @@ static void SetLiveCfg() {
   stLiveCfg.attribute.vpss_grp = 2;
   stLiveCfg.attribute.vpss_chn = 0;
   strcpy(stLiveCfg.attribute.rc_mode, "VBR");
-  stLiveCfg.attribute.venc_param.max_qp = 48;
-  stLiveCfg.attribute.venc_param.min_qp = 8;
-  stLiveCfg.attribute.venc_param.full_range = true;
-  stLiveCfg.attribute.venc_param.scaling_list = true;
-  stLiveCfg.attribute.venc_param.hier_qp_en = true;
-  strcpy(stLiveCfg.attribute.venc_param.hier_qp_delta, "-3,0,0,0");
-  strcpy(stLiveCfg.attribute.venc_param.hier_frame_num, "3,0,0,0");
 
   memset(sensorPath, 0, RKADK_PATH_LEN);
   sprintf(sensorPath, "%s_%d.ini", RKADK_PARAM_PATH_SENSOR_PREFIX, 0);
 
-  RKADK_Struct2Ini(sensorPath, &stLiveCfg, g_stLiveCfgMapTable,
+  RKADK_Struct2Ini(0, sensorPath, &stLiveCfg, g_stLiveCfgMapTable,
                    sizeof(g_stLiveCfgMapTable) / sizeof(RKADK_SI_CONFIG_MAP_S));
-
-  RKADK_Struct2Ini(sensorPath, &stLiveCfg.attribute.venc_param,
-                   g_stLiveParamMapTable, sizeof(g_stLiveParamMapTable) /
-                                              sizeof(RKADK_SI_CONFIG_MAP_S));
 }
 
 static void SetPhotoCfg() {
@@ -280,9 +234,8 @@ static void SetPhotoCfg() {
   memset(sensorPath, 0, RKADK_PATH_LEN);
   sprintf(sensorPath, "%s_%d.ini", RKADK_PARAM_PATH_SENSOR_PREFIX, 0);
 
-  RKADK_Struct2Ini(sensorPath, &stPhotoCfg, g_stPhotoCfgMapTable,
-                   sizeof(g_stPhotoCfgMapTable) /
-                       sizeof(RKADK_SI_CONFIG_MAP_S));
+  RKADK_Struct2Ini(0, sensorPath, &stPhotoCfg, g_stPhotoCfgMapTable,
+                   sizeof(g_stPhotoCfgMapTable) / sizeof(RKADK_SI_CONFIG_MAP_S));
 }
 
 static void SetViCfg() {
@@ -300,7 +253,7 @@ static void SetViCfg() {
   stViCfg.buf_cnt = VIDEO_BUFFER_COUNT;
   strcpy(stViCfg.pix_fmt, "NV12");
   strcpy(stViCfg.module, "RECORD_MAIN|PHOTO");
-  RKADK_Struct2Ini(sensorPath, &stViCfg, g_stViCfgMapTable_0,
+  RKADK_Struct2Ini(0, sensorPath, &stViCfg, g_stViCfgMapTable_0,
                    sizeof(g_stViCfgMapTable_0) / sizeof(RKADK_SI_CONFIG_MAP_S));
 
   memset(&stViCfg, 0, sizeof(RKADK_PARAM_VI_CFG_S));
@@ -311,7 +264,7 @@ static void SetViCfg() {
   stViCfg.buf_cnt = VIDEO_BUFFER_COUNT;
   strcpy(stViCfg.pix_fmt, "NV12");
   strcpy(stViCfg.module, "THUMB");
-  RKADK_Struct2Ini(sensorPath, &stViCfg, g_stViCfgMapTable_1,
+  RKADK_Struct2Ini(0, sensorPath, &stViCfg, g_stViCfgMapTable_1,
                    sizeof(g_stViCfgMapTable_1) / sizeof(RKADK_SI_CONFIG_MAP_S));
 
   memset(&stViCfg, 0, sizeof(RKADK_PARAM_VI_CFG_S));
@@ -322,7 +275,7 @@ static void SetViCfg() {
   stViCfg.height = STREAM_VIDEO_HEIGHT;
   strcpy(stViCfg.pix_fmt, "NV12");
   strcpy(stViCfg.module, "RECORD_SUB|PREVIEW|LIVE|DISP");
-  RKADK_Struct2Ini(sensorPath, &stViCfg, g_stViCfgMapTable_2,
+  RKADK_Struct2Ini(0, sensorPath, &stViCfg, g_stViCfgMapTable_2,
                    sizeof(g_stViCfgMapTable_2) / sizeof(RKADK_SI_CONFIG_MAP_S));
 
   memset(&stViCfg, 0, sizeof(RKADK_PARAM_VI_CFG_S));
@@ -333,7 +286,7 @@ static void SetViCfg() {
   stViCfg.buf_cnt = VIDEO_BUFFER_COUNT;
   strcpy(stViCfg.pix_fmt, "NV12");
   strcpy(stViCfg.module, "NONE");
-  RKADK_Struct2Ini(sensorPath, &stViCfg, g_stViCfgMapTable_3,
+  RKADK_Struct2Ini(0, sensorPath, &stViCfg, g_stViCfgMapTable_3,
                    sizeof(g_stViCfgMapTable_3) / sizeof(RKADK_SI_CONFIG_MAP_S));
 }
 
@@ -360,7 +313,7 @@ static void SetDispCfg() {
   stDispCfg.vo_device = 0;
   stDispCfg.vo_layer = 0;
   stDispCfg.vo_chn = 0;
-  RKADK_Struct2Ini(sensorPath, &stDispCfg, g_stDispCfgMapTable,
+  RKADK_Struct2Ini(0, sensorPath, &stDispCfg, g_stDispCfgMapTable,
                    sizeof(g_stDispCfgMapTable) / sizeof(RKADK_SI_CONFIG_MAP_S));
 }
 
@@ -381,7 +334,7 @@ static void SetThumbCfg() {
   stThumbCfg.vpss_chn = THUMB_VPSS_CHN;
   stThumbCfg.qfactor = 50;
 
-  RKADK_Struct2Ini(sensorPath, &stThumbCfg, g_stThumbCfgMapTable,
+  RKADK_Struct2Ini(0, sensorPath, &stThumbCfg, g_stThumbCfgMapTable,
                    sizeof(g_stThumbCfgMapTable) / sizeof(RKADK_SI_CONFIG_MAP_S));
 }
 
@@ -396,6 +349,7 @@ int main(int argc, char *argv[]) {
          "input 'set' key to write config param to ini file\n"
          "input 'get' key to read config param from ini file\n");
 
+  RKADK_PARAM_Init(NULL, NULL);
   RKADK_MPI_SYS_Init();
 
   while (!is_quit) {

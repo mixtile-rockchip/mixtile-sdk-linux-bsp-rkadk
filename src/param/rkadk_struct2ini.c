@@ -22,39 +22,46 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <pthread.h>
 
-RKADK_S32 RKADK_IniLoad(char *iniFile, dictionary *pstIni) {
-  RKADK_CHECK_POINTER(iniFile, RKADK_FAILURE);
+typedef struct {
+  pthread_mutex_t mutex;
+  dictionary *dict[RKADK_MAX_SENSOR_CNT];
+} RKADK_INI_CTX_S;
 
-  if (access(iniFile, F_OK)) {
-    RKADK_LOGD("%s don't exist, create an empty file", iniFile);
-    FILE *file = fopen(iniFile, "w+");
-    if (file) {
-      fclose(file);
-    } else {
-      RKADK_LOGE("%s creation failed", iniFile);
-      return RKADK_FAILURE;
+static RKADK_INI_CTX_S gCtx;
+
+int RKADK_IniInit() {
+  int ret;
+
+  memset(&gCtx, 0, sizeof(RKADK_INI_CTX_S));
+  ret = pthread_mutex_init(&gCtx.mutex, NULL);
+  if (ret) {
+    RKADK_LOGE("param mutex init failed[%d]", ret);
+    return -1;
+  }
+
+  return 0;
+}
+
+void RKADK_IniDeinit() {
+  for (int i = 0; i < RKADK_MAX_SENSOR_CNT; i++) {
+    if (gCtx.dict[i]) {
+      iniparser_freedict(gCtx.dict[i]);
+      RKADK_LOGD("iniparser_freedict[%p] ok", gCtx.dict[i]);
+      gCtx.dict[i] = NULL;
     }
   }
 
-  pstIni = iniparser_load(iniFile);
-  if (pstIni == NULL) {
-    RKADK_LOGE("can't parse file: %s", iniFile);
-    return RKADK_FAILURE;
-  }
-
-  return RKADK_SUCCESS;
+  pthread_mutex_destroy(&gCtx.mutex);
 }
 
-void RKADK_IniFree(dictionary *pstIni) {
-  RKADK_CHECK_POINTER_N(pstIni);
-  iniparser_freedict(pstIni);
-}
-
-RKADK_S32 RKADK_Ini2Struct(char *iniFile, void *structAddr,
+RKADK_S32 RKADK_Ini2Struct(int camId, char *iniFile, void *structAddr,
                            RKADK_SI_CONFIG_MAP_S *mapTable, int mapTableSize) {
-  char sectionKey[SI_MAX_SEARCH_STRING] = {0};
   int searchLen = 0;
+  dictionary *ini = NULL;
+  bool bSensorIni = false;
+  char sectionKey[SI_MAX_SEARCH_STRING] = {0};
 
   RKADK_CHECK_POINTER(iniFile, RKADK_FAILURE);
   RKADK_CHECK_POINTER(structAddr, RKADK_FAILURE);
@@ -65,18 +72,33 @@ RKADK_S32 RKADK_Ini2Struct(char *iniFile, void *structAddr,
     return RKADK_FAILURE;
   }
 
-  dictionary *ini = iniparser_load(iniFile);
-  if (ini == NULL) {
-    RKADK_LOGE("can't parse file: %s", iniFile);
-    return RKADK_FAILURE;
+  pthread_mutex_lock(&gCtx.mutex);
+  if (camId >= 0 && camId < RKADK_MAX_SENSOR_CNT && strstr(iniFile, "rkadk_setting_sensor_")) {
+    bSensorIni = true;
+
+    if (!gCtx.dict[camId]) {
+      gCtx.dict[camId] = iniparser_load(iniFile);
+      if (gCtx.dict[camId] == NULL) {
+        RKADK_LOGE("iniparser_load file[%s] failed", iniFile);
+        goto EXIT;
+      }
+      RKADK_LOGD("iniparser_load[%s] ok, dict[%p]", iniFile, gCtx.dict[camId]);
+    }
+
+    ini = gCtx.dict[camId];
+  } else {
+    ini = iniparser_load(iniFile);
+    if (ini == NULL) {
+      RKADK_LOGE("iniparser_load file[%s] failed", iniFile);
+      goto EXIT;
+    }
   }
 
   for (int i = 0; i < mapTableSize; i++) {
-    searchLen =
-        strlen(mapTable[i].structName) + strlen(mapTable[i].structMember);
+    searchLen = strlen(mapTable[i].structName) + strlen(mapTable[i].structMember);
     if (searchLen >= (SI_MAX_SEARCH_STRING - 1)) {
       RKADK_LOGE("searchLen[%d] is too long", searchLen);
-      return RKADK_FAILURE;
+      goto EXIT;
     }
 
     memset(sectionKey, 0, sizeof(sectionKey));
@@ -86,20 +108,9 @@ RKADK_S32 RKADK_Ini2Struct(char *iniFile, void *structAddr,
 
     if (mapTable[i].keyVlaueType == int_e) {
       int keyInt = iniparser_getint(ini, sectionKey, -1);
-      if (keyInt == -1 && strcmp(mapTable[i].structMember, "first_frame_qp")
-        && strcmp(mapTable[i].structMember, "max_qp")
-        && strcmp(mapTable[i].structMember, "min_qp")
-        && strcmp(mapTable[i].structMember, "frame_min_qp")
-        && strcmp(mapTable[i].structMember, "frame_max_qp")
-        && strcmp(mapTable[i].structMember, "i_min_qp")
-        && strcmp(mapTable[i].structMember, "i_frame_min_qp")
-        && strcmp(mapTable[i].structMember, "i_frame_max_qp")
-        && strcmp(mapTable[i].structMember, "flt_str_i")
-        && strcmp(mapTable[i].structMember, "flt_str_p")) {
-#ifdef RKADK_DUMP_CONFIG
-        RKADK_LOGE("int [%s]: not exist", sectionKey);
-#endif
-        return RKADK_PARAM_NOT_EXIST;
+      if (keyInt == -1) {
+        RKADK_LOGE("int[%s] not exist", sectionKey);
+        goto EXIT;
       } else {
         *(int *)((char *)structAddr + mapTable[i].offset) = keyInt;
       }
@@ -118,10 +129,8 @@ RKADK_S32 RKADK_Ini2Struct(char *iniFile, void *structAddr,
           }
         }
       } else {
-#ifdef RKADK_DUMP_CONFIG
-        RKADK_LOGE("string [%s]: not exist", sectionKey);
-#endif
-        return RKADK_PARAM_NOT_EXIST;
+        RKADK_LOGE("string[%s] not exist", sectionKey);
+        goto EXIT;
       }
     } else if (mapTable[i].keyVlaueType == double_e) {
       double keyDouble = iniparser_getdouble(ini, sectionKey, -1.0);
@@ -130,10 +139,8 @@ RKADK_S32 RKADK_Ini2Struct(char *iniFile, void *structAddr,
       if (fabs(keyDouble - (-1.0)) > EPS) {
         *(double *)((char *)structAddr + mapTable[i].offset) = keyDouble;
       } else {
-#ifdef RKADK_DUMP_CONFIG
-        RKADK_LOGE("double [%s]: not exist", sectionKey);
-#endif
-        return RKADK_PARAM_NOT_EXIST;
+        RKADK_LOGE("double[%s] not exist", sectionKey);
+        goto EXIT;
       }
     } else if (mapTable[i].keyVlaueType == bool_e) {
       int keyBool = iniparser_getboolean(ini, sectionKey, -1);
@@ -143,20 +150,40 @@ RKADK_S32 RKADK_Ini2Struct(char *iniFile, void *structAddr,
         else
           *(bool *)((char *)structAddr + mapTable[i].offset) = false;
       } else {
-#ifdef RKADK_DUMP_CONFIG
-        RKADK_LOGE("bool [%s] not exist", sectionKey);
-#endif
-        return RKADK_PARAM_NOT_EXIST;
+        RKADK_LOGE("bool[%s] not exist", sectionKey);
+        goto EXIT;
       }
     }
   }
 
-  iniparser_freedict(ini);
+  if (ini && !bSensorIni) {
+    iniparser_freedict(ini);
+  }
+
+  pthread_mutex_unlock(&gCtx.mutex);
   return RKADK_SUCCESS;
+
+EXIT:
+  if (bSensorIni) {
+    if (gCtx.dict[camId]) {
+      iniparser_freedict(gCtx.dict[camId]);
+      gCtx.dict[camId] = NULL;
+    }
+  } else if (ini) { 
+    iniparser_freedict(ini);
+  }
+
+  pthread_mutex_unlock(&gCtx.mutex);
+  RKADK_LOGE("iniFile[%s] to struct failed", iniFile);
+  return RKADK_FAILURE;
 }
 
-RKADK_S32 RKADK_Struct2Ini(char *iniFile, void *structAddr,
+RKADK_S32 RKADK_Struct2Ini(int camId, char *iniFile, void *structAddr,
                            RKADK_SI_CONFIG_MAP_S *mapTable, int mapTableSize) {
+  int ret = RKADK_FAILURE;
+  FILE *fp = NULL;
+  bool bSensorIni = false;
+  dictionary *ini = NULL;
   char temp[SI_CONFIG_MAP_STR_LENGTH_MAX] = {0};
   char sectionKey[SI_MAX_SEARCH_STRING] = {0};
 
@@ -169,21 +196,26 @@ RKADK_S32 RKADK_Struct2Ini(char *iniFile, void *structAddr,
     return RKADK_FAILURE;
   }
 
-  if (access(iniFile, F_OK)) {
-    RKADK_LOGD("%s don't exist, create", iniFile);
-    FILE *file = fopen(iniFile, "w+");
-    if (file) {
-      fclose(file);
-    } else {
-      RKADK_LOGE("%s creation failed", iniFile);
-      return RKADK_FAILURE;
-    }
-  }
+  pthread_mutex_lock(&gCtx.mutex);
+  if (camId >= 0 && camId < RKADK_MAX_SENSOR_CNT && strstr(iniFile, "rkadk_setting_sensor_")) {
+    bSensorIni = true;
 
-  dictionary *ini = iniparser_load(iniFile);
-  if (ini == NULL) {
-    RKADK_LOGE("can't parse file: %s", iniFile);
-    return RKADK_FAILURE;
+    if (!gCtx.dict[camId]) {
+      gCtx.dict[camId] = iniparser_load(iniFile);
+      if (gCtx.dict[camId] == NULL) {
+        RKADK_LOGE("iniparser_load file[%s] failed", iniFile);
+        goto EXIT;
+      }
+      RKADK_LOGD("iniparser_load[%s] ok, dict: %p", iniFile, gCtx.dict[camId]);
+    }
+
+    ini = gCtx.dict[camId];
+  } else {
+    ini = iniparser_load(iniFile);
+    if (ini == NULL) {
+      RKADK_LOGE("iniparser_load file[%s] failed", iniFile);
+      goto EXIT;
+    }
   }
 
   if (iniparser_find_entry(ini, mapTable[0].structName) == 0) {
@@ -202,34 +234,90 @@ RKADK_S32 RKADK_Struct2Ini(char *iniFile, void *structAddr,
       sprintf(temp, "%d", *(int *)((char *)structAddr + mapTable[i].offset));
     } else if (mapTable[i].keyVlaueType == string_e) {
       if (mapTable[i].stringLength >= (SI_CONFIG_MAP_STR_LENGTH_MAX - 1))
-        RKADK_LOGE(
-            "mapTable[%d].string_length > SI_CONFIG_MAP_STR_LENGTH_MAX(%d)", i,
-            SI_CONFIG_MAP_STR_LENGTH_MAX);
+        RKADK_LOGE("mapTable[%d].string_length > SI_CONFIG_MAP_STR_LENGTH_MAX(%d)", i, SI_CONFIG_MAP_STR_LENGTH_MAX);
       else
         sprintf(temp, "%s", (char *)structAddr + mapTable[i].offset);
     } else if (mapTable[i].keyVlaueType == double_e) {
-      sprintf(temp, "%.7f",
-              *(double *)((char *)structAddr + mapTable[i].offset));
+      sprintf(temp, "%.7f", *(double *)((char *)structAddr + mapTable[i].offset));
     } else if (mapTable[i].keyVlaueType == bool_e) {
       if (*((bool *)structAddr + mapTable[i].offset))
         sprintf(temp, "%s", "TRUE");
       else
         sprintf(temp, "%s", "FALSE");
-    } else
+    } else {
       continue;
+    }
+
     iniparser_set(ini, sectionKey, temp);
   }
 
-  FILE *fp = fopen(iniFile, "w");
-  if (fp == NULL) {
-    RKADK_LOGE("fopen file: %s fail!", iniFile);
-    iniparser_freedict(ini);
-    return RKADK_FAILURE;
+  fp = fopen(iniFile, "w");
+  if (!fp) {
+    RKADK_LOGE("fopen %s failed", iniFile);
+    goto EXIT;
   }
 
   iniparser_dump_ini(ini, fp);
-  iniparser_freedict(ini);
   fflush(fp);
   fclose(fp);
-  return RKADK_SUCCESS;
+  ret = RKADK_SUCCESS;
+
+EXIT:
+  if (ini && !bSensorIni) {
+    iniparser_freedict(ini);
+  }
+
+  if (ret != RKADK_SUCCESS)
+    RKADK_LOGE("struct to iniFile[%s] failed", iniFile);
+
+  pthread_mutex_unlock(&gCtx.mutex);
+  return ret;
+}
+
+int RKADK_IniGetInt(int camId, const char *entry, int default_val) {
+	int ret;
+
+  RKADK_CHECK_CAMERAID(camId, -1);
+  if (!gCtx.dict[camId]) {
+    RKADK_LOGE("camId[%d] entry[%s] dict is NULL", camId, entry);
+    return -1;
+  }
+
+	pthread_mutex_lock(&gCtx.mutex);
+	ret = iniparser_getint(gCtx.dict[camId], entry, default_val);
+	pthread_mutex_unlock(&gCtx.mutex);
+
+	return ret;
+}
+
+int RKADK_IniGetDouble(int camId, const char *entry, double default_val) {
+	int ret;
+
+  RKADK_CHECK_CAMERAID(camId, -1);
+  if (!gCtx.dict[camId]) {
+    RKADK_LOGE("camId[%d] entry[%s] dict is NULL", camId, entry);
+    return -1.0;
+  }
+
+	pthread_mutex_lock(&gCtx.mutex);
+	ret = iniparser_getdouble(gCtx.dict[camId], entry, default_val);
+	pthread_mutex_unlock(&gCtx.mutex);
+
+	return ret;
+}
+
+const char *RKADK_IniGetString(int camId, const char *entry, const char *default_val) {
+	const char *ret;
+
+  RKADK_CHECK_CAMERAID(camId, -1);
+  if (!gCtx.dict[camId]) {
+    RKADK_LOGE("camId[%d] entry[%s] dict is NULL", camId, entry);
+    return NULL;
+  }
+
+	pthread_mutex_lock(&gCtx.mutex);
+	ret = iniparser_getstring(gCtx.dict[camId], entry, default_val);
+	pthread_mutex_unlock(&gCtx.mutex);
+
+	return ret;
 }

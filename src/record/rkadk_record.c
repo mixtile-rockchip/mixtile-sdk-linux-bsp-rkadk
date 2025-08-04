@@ -687,7 +687,7 @@ static int RKADK_RECORD_CreateVideoChn(RKADK_RECORD_ATTR_S *pstRecAttr, bool *pb
     }
     RKADK_BUFINFO("create venc[%d]", pstRecCfg->attribute[i].venc_chn);
 
-    RKADK_PARAM_SetVAdvancedParam(pstRecCfg->attribute[i]);
+    RKADK_PARAM_SetVAdvancedParam(pstRecAttr->s32CamID, enStrmType, pstRecCfg->attribute[i]);
     if (pstRecCfg->record_type != RKADK_REC_TYPE_AOV_LAPSE)
       RK_MPI_VENC_SetSceneMode(pstRecCfg->attribute[i].venc_chn, RKADK_ENCODE_SENSE_CVR);
 

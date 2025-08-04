@@ -62,9 +62,8 @@ static RKADK_S32 RKADK_PARAM_SaveViCfg(char *path, RKADK_U32 viIndex,
   }
   RKADK_CHECK_POINTER(pstMapTableCfg, RKADK_FAILURE);
 
-  ret = RKADK_Struct2Ini(path, &pstMediaCfg->stViCfg[viIndex],
-                         pstMapTableCfg->pstMapTable,
-                         pstMapTableCfg->u32TableLen);
+  ret = RKADK_Struct2Ini(u32CamId, path, &pstMediaCfg->stViCfg[viIndex],
+                         pstMapTableCfg->pstMapTable, pstMapTableCfg->u32TableLen);
   if (ret)
     RKADK_LOGE("save u32CamId[%d] VI[%d] param failed", u32CamId, viIndex);
 
@@ -75,9 +74,8 @@ static RKADK_S32 RKADK_PARAM_SaveVersion(char *path) {
   int ret = 0;
   RKADK_PARAM_VERSION_S *pstVersion = &g_stPARAMCtx.stCfg.stVersion;
 
-  ret = RKADK_Struct2Ini(path, pstVersion, g_stVersionMapTable,
-                         sizeof(g_stVersionMapTable) /
-                             sizeof(RKADK_SI_CONFIG_MAP_S));
+  ret = RKADK_Struct2Ini(-1, path, pstVersion, g_stVersionMapTable,
+                         sizeof(g_stVersionMapTable) / sizeof(RKADK_SI_CONFIG_MAP_S));
   if (ret)
     RKADK_LOGE("save version failed");
 
@@ -88,9 +86,8 @@ static RKADK_S32 RKADK_PARAM_SaveCommCfg(char *path) {
   int ret = 0;
   RKADK_PARAM_COMM_CFG_S *pstCommCfg = &g_stPARAMCtx.stCfg.stCommCfg;
 
-  ret = RKADK_Struct2Ini(path, pstCommCfg, g_stCommCfgMapTable,
-                         sizeof(g_stCommCfgMapTable) /
-                             sizeof(RKADK_SI_CONFIG_MAP_S));
+  ret = RKADK_Struct2Ini(-1, path, pstCommCfg, g_stCommCfgMapTable,
+                         sizeof(g_stCommCfgMapTable) / sizeof(RKADK_SI_CONFIG_MAP_S));
   if (ret)
     RKADK_LOGE("save common param failed");
 
@@ -101,9 +98,8 @@ static RKADK_S32 RKADK_PARAM_SaveAudioCfg(char *path) {
   int ret = 0;
   RKADK_PARAM_AUDIO_CFG_S *pstAudioCfg = &g_stPARAMCtx.stCfg.stAudioCfg;
 
-  ret = RKADK_Struct2Ini(path, pstAudioCfg, g_stAudioCfgMapTable,
-                         sizeof(g_stAudioCfgMapTable) /
-                             sizeof(RKADK_SI_CONFIG_MAP_S));
+  ret = RKADK_Struct2Ini(-1, path, pstAudioCfg, g_stAudioCfgMapTable,
+                         sizeof(g_stAudioCfgMapTable) / sizeof(RKADK_SI_CONFIG_MAP_S));
   if (ret)
     RKADK_LOGE("save audio param failed");
 
@@ -122,8 +118,7 @@ static RKADK_S32 RKADK_PARAM_SaveThumbCfg(char *path, RKADK_U32 u32CamId) {
   pstMapTableCfg = RKADK_PARAM_GetMapTable(u32CamId, RKADK_PARAM_THUMB_MAP);
   RKADK_CHECK_POINTER(pstMapTableCfg, RKADK_FAILURE);
 
-  ret = RKADK_Struct2Ini(path, pstThumbCfg, pstMapTableCfg->pstMapTable,
-                         pstMapTableCfg->u32TableLen);
+  ret = RKADK_Struct2Ini(u32CamId, path, pstThumbCfg, pstMapTableCfg->pstMapTable, pstMapTableCfg->u32TableLen);
   if (ret)
     RKADK_LOGE("save thumb param failed");
 
@@ -142,8 +137,7 @@ static RKADK_S32 RKADK_PARAM_SaveSensorCfg(char *path, RKADK_U32 u32CamId) {
   pstMapTableCfg = RKADK_PARAM_GetMapTable(u32CamId, RKADK_PARAM_SENSOR_MAP);
   RKADK_CHECK_POINTER(pstMapTableCfg, RKADK_FAILURE);
 
-  ret = RKADK_Struct2Ini(path, pstSensorCfg, pstMapTableCfg->pstMapTable,
-                         pstMapTableCfg->u32TableLen);
+  ret = RKADK_Struct2Ini(u32CamId, path, pstSensorCfg, pstMapTableCfg->pstMapTable, pstMapTableCfg->u32TableLen);
   if (ret)
     RKADK_LOGE("save sensor[%d] param failed", u32CamId);
 
@@ -162,8 +156,7 @@ static RKADK_S32 RKADK_PARAM_SavePhotoCfg(char *path, RKADK_U32 u32CamId) {
   pstMapTableCfg = RKADK_PARAM_GetMapTable(u32CamId, RKADK_PARAM_PHOTO_MAP);
   RKADK_CHECK_POINTER(pstMapTableCfg, RKADK_FAILURE);
 
-  ret = RKADK_Struct2Ini(path, pstPhotoCfg, pstMapTableCfg->pstMapTable,
-                         pstMapTableCfg->u32TableLen);
+  ret = RKADK_Struct2Ini(u32CamId, path, pstPhotoCfg, pstMapTableCfg->pstMapTable, pstMapTableCfg->u32TableLen);
   if (ret)
     RKADK_LOGE("save sensor[%d] photo param failed", u32CamId);
 
@@ -196,9 +189,8 @@ static RKADK_S32 RKADK_PARAM_SaveStreamCfg(char *path, RKADK_U32 u32CamId,
   pstMapTableCfg = RKADK_PARAM_GetMapTable(u32CamId, enMapType);
   RKADK_CHECK_POINTER(pstMapTableCfg, RKADK_FAILURE);
 
-  ret = RKADK_Struct2Ini(path, &pstStreamCfg->attribute,
-                         pstMapTableCfg->pstMapTable,
-                         pstMapTableCfg->u32TableLen);
+  ret = RKADK_Struct2Ini(u32CamId, path, &pstStreamCfg->attribute,
+                         pstMapTableCfg->pstMapTable, pstMapTableCfg->u32TableLen);
   if (ret)
     RKADK_LOGE("save sensor[%d] stream(enStrmType = %d) param failed",
                enStrmType, u32CamId);
@@ -218,8 +210,7 @@ static RKADK_S32 RKADK_PARAM_SaveRecCfg(char *path, RKADK_U32 u32CamId) {
   pstMapTableCfg = RKADK_PARAM_GetMapTable(u32CamId, RKADK_PARAM_REC_MAP);
   RKADK_CHECK_POINTER(pstMapTableCfg, RKADK_FAILURE);
 
-  ret = RKADK_Struct2Ini(path, pstRecCfg, pstMapTableCfg->pstMapTable,
-                         pstMapTableCfg->u32TableLen);
+  ret = RKADK_Struct2Ini(u32CamId, path, pstRecCfg, pstMapTableCfg->pstMapTable, pstMapTableCfg->u32TableLen);
   if (ret) {
     RKADK_LOGE("save sensor[%d] record param failed", u32CamId);
     return ret;
@@ -256,9 +247,8 @@ static RKADK_S32 RKADK_PARAM_SaveRecTime(char *path, RKADK_U32 u32CamId,
   if (!pstMapTableCfg)
     return -1;
 
-  ret = RKADK_Struct2Ini(path, &pstRecCfg->record_time_cfg[index],
-                         pstMapTableCfg->pstMapTable,
-                         pstMapTableCfg->u32TableLen);
+  ret = RKADK_Struct2Ini(u32CamId, path, &pstRecCfg->record_time_cfg[index],
+                         pstMapTableCfg->pstMapTable, pstMapTableCfg->u32TableLen);
   if (ret) {
     RKADK_LOGE("save sensor[%d] record time[%d] param failed", u32CamId, index);
     return ret;
@@ -294,9 +284,8 @@ static RKADK_S32 RKADK_PARAM_SaveRecAttr(char *path, RKADK_U32 u32CamId,
   if (!pstMapTableCfg)
     return -1;
 
-  ret = RKADK_Struct2Ini(path, &pstRecCfg->attribute[index],
-                         pstMapTableCfg->pstMapTable,
-                         pstMapTableCfg->u32TableLen);
+  ret = RKADK_Struct2Ini(u32CamId, path, &pstRecCfg->attribute[index],
+                         pstMapTableCfg->pstMapTable, pstMapTableCfg->u32TableLen);
   if (ret) {
     RKADK_LOGE("save sensor[%d] record attribute[%d] param failed", u32CamId,
                index);
@@ -317,8 +306,7 @@ static RKADK_S32 RKADK_PARAM_SaveDispCfg(char *path, RKADK_U32 u32CamId) {
   pstMapTableCfg = RKADK_PARAM_GetMapTable(u32CamId, RKADK_PARAM_DISP_MAP);
   RKADK_CHECK_POINTER(pstMapTableCfg, RKADK_FAILURE);
 
-  ret = RKADK_Struct2Ini(path, pstDispCfg, pstMapTableCfg->pstMapTable,
-                         pstMapTableCfg->u32TableLen);
+  ret = RKADK_Struct2Ini(u32CamId, path, pstDispCfg, pstMapTableCfg->pstMapTable, pstMapTableCfg->u32TableLen);
   if (ret)
     RKADK_LOGE("save sensor[%d] display param failed", u32CamId);
 
@@ -740,9 +728,8 @@ static bool RKADK_PARAM_CheckVersion(char *path) {
   memset(version, 0, RKADK_BUFFER_LEN);
   memset(&pstCfg->stVersion, 0, sizeof(RKADK_PARAM_VERSION_S));
 
-  ret = RKADK_Ini2Struct(
-      g_stPARAMCtx.defPath, &pstCfg->stVersion, g_stVersionMapTable,
-      sizeof(g_stVersionMapTable) / sizeof(RKADK_SI_CONFIG_MAP_S));
+  ret = RKADK_Ini2Struct(-1, g_stPARAMCtx.defPath, &pstCfg->stVersion, g_stVersionMapTable,
+                          sizeof(g_stVersionMapTable) / sizeof(RKADK_SI_CONFIG_MAP_S));
   if (ret) {
     RKADK_LOGE("load default ini version failed");
     return false;
@@ -750,7 +737,7 @@ static bool RKADK_PARAM_CheckVersion(char *path) {
   strncpy(version, pstCfg->stVersion.version, RKADK_BUFFER_LEN);
 
   memset(&pstCfg->stVersion, 0, sizeof(RKADK_PARAM_VERSION_S));
-  ret = RKADK_Ini2Struct(path, &pstCfg->stVersion, g_stVersionMapTable,
+  ret = RKADK_Ini2Struct(-1, path, &pstCfg->stVersion, g_stVersionMapTable,
                          sizeof(g_stVersionMapTable) /
                              sizeof(RKADK_SI_CONFIG_MAP_S));
   if (ret) {
@@ -940,14 +927,6 @@ static void RKADK_PARAM_DefRecAttr(RKADK_U32 u32CamId,
   pstAttr->codec_type = RKADK_CODEC_TYPE_H264;
   memcpy(pstAttr->rc_mode, "CBR", strlen("CBR"));
 
-  pstAttr->venc_param.max_qp = -1;
-  pstAttr->venc_param.min_qp = -1;
-  pstAttr->venc_param.i_min_qp = -1;
-  pstAttr->venc_param.frame_min_qp = -1;
-  pstAttr->venc_param.frame_max_qp = -1;
-  pstAttr->venc_param.i_frame_min_qp = -1;
-  pstAttr->venc_param.i_frame_max_qp = -1;
-
   RKADK_PARAM_SaveRecAttr(path, u32CamId, enStrmType);
 }
 
@@ -1019,14 +998,6 @@ static void RKADK_PARAM_DefStreamCfg(RKADK_U32 u32CamId, char *path,
   pstStreamCfg->attribute.profile = VIDEO_PROFILE;
   pstStreamCfg->attribute.codec_type = RKADK_CODEC_TYPE_H264;
   memcpy(pstStreamCfg->attribute.rc_mode, "VBR", strlen("VBR"));
-
-  pstStreamCfg->attribute.venc_param.max_qp = -1;
-  pstStreamCfg->attribute.venc_param.min_qp = -1;
-  pstStreamCfg->attribute.venc_param.i_min_qp = -1;
-  pstStreamCfg->attribute.venc_param.frame_min_qp = -1;
-  pstStreamCfg->attribute.venc_param.frame_max_qp = -1;
-  pstStreamCfg->attribute.venc_param.i_frame_min_qp = -1;
-  pstStreamCfg->attribute.venc_param.i_frame_max_qp = -1;
 
   RKADK_PARAM_SaveStreamCfg(path, u32CamId, enStrmType);
 }
@@ -1192,42 +1163,6 @@ static void RKADK_PARAM_Dump() {
              pstCfg->stMediaCfg[i].stRecCfg.attribute[j].codec_type);
       printf("\t\tsensor[%d] stRecCfg[%d] rc_mode: %s\n", i, j,
              pstCfg->stMediaCfg[i].stRecCfg.attribute[j].rc_mode);
-      printf("\t\tsensor[%d] stRecCfg[%d] first_frame_qp: %d\n", i, j,
-             pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.first_frame_qp);
-      printf("\t\tsensor[%d] stRecCfg[%d] qp_step: %d\n", i, j,
-             pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.qp_step);
-      printf("\t\tsensor[%d] stRecCfg[%d] max_qp: %d\n", i, j,
-             pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.max_qp);
-      printf("\t\tsensor[%d] stRecCfg[%d] min_qp: %d\n", i, j,
-             pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.min_qp);
-      printf("\t\tsensor[%d] stRecCfg[%d] i_min_qp: %d\n", i, j,
-             pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.i_min_qp);
-      printf("\t\tsensor[%d] stRecCfg[%d] i_frame_min_qp: %d\n", i, j,
-             pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.i_frame_min_qp);
-      printf("\t\tsensor[%d] stRecCfg[%d] i_frame_max_qp: %d\n", i, j,
-             pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.i_frame_max_qp);
-      printf("\t\tsensor[%d] stRecCfg[%d] frame_min_qp: %d\n", i, j,
-             pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.frame_min_qp);
-      printf("\t\tsensor[%d] stRecCfg[%d] frame_max_qp: %d\n", i, j,
-             pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.frame_max_qp);
-      printf("\t\tsensor[%d] stRecCfg[%d] hier_qp_en: %d\n", i, j,
-             pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.hier_qp_en);
-      printf("\t\tsensor[%d] stRecCfg[%d] hier_qp_delta: %s\n", i, j,
-             pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.hier_qp_delta);
-      printf("\t\tsensor[%d] stRecCfg[%d] hier_frame_num: %s\n", i, j,
-             pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.hier_frame_num);
-      printf("\t\tsensor[%d] stRecCfg[%d] full_range: %d\n", i, j,
-             pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.full_range);
-      printf("\t\tsensor[%d] stRecCfg[%d] scaling_list: %d\n", i, j,
-             pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.scaling_list);
-      printf("\t\tsensor[%d] stRecCfg[%d] flt_str_i: %d\n", i, j,
-             pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.flt_str_i);
-      printf("\t\tsensor[%d] stRecCfg[%d] flt_str_p: %d\n", i, j,
-             pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.flt_str_p);
-      printf("\t\tsensor[%d] stRecCfg[%d] aq_step_i: %s\n", i, j,
-             pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.aq_step_i);
-      printf("\t\tsensor[%d] stRecCfg[%d] aq_step_p: %s\n", i, j,
-             pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param.aq_step_p);
     }
 
     printf("\tPhoto Config\n");
@@ -1295,43 +1230,6 @@ static void RKADK_PARAM_Dump() {
            pstCfg->stMediaCfg[i].stStreamCfg.attribute.codec_type);
     printf("\t\tsensor[%d] stStreamCfg rc_mode: %s\n", i,
            pstCfg->stMediaCfg[i].stStreamCfg.attribute.rc_mode);
-    printf(
-        "\t\tsensor[%d] stStreamCfg first_frame_qp: %d\n", i,
-        pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.first_frame_qp);
-    printf("\t\tsensor[%d] stStreamCfg qp_step: %d\n", i,
-           pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.qp_step);
-    printf("\t\tsensor[%d] stStreamCfg max_qp: %d\n", i,
-           pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.max_qp);
-    printf("\t\tsensor[%d] stStreamCfg min_qp: %d\n", i,
-           pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.min_qp);
-    printf("\t\tsensor[%d] stStreamCfg i_min_qp: %d\n", i,
-           pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.i_min_qp);
-    printf("\t\tsensor[%d] stStreamCfg i_frame_min_qp: %d\n", i,
-           pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.i_frame_min_qp);
-    printf("\t\tsensor[%d] stStreamCfg i_frame_max_qp: %d\n", i,
-           pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.i_frame_max_qp);
-    printf("\t\tsensor[%d] stStreamCfg frame_min_qp: %d\n", i,
-           pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.frame_min_qp);
-    printf("\t\tsensor[%d] stStreamCfg frame_max_qp: %d\n", i,
-           pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.frame_max_qp);
-    printf("\t\tsensor[%d] stStreamCfg hier_qp_en: %d\n", i,
-           pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.hier_qp_en);
-    printf("\t\tsensor[%d] stStreamCfg hier_qp_delta: %s\n", i,
-           pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.hier_qp_delta);
-    printf("\t\tsensor[%d] stStreamCfg hier_frame_num: %s\n", i,
-           pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.hier_frame_num);
-    printf("\t\tsensor[%d] stStreamCfg full_range: %d\n", i,
-           pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.full_range);
-    printf("\t\tsensor[%d] stStreamCfg scaling_list: %d\n", i,
-           pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.scaling_list);
-    printf("\t\tsensor[%d] stStreamCfg flt_str_i: %d\n", i,
-            pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.flt_str_i);
-    printf("\t\tsensor[%d] stStreamCfg flt_str_p: %d\n", i,
-            pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.flt_str_p);
-    printf("\t\tsensor[%d] stStreamCfg aq_step_i: %s\n", i,
-            pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.aq_step_i);
-    printf("\t\tsensor[%d] stStreamCfg aq_step_p: %s\n", i,
-            pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param.aq_step_p);
 
     printf("\tLive Config\n");
     printf("\t\tsensor[%d] stLiveCfg width: %d\n", i,
@@ -1364,42 +1262,6 @@ static void RKADK_PARAM_Dump() {
            pstCfg->stMediaCfg[i].stLiveCfg.attribute.codec_type);
     printf("\t\tsensor[%d] stLiveCfg rc_mode: %s\n", i,
            pstCfg->stMediaCfg[i].stLiveCfg.attribute.rc_mode);
-    printf("\t\tsensor[%d] stLiveCfg first_frame_qp: %d\n", i,
-           pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.first_frame_qp);
-    printf("\t\tsensor[%d] stLiveCfg qp_step: %d\n", i,
-           pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.qp_step);
-    printf("\t\tsensor[%d] stLiveCfg max_qp: %d\n", i,
-           pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.max_qp);
-    printf("\t\tsensor[%d] stLiveCfg min_qp: %d\n", i,
-           pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.min_qp);
-    printf("\t\tsensor[%d] stLiveCfg i_min_qp: %d\n", i,
-           pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.i_min_qp);
-    printf("\t\tsensor[%d] stLiveCfg i_frame_min_qp: %d\n", i,
-           pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.i_frame_min_qp);
-    printf("\t\tsensor[%d] stLiveCfg i_frame_max_qp: %d\n", i,
-           pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.i_frame_max_qp);
-    printf("\t\tsensor[%d] stLiveCfg frame_min_qp: %d\n", i,
-           pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.frame_min_qp);
-    printf("\t\tsensor[%d] stLiveCfg frame_max_qp: %d\n", i,
-           pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.frame_max_qp);
-    printf("\t\tsensor[%d] stLiveCfg hier_qp_en: %d\n", i,
-           pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.hier_qp_en);
-    printf("\t\tsensor[%d] stLiveCfg hier_qp_delta: %s\n", i,
-           pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.hier_qp_delta);
-    printf("\t\tsensor[%d] stLiveCfg hier_frame_num: %s\n", i,
-           pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.hier_frame_num);
-    printf("\t\tsensor[%d] stLiveCfg full_range: %d\n", i,
-           pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.full_range);
-    printf("\t\tsensor[%d] stLiveCfg scaling_list: %d\n", i,
-           pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.scaling_list);
-    printf("\t\tsensor[%d] stLiveCfg flt_str_i: %d\n", i,
-            pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.flt_str_i);
-    printf("\t\tsensor[%d] stLiveCfg flt_str_p: %d\n", i,
-            pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.flt_str_p);
-    printf("\t\tsensor[%d] stLiveCfg aq_step_i: %s\n", i,
-            pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.aq_step_i);
-    printf("\t\tsensor[%d] stLiveCfg aq_step_p: %s\n", i,
-            pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param.aq_step_p);
 
     printf("\tDisplay Config\n");
     printf("\t\tsensor[%d] stDispCfg x: %d\n", i,
@@ -1583,7 +1445,7 @@ static RKADK_S32 RKADK_PARAM_LoadParam(char *path,
 
   // load common config
   memset(&pstCfg->stCommCfg, 0, sizeof(RKADK_PARAM_COMM_CFG_S));
-  ret = RKADK_Ini2Struct(path, &pstCfg->stCommCfg, g_stCommCfgMapTable,
+  ret = RKADK_Ini2Struct(-1, path, &pstCfg->stCommCfg, g_stCommCfgMapTable,
                          sizeof(g_stCommCfgMapTable) /
                              sizeof(RKADK_SI_CONFIG_MAP_S));
   if (ret) {
@@ -1594,7 +1456,7 @@ static RKADK_S32 RKADK_PARAM_LoadParam(char *path,
 
   // load audio config
   memset(&pstCfg->stAudioCfg, 0, sizeof(RKADK_PARAM_AUDIO_CFG_S));
-  ret = RKADK_Ini2Struct(path, &pstCfg->stAudioCfg, g_stAudioCfgMapTable,
+  ret = RKADK_Ini2Struct(-1, path, &pstCfg->stAudioCfg, g_stAudioCfgMapTable,
                          sizeof(g_stAudioCfgMapTable) /
                              sizeof(RKADK_SI_CONFIG_MAP_S));
   if (ret) {
@@ -1609,7 +1471,7 @@ static RKADK_S32 RKADK_PARAM_LoadParam(char *path,
     RKADK_CHECK_POINTER(pstMapTableCfg, RKADK_FAILURE);
 
     memset(&pstCfg->stSensorCfg[i], 0, sizeof(RKADK_PARAM_SENSOR_CFG_S));
-    ret = RKADK_Ini2Struct(sensorPath[i], &pstCfg->stSensorCfg[i],
+    ret = RKADK_Ini2Struct(i, sensorPath[i], &pstCfg->stSensorCfg[i],
                            pstMapTableCfg->pstMapTable,
                            pstMapTableCfg->u32TableLen);
     if (ret) {
@@ -1635,7 +1497,7 @@ static RKADK_S32 RKADK_PARAM_LoadParam(char *path,
 
       memset(&pstCfg->stMediaCfg[i].stViCfg[j], 0,
              sizeof(RKADK_PARAM_VI_CFG_S));
-      ret = RKADK_Ini2Struct(sensorPath[i], &pstCfg->stMediaCfg[i].stViCfg[j],
+      ret = RKADK_Ini2Struct(i, sensorPath[i], &pstCfg->stMediaCfg[i].stViCfg[j],
                              pstMapTableCfg->pstMapTable,
                              pstMapTableCfg->u32TableLen);
 
@@ -1652,7 +1514,7 @@ static RKADK_S32 RKADK_PARAM_LoadParam(char *path,
     pstMapTableCfg = RKADK_PARAM_GetMapTable(i, RKADK_PARAM_REC_MAP);
     RKADK_CHECK_POINTER(pstMapTableCfg, RKADK_FAILURE);
 
-    ret = RKADK_Ini2Struct(sensorPath[i], &pstCfg->stMediaCfg[i].stRecCfg,
+    ret = RKADK_Ini2Struct(i, sensorPath[i], &pstCfg->stMediaCfg[i].stRecCfg,
                            pstMapTableCfg->pstMapTable,
                            pstMapTableCfg->u32TableLen);
     if (ret) {
@@ -1662,51 +1524,32 @@ static RKADK_S32 RKADK_PARAM_LoadParam(char *path,
 
     for (j = 0; j < (int)pstCfg->stMediaCfg[i].stRecCfg.file_num; j++) {
       RKADK_MAP_TABLE_CFG_S *pstTimeMapTable = NULL;
-      RKADK_MAP_TABLE_CFG_S *pstParamMapTable = NULL;
 
       memset(&pstCfg->stMediaCfg[i].stRecCfg.attribute[j], 0,
              sizeof(RKADK_PARAM_VENC_ATTR_S));
       if (j == 0) {
-        pstTimeMapTable =
-            RKADK_PARAM_GetMapTable(i, RKADK_PARAM_REC_MAIN_TIME_MAP);
+        pstTimeMapTable = RKADK_PARAM_GetMapTable(i, RKADK_PARAM_REC_MAIN_TIME_MAP);
         pstMapTableCfg = RKADK_PARAM_GetMapTable(i, RKADK_PARAM_REC_MAIN_MAP);
-        pstParamMapTable =
-            RKADK_PARAM_GetMapTable(i, RKADK_PARAM_REC_MAIN_PARAM_MAP);
       } else {
-        pstTimeMapTable =
-            RKADK_PARAM_GetMapTable(i, RKADK_PARAM_REC_SUB_TIME_MAP);
+        pstTimeMapTable = RKADK_PARAM_GetMapTable(i, RKADK_PARAM_REC_SUB_TIME_MAP);
         pstMapTableCfg = RKADK_PARAM_GetMapTable(i, RKADK_PARAM_REC_SUB_MAP);
-        pstParamMapTable =
-            RKADK_PARAM_GetMapTable(i, RKADK_PARAM_REC_SUB_PARAM_MAP);
       }
 
-      if (!pstMapTableCfg || !pstParamMapTable || !pstTimeMapTable)
+      if (!pstMapTableCfg || !pstTimeMapTable)
         return -1;
 
-      ret = RKADK_Ini2Struct(
-          sensorPath[i], &pstCfg->stMediaCfg[i].stRecCfg.record_time_cfg[j],
-          pstTimeMapTable->pstMapTable, pstTimeMapTable->u32TableLen);
+      ret = RKADK_Ini2Struct(i, sensorPath[i], &pstCfg->stMediaCfg[i].stRecCfg.record_time_cfg[j],
+                              pstTimeMapTable->pstMapTable, pstTimeMapTable->u32TableLen);
       if (ret) {
         RKADK_LOGW("sensor[%d] rec time[%d] not exist, use default", i, j);
         return ret;
       }
 
-      ret = RKADK_Ini2Struct(
-          sensorPath[i], &pstCfg->stMediaCfg[i].stRecCfg.attribute[j],
-          pstMapTableCfg->pstMapTable, pstMapTableCfg->u32TableLen);
+      ret = RKADK_Ini2Struct(i, sensorPath[i], &pstCfg->stMediaCfg[i].stRecCfg.attribute[j],
+                              pstMapTableCfg->pstMapTable, pstMapTableCfg->u32TableLen);
       if (ret) {
         RKADK_LOGW("sensor[%d] rec attribute[%d] param not exist, use default",
                    i, j);
-        return ret;
-      }
-
-      ret = RKADK_Ini2Struct(
-          sensorPath[i],
-          &pstCfg->stMediaCfg[i].stRecCfg.attribute[j].venc_param,
-          pstParamMapTable->pstMapTable, pstParamMapTable->u32TableLen);
-      if (ret) {
-        RKADK_LOGW(
-            "sensor[%d] rec attribute[%d] venc param not exist, use default", i, j);
         return ret;
       }
     }
@@ -1718,23 +1561,10 @@ static RKADK_S32 RKADK_PARAM_LoadParam(char *path,
     pstMapTableCfg = RKADK_PARAM_GetMapTable(i, RKADK_PARAM_PREVIEW_MAP);
     RKADK_CHECK_POINTER(pstMapTableCfg, RKADK_FAILURE);
 
-    ret = RKADK_Ini2Struct(
-        sensorPath[i], &pstCfg->stMediaCfg[i].stStreamCfg.attribute,
-        pstMapTableCfg->pstMapTable, pstMapTableCfg->u32TableLen);
+    ret = RKADK_Ini2Struct(i, sensorPath[i], &pstCfg->stMediaCfg[i].stStreamCfg.attribute,
+                            pstMapTableCfg->pstMapTable, pstMapTableCfg->u32TableLen);
     if (ret) {
       RKADK_LOGW("sensor[%d] stream config param not exist, use default", i);
-      return ret;
-    }
-
-    // load preview venc param
-    pstMapTableCfg = RKADK_PARAM_GetMapTable(i, RKADK_PARAM_PREVIEW_PARAM_MAP);
-    RKADK_CHECK_POINTER(pstMapTableCfg, RKADK_FAILURE);
-
-    ret = RKADK_Ini2Struct(
-        sensorPath[i], &pstCfg->stMediaCfg[i].stStreamCfg.attribute.venc_param,
-        pstMapTableCfg->pstMapTable, pstMapTableCfg->u32TableLen);
-    if (ret) {
-      RKADK_LOGW("sensor[%d] stream venc param not exist, use default", i);
       return ret;
     }
 
@@ -1746,23 +1576,10 @@ static RKADK_S32 RKADK_PARAM_LoadParam(char *path,
     pstMapTableCfg = RKADK_PARAM_GetMapTable(i, RKADK_PARAM_LIVE_MAP);
     RKADK_CHECK_POINTER(pstMapTableCfg, RKADK_FAILURE);
 
-    ret = RKADK_Ini2Struct(
-        sensorPath[i], &pstCfg->stMediaCfg[i].stLiveCfg.attribute,
-        pstMapTableCfg->pstMapTable, pstMapTableCfg->u32TableLen);
+    ret = RKADK_Ini2Struct(i, sensorPath[i], &pstCfg->stMediaCfg[i].stLiveCfg.attribute,
+                            pstMapTableCfg->pstMapTable, pstMapTableCfg->u32TableLen);
     if (ret) {
       RKADK_LOGW("sensor[%d] live config param not exist, use default", i);
-      return ret;
-    }
-
-    // load live venc param
-    pstMapTableCfg = RKADK_PARAM_GetMapTable(i, RKADK_PARAM_LIVE_PARAM_MAP);
-    RKADK_CHECK_POINTER(pstMapTableCfg, RKADK_FAILURE);
-
-    ret = RKADK_Ini2Struct(
-        sensorPath[i], &pstCfg->stMediaCfg[i].stLiveCfg.attribute.venc_param,
-        pstMapTableCfg->pstMapTable, pstMapTableCfg->u32TableLen);
-    if (ret) {
-      RKADK_LOGW("sensor[%d] live venc param not exist, use default", i);
       return ret;
     }
 
@@ -1774,7 +1591,7 @@ static RKADK_S32 RKADK_PARAM_LoadParam(char *path,
 
     memset(&pstCfg->stMediaCfg[i].stPhotoCfg, 0,
            sizeof(RKADK_PARAM_PHOTO_CFG_S));
-    ret = RKADK_Ini2Struct(sensorPath[i], &pstCfg->stMediaCfg[i].stPhotoCfg,
+    ret = RKADK_Ini2Struct(i, sensorPath[i], &pstCfg->stMediaCfg[i].stPhotoCfg,
                            pstMapTableCfg->pstMapTable,
                            pstMapTableCfg->u32TableLen);
     if (ret) {
@@ -1788,7 +1605,7 @@ static RKADK_S32 RKADK_PARAM_LoadParam(char *path,
     RKADK_CHECK_POINTER(pstMapTableCfg, RKADK_FAILURE);
 
     memset(&pstCfg->stMediaCfg[i].stDispCfg, 0, sizeof(RKADK_PARAM_DISP_CFG_S));
-    ret = RKADK_Ini2Struct(sensorPath[i], &pstCfg->stMediaCfg[i].stDispCfg,
+    ret = RKADK_Ini2Struct(i, sensorPath[i], &pstCfg->stMediaCfg[i].stDispCfg,
                            pstMapTableCfg->pstMapTable,
                            pstMapTableCfg->u32TableLen);
     if (ret) {
@@ -1802,7 +1619,7 @@ static RKADK_S32 RKADK_PARAM_LoadParam(char *path,
     RKADK_CHECK_POINTER(pstMapTableCfg, RKADK_FAILURE);
 
     memset(&pstCfg->stMediaCfg[i].stThumbCfg, 0, sizeof(RKADK_PARAM_THUMB_CFG_S));
-    ret = RKADK_Ini2Struct(sensorPath[i], &pstCfg->stMediaCfg[i].stThumbCfg,
+    ret = RKADK_Ini2Struct(i, sensorPath[i], &pstCfg->stMediaCfg[i].stThumbCfg,
                            pstMapTableCfg->pstMapTable,
                            pstMapTableCfg->u32TableLen);
     if (ret) {
@@ -2605,7 +2422,7 @@ static void RKADK_PARAM_SetMicVolume(RKADK_U32 volume) {
     return;
   }
 
-  RKADK_LOGI("volume = %d", volume);
+  RKADK_LOGD("volume = %d", volume);
 #ifndef OS_RTT
   RK_MPI_AI_SetVolume(0, volume);
 #endif
@@ -2617,7 +2434,7 @@ static void RKADK_PARAM_SetSpeakerVolume(RKADK_U32 volume) {
     return;
   }
 
-  RKADK_LOGI("volume = %d", volume);
+  RKADK_LOGD("volume = %d", volume);
   RK_MPI_AO_SetVolume(0, volume);
 }
 
@@ -2703,223 +2520,396 @@ VENC_RC_MODE_E RKADK_PARAM_GetRcMode(char *rcMode,
   return enRcMode;
 }
 
-static RKADK_S32 RKADK_PARAM_SetRcParam(RKADK_PARAM_VENC_ATTR_S stVencAttr) {
-  bool bSetRcParam = false;
+static RKADK_S32 RKADK_PARAM_SetRcParam(RKADK_U32 u32CamId, char *module, RKADK_PARAM_VENC_ATTR_S stVencAttr) {
   int ret = 0;
-  RKADK_S32 u32StepQp, u32MinQp, u32MaxQp;
-  RKADK_S32 u32FrmMinQp, u32FrmMaxQp;
-  RKADK_S32 u32FrmMinIQp, u32FrmMaxIQp;
-  RKADK_S32 u32MinIQp, u32MaxIQp;
+  const char *strings = NULL;
+  bool bSetRcParam = false;
+  RKADK_S32 u32StepQp = -1, u32MinQp = -1, u32MaxQp = -1;
+  RKADK_S32 u32FrmMinQp = -1, u32FrmMaxQp = -1;
+  RKADK_S32 u32FrmMinIQp = -1, u32FrmMaxIQp = -1;
+  RKADK_S32 u32MinIQp = -1, u32MaxIQp = -1;
+  RKADK_S32 s32FirstFrameStartQp = -1;
   VENC_RC_PARAM_S stRcParam;
   VENC_RC_PARAM2_S stRcParam2;
+  VENC_RC_PARAM3_S stRcParam3;
+  char entry[RKADK_BUFFER_LEN + 1] = {'\0'};
 
+  memset(&stRcParam, 0, sizeof(VENC_RC_PARAM_S));
   ret = RK_MPI_VENC_GetRcParam(stVencAttr.venc_chn, &stRcParam);
   if (ret) {
-    RKADK_LOGE("venc_chn[%d] GetRcParam failed[%d]", stVencAttr.venc_chn, ret);
+    RKADK_LOGE("Venc[%d] RK_MPI_VENC_GetRcParam failed[%x]", stVencAttr.venc_chn, ret);
     return -1;
   }
 
-  if (stVencAttr.codec_type == RKADK_CODEC_TYPE_H264) {
-    u32StepQp = stRcParam.stParamH264.u32StepQp;
-    u32MaxQp = stRcParam.stParamH264.u32MaxQp;
-    u32MinQp= stRcParam.stParamH264.u32MinQp;
-    u32FrmMinQp = stRcParam.stParamH264.u32FrmMinQp;
-    u32FrmMaxQp = stRcParam.stParamH264.u32FrmMaxQp;
-    u32FrmMinIQp = stRcParam.stParamH264.u32FrmMinIQp;
-    u32FrmMaxIQp = stRcParam.stParamH264.u32FrmMaxIQp;
-    u32MinIQp = stRcParam.stParamH264.u32MinIQp;
-    u32MaxIQp = stRcParam.stParamH264.u32MaxIQp;
-  } else if (stVencAttr.codec_type == RKADK_CODEC_TYPE_H265) {
-    u32StepQp = stRcParam.stParamH265.u32StepQp;
-    u32MaxQp = stRcParam.stParamH265.u32MaxQp;
-    u32MinQp= stRcParam.stParamH265.u32MinQp;
-    u32FrmMinQp = stRcParam.stParamH265.u32FrmMinQp;
-    u32FrmMaxQp = stRcParam.stParamH265.u32FrmMaxQp;
-    u32FrmMinIQp = stRcParam.stParamH265.u32FrmMinIQp;
-    u32FrmMaxIQp = stRcParam.stParamH265.u32FrmMaxIQp;
-    u32MinIQp = stRcParam.stParamH265.u32MinIQp;
-    u32MaxIQp = stRcParam.stParamH265.u32MaxIQp;
-  } else {
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:frame_min_qp", module);
+  u32FrmMinQp = RKADK_IniGetInt(u32CamId, entry, -1);
+  if (u32FrmMinQp > 0)
+    bSetRcParam = true;
+
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:frame_max_qp", module);
+  u32FrmMaxQp = RKADK_IniGetInt(u32CamId, entry, -1);
+  if (u32FrmMaxQp > 0)
+    bSetRcParam = true;
+
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:frame_min_i_qp", module);
+  u32FrmMinIQp = RKADK_IniGetInt(u32CamId, entry, -1);
+  if (u32FrmMinIQp > 0)
+    bSetRcParam = true;
+
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:frame_max_i_qp", module);
+  u32FrmMaxIQp = RKADK_IniGetInt(u32CamId, entry, -1);
+  if (u32FrmMaxIQp > 0)
+    bSetRcParam = true;
+
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:step_qp", module);
+  u32StepQp = RKADK_IniGetInt(u32CamId, entry, -1);
+  if (u32StepQp > 0)
+    bSetRcParam = true;
+
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:max_qp", module);
+  u32MaxQp = RKADK_IniGetInt(u32CamId, entry, -1);
+  if (u32MaxQp > 0)
+    bSetRcParam = true;
+
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:min_qp", module);
+  u32MinQp = RKADK_IniGetInt(u32CamId, entry, -1);
+  if (u32MinQp > 0)
+    bSetRcParam = true;
+
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:min_i_qp", module);
+  u32MinIQp = RKADK_IniGetInt(u32CamId, entry, -1);
+  if (u32MinIQp > 0)
+    bSetRcParam = true;
+
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:i_max_qp", module);
+  u32MaxIQp = RKADK_IniGetInt(u32CamId, entry, -1);
+  if (u32MaxIQp > 0)
+    bSetRcParam = true;
+
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:first_frame_qp", module);
+  s32FirstFrameStartQp = RKADK_IniGetInt(u32CamId, entry, -1);
+  if (s32FirstFrameStartQp > 0)
+    bSetRcParam = true;
+
+  if (bSetRcParam) {
+    RKADK_LOGD("Venc[%d] ini rc param: first_frame_qp[%d] step_qp[%d] frame_min_qp[%d] frame_max_qp[%d] "
+                "frame_min_i_qp[%d] frame_max_i_qp[%d] min_qp[%d] max_qp[%d] min_i_qp[%d] i_max_qp[%d]",
+                stVencAttr.venc_chn, s32FirstFrameStartQp, u32StepQp, u32FrmMinQp, u32FrmMaxQp,
+                u32FrmMinIQp, u32FrmMaxIQp, u32MinQp, u32MaxQp, u32MinIQp, u32MaxIQp);
+
+    if (stVencAttr.codec_type == RKADK_CODEC_TYPE_H264) {
+      RKADK_LOGD("Venc[%d] RK_MPI_VENC_GetRcParam: s32FirstFrameStartQp[%d] u32StepQp[%d] u32FrmMinQp[%d] u32FrmMaxQp[%d] "
+                  "u32FrmMinIQp[%d] u32FrmMaxIQp[%d] u32MinQp[%d] u32MaxQp[%d] u32MinIQp[%d] u32MaxIQp[%d]",
+                  stVencAttr.venc_chn, stRcParam.s32FirstFrameStartQp, stRcParam.stParamH264.u32StepQp,
+                  stRcParam.stParamH264.u32FrmMinQp, stRcParam.stParamH264.u32FrmMaxQp,
+                  stRcParam.stParamH264.u32FrmMinIQp, stRcParam.stParamH264.u32FrmMaxIQp,
+                  stRcParam.stParamH264.u32MinQp, stRcParam.stParamH264.u32MaxQp,
+                  stRcParam.stParamH264.u32MinIQp, stRcParam.stParamH264.u32MaxIQp);
+
+      if (u32FrmMinQp > 0)
+        stRcParam.stParamH264.u32FrmMinQp = u32FrmMinQp;
+
+      if (u32FrmMaxQp > 0)
+        stRcParam.stParamH264.u32FrmMaxQp = u32FrmMaxQp;
+
+      if (u32FrmMinIQp > 0)
+        stRcParam.stParamH264.u32FrmMinIQp = u32FrmMinIQp;
+
+      if (u32FrmMaxIQp > 0)
+        stRcParam.stParamH264.u32FrmMaxIQp = u32FrmMaxIQp;
+
+      if (u32StepQp > 0)
+        stRcParam.stParamH264.u32StepQp = u32StepQp;
+
+      if (u32MaxQp > 0)
+        stRcParam.stParamH264.u32MaxQp = u32MaxQp;
+
+      if (u32MinQp > 0)
+        stRcParam.stParamH264.u32MinQp = u32MinQp;
+
+      if (u32MinIQp > 0)
+        stRcParam.stParamH264.u32MinIQp = u32MinIQp;
+
+      if (u32MaxIQp > 0)
+        stRcParam.stParamH264.u32MaxIQp = u32MaxIQp;
+    } else if (stVencAttr.codec_type == RKADK_CODEC_TYPE_H265) {
+      RKADK_LOGD("Venc[%d] RK_MPI_VENC_GetRcParam: s32FirstFrameStartQp[%d] u32StepQp[%d] u32FrmMinQp[%d] u32FrmMaxQp[%d] "
+                  "u32FrmMinIQp[%d] u32FrmMaxIQp[%d] u32MinQp[%d] u32MaxQp[%d] u32MinIQp[%d] u32MaxIQp[%d]",
+                  stVencAttr.venc_chn, stRcParam.s32FirstFrameStartQp, stRcParam.stParamH265.u32StepQp,
+                  stRcParam.stParamH265.u32FrmMinQp, stRcParam.stParamH265.u32FrmMaxQp,
+                  stRcParam.stParamH265.u32FrmMinIQp, stRcParam.stParamH265.u32FrmMaxIQp,
+                  stRcParam.stParamH265.u32MinQp, stRcParam.stParamH265.u32MaxQp,
+                  stRcParam.stParamH265.u32MinIQp, stRcParam.stParamH265.u32MaxIQp);
+
+      if (u32FrmMinQp > 0)
+        stRcParam.stParamH265.u32FrmMinQp = u32FrmMinQp;
+
+      if (u32FrmMaxQp > 0)
+        stRcParam.stParamH265.u32FrmMaxQp = u32FrmMaxQp;
+
+      if (u32FrmMinIQp > 0)
+        stRcParam.stParamH265.u32FrmMinIQp = u32FrmMinIQp;
+
+      if (u32FrmMaxIQp > 0)
+        stRcParam.stParamH265.u32FrmMaxIQp = u32FrmMaxIQp;
+
+      if (u32StepQp > 0)
+        stRcParam.stParamH265.u32StepQp = u32StepQp;
+
+      if (u32MaxQp > 0)
+        stRcParam.stParamH265.u32MaxQp = u32MaxQp;
+
+      if (u32MinQp > 0)
+        stRcParam.stParamH265.u32MinQp = u32MinQp;
+
+      if (u32MinIQp > 0)
+        stRcParam.stParamH265.u32MinIQp = u32MinIQp;
+
+      if (u32MaxIQp > 0)
+        stRcParam.stParamH265.u32MaxIQp = u32MaxIQp;
+    } else {
+      RKADK_LOGE("unsupported codec_type[%d]", stVencAttr.codec_type);
+      return -1;
+    }
+
+    if (s32FirstFrameStartQp > 0)
+      stRcParam.s32FirstFrameStartQp = s32FirstFrameStartQp;
+
+    ret = RK_MPI_VENC_SetRcParam(stVencAttr.venc_chn, &stRcParam);
+    if (ret) {
+      RKADK_LOGE("Venc[%d] SetRcParam failed[%x]", stVencAttr.venc_chn, ret);
+      return -1;
+    }
+    RKADK_LOGD("Venc[%d] RK_MPI_VENC_SetRcParam ok", stVencAttr.venc_chn);
+  }
+
+  // set rc param2
+  bSetRcParam = false;
+  memset(&stRcParam2, 0, sizeof(VENC_RC_PARAM2_S));
+  ret = RK_MPI_VENC_GetRcParam2(stVencAttr.venc_chn, &stRcParam2);
+  if (ret) {
+    RKADK_LOGE("Venc[%d] RK_MPI_VENC_GetRcParam2 failed[%x]", stVencAttr.venc_chn, ret);
     return -1;
   }
 
-  if (stVencAttr.venc_param.qp_step > 0) {
-    u32StepQp = stVencAttr.venc_param.qp_step;
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:thrd_i", module);
+  strings = RKADK_IniGetString(u32CamId, entry, "NONE");
+  if (strings && strcmp(strings, "NONE")) {
+    RKADK_LOGD("Venc[%d] ini thrd_i: %s", stVencAttr.venc_chn, strings);
+    char *str = strdup(strings);
+    if (str) {
+      char *tmp = str;
+      char *token = strsep(&tmp, ",");
+      int i = 0;
+      while (token != NULL) {
+        stRcParam2.u32ThrdI[i++] = atoi(token);
+        token = strsep(&tmp, ",");
+      }
+      free(str);
+    }
+
     bSetRcParam = true;
   }
 
-  if (stVencAttr.venc_param.max_qp >= 1 && stVencAttr.venc_param.max_qp <= 51) {
-    u32MaxQp = stVencAttr.venc_param.max_qp;
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:thrd_p", module);
+  strings = RKADK_IniGetString(u32CamId, entry, "NONE");
+  if (strings && strcmp(strings, "NONE")) {
+    RKADK_LOGD("Venc[%d] ini thrd_p: %s", stVencAttr.venc_chn, strings);
+    char *str = strdup(strings);
+    if (str) {
+      char *tmp = str;
+      char *token = strsep(&tmp, ",");
+      int i = 0;
+      while (token != NULL) {
+        stRcParam2.u32ThrdP[i++] = atoi(token);
+        token = strsep(&tmp, ",");
+      }
+      free(str);
+    }
+
     bSetRcParam = true;
   }
 
-  if (stVencAttr.venc_param.min_qp >= 0
-    && stVencAttr.venc_param.min_qp <= stVencAttr.venc_param.max_qp) {
-    u32MinQp = stVencAttr.venc_param.min_qp;
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:aq_step_i", module);
+  strings = RKADK_IniGetString(u32CamId, entry, "NONE");
+  if (strings && strcmp(strings, "NONE")) {
+    RKADK_LOGD("Venc[%d] ini aq_step_i: %s", stVencAttr.venc_chn, strings);
+    char *str = strdup(strings);
+    if (str) {
+      char *tmp = str;
+      char *token = strsep(&tmp, ",");
+      int i = 0;
+      while (token != NULL) {
+        stRcParam2.s32AqStepI[i++] = atoi(token);
+        token = strsep(&tmp, ",");
+      }
+      free(str);
+    }
+
     bSetRcParam = true;
   }
 
-  if (stVencAttr.venc_param.i_frame_min_qp >= 0 && stVencAttr.venc_param.i_frame_min_qp <= 51) {
-    u32FrmMinIQp = stVencAttr.venc_param.i_frame_min_qp;
-    bSetRcParam = true;
-  }
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:aq_step_p", module);
+  strings = RKADK_IniGetString(u32CamId, entry, "NONE");
+  if (strings && strcmp(strings, "NONE")) {
+    RKADK_LOGD("Venc[%d] ini aq_step_p: %s", stVencAttr.venc_chn, strings);
+    char *str = strdup(strings);
+    if (str) {
+      char *tmp = str;
+      char *token = strsep(&tmp, ",");
+      int i = 0;
+      while (token != NULL) {
+        stRcParam2.s32AqStepP[i++] = atoi(token);
+        token = strsep(&tmp, ",");
+      }
+      free(str);
+    }
 
-  if (stVencAttr.venc_param.i_frame_max_qp >= 0 && stVencAttr.venc_param.i_frame_max_qp <= 51) {
-    u32FrmMaxIQp = stVencAttr.venc_param.i_frame_max_qp;
-    bSetRcParam = true;
-  }
-
-  if (stVencAttr.venc_param.i_min_qp >= 0 && stVencAttr.venc_param.i_min_qp < u32MaxIQp) {
-    u32MinIQp = stVencAttr.venc_param.i_min_qp;
-    bSetRcParam = true;
-  }
-
-  if (stVencAttr.venc_param.frame_min_qp >= 0 && stVencAttr.venc_param.frame_min_qp <= 51) {
-    u32FrmMinQp = stVencAttr.venc_param.frame_min_qp;
-    bSetRcParam = true;
-  }
-
-  if (stVencAttr.venc_param.frame_max_qp >= 0 && stVencAttr.venc_param.frame_max_qp <= 51) {
-    u32FrmMaxQp = stVencAttr.venc_param.frame_max_qp;
-    bSetRcParam = true;
-  }
-
-  if (stVencAttr.venc_param.first_frame_qp >= stVencAttr.venc_param.min_qp
-    && stVencAttr.venc_param.first_frame_qp <= stVencAttr.venc_param.max_qp) {
-    stRcParam.s32FirstFrameStartQp = stVencAttr.venc_param.first_frame_qp;
     bSetRcParam = true;
   }
 
   if (bSetRcParam) {
-    switch (stVencAttr.codec_type) {
-    case RKADK_CODEC_TYPE_H264:
-      stRcParam.stParamH264.u32StepQp = u32StepQp;
-      stRcParam.stParamH264.u32MaxQp = u32MaxQp;
-      stRcParam.stParamH264.u32MinQp = u32MinQp;
-      stRcParam.stParamH264.u32FrmMinQp = u32FrmMinQp;
-      stRcParam.stParamH264.u32FrmMaxQp = u32FrmMaxQp;
-      stRcParam.stParamH264.u32FrmMinIQp = u32FrmMinIQp;
-      stRcParam.stParamH264.u32FrmMaxIQp = u32FrmMaxIQp;
-      stRcParam.stParamH264.u32MinIQp = u32MinIQp;
-      break;
-    case RKADK_CODEC_TYPE_H265:
-      stRcParam.stParamH265.u32StepQp = u32StepQp;
-      stRcParam.stParamH265.u32MaxQp = u32MaxQp;
-      stRcParam.stParamH265.u32MinQp = u32MinQp;
-      stRcParam.stParamH265.u32FrmMinQp = u32FrmMinQp;
-      stRcParam.stParamH265.u32FrmMaxQp = u32FrmMaxQp;
-      stRcParam.stParamH265.u32FrmMinIQp = u32FrmMinIQp;
-      stRcParam.stParamH265.u32FrmMaxIQp = u32FrmMaxIQp;
-      stRcParam.stParamH265.u32MinIQp = u32MinIQp;
-      break;
-    default:
-      RKADK_LOGE("Nonsupport codec type: %d", stVencAttr.codec_type);
-      return -1;
-    }
-
-    ret = RK_MPI_VENC_SetRcParam(stVencAttr.venc_chn, &stRcParam);
-    if (ret) {
-      RKADK_LOGE("venc_chn[%d] SetRcParam failed[%d]", stVencAttr.venc_chn, ret);
-      return -1;
-    }
-  }
-
-  // set rc param2
-  if (strcmp(stVencAttr.venc_param.aq_step_i, "NONE") || strcmp(stVencAttr.venc_param.aq_step_p, "NONE")) {
-    memset(&stRcParam2, 0, sizeof(VENC_RC_PARAM2_S));
-    ret = RK_MPI_VENC_GetRcParam2(stVencAttr.venc_chn, &stRcParam2);
-    if (ret) {
-      RKADK_LOGE("venc_chn[%d] GetRcParam2 failed[%d]", stVencAttr.venc_chn, ret);
-      return -1;
-    }
-
-    if (strcmp(stVencAttr.venc_param.aq_step_i, "NONE"))
-      RKADK_PARAM_Strtok(stVencAttr.venc_param.aq_step_i, stRcParam2.s32AqStepI, 17, ",");
-
-    if (strcmp(stVencAttr.venc_param.aq_step_p, "NONE"))
-      RKADK_PARAM_Strtok(stVencAttr.venc_param.aq_step_p, stRcParam2.s32AqStepP, 17, ",");
-
     ret = RK_MPI_VENC_SetRcParam2(stVencAttr.venc_chn, &stRcParam2);
     if (ret) {
-      RKADK_LOGE("venc_chn[%d] SetRcParam2 failed[%d]", stVencAttr.venc_chn, ret);
+      RKADK_LOGE("Venc[%d] RK_MPI_VENC_SetRcParam2 failed[%x]", stVencAttr.venc_chn, ret);
       return -1;
     }
+    RKADK_LOGD("Venc[%d] RK_MPI_VENC_SetRcParam2 ok", stVencAttr.venc_chn);
+  }
+
+  // set rc param3
+  bSetRcParam = false;
+  memset(&stRcParam3, 0, sizeof(VENC_RC_PARAM3_S));
+  ret = RK_MPI_VENC_GetRcParam3(stVencAttr.venc_chn, &stRcParam3);
+  if (ret) {
+    RKADK_LOGE("Venc[%d] RK_MPI_VENC_GetRcParam3 failed[%x]", stVencAttr.venc_chn, ret);
+    return -1;
+  }
+
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:aq_rnge_arr", module);
+  strings = RKADK_IniGetString(u32CamId, entry, "NONE");
+  if (strings && strcmp(strings, "NONE")) {
+    RKADK_LOGD("Venc[%d] ini aq_rnge_arr: %s", stVencAttr.venc_chn, strings);
+    char *str = strdup(strings);
+    if (str) {
+      char *tmp = str;
+      char *token = strsep(&tmp, ",");
+      int i = 0;
+      while (token != NULL) {
+        stRcParam3.u32AqRange[i++] = atoi(token);
+        token = strsep(&tmp, ",");
+      }
+      free(str);
+    }
+
+    bSetRcParam = true;
+  }
+
+  if (bSetRcParam) {
+    ret = RK_MPI_VENC_SetRcParam3(stVencAttr.venc_chn, &stRcParam3);
+    if (ret) {
+      RKADK_LOGE("Venc[%d] RK_MPI_VENC_SetRcParam3 failed[%x]", stVencAttr.venc_chn, ret);
+      return -1;
+    }
+    RKADK_LOGD("Venc[%d] RK_MPI_VENC_SetRcParam3 ok", stVencAttr.venc_chn);
   }
 
   return 0;
 }
 
-static RKADK_S32 RKADK_PARAM_SetVencFilter(RKADK_PARAM_VENC_ATTR_S stVencAttr) {
+static RKADK_S32 RKADK_PARAM_SetVencFilter(RKADK_U32 u32CamId, char *module, RKADK_PARAM_VENC_ATTR_S stVencAttr) {
   int ret = 0;
   VENC_FILTER_S stFilter;
+  RKADK_S32 s32StrengthI = -1, s32StrengthP = -1;
+  char entry[RKADK_BUFFER_LEN + 1] = {'\0'};
 
-  if (stVencAttr.venc_param.flt_str_i != -1 || stVencAttr.venc_param.flt_str_p != -1) {
-    memset(&stFilter, 0, sizeof(VENC_FILTER_S));
-    ret = RK_MPI_VENC_GetFilter(stVencAttr.venc_chn, &stFilter);
-    if (ret) {
-      RKADK_LOGE("venc_chn[%d] GetFilter failed[%d]", stVencAttr.venc_chn, ret);
-      return -1;
-    }
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:flt_str_i", module);
+  s32StrengthI = RKADK_IniGetInt(u32CamId, entry, -1);
 
-    if (stVencAttr.venc_param.flt_str_i >= 0 && stVencAttr.venc_param.flt_str_i <= 3)
-      stFilter.u32StrengthI = stVencAttr.venc_param.flt_str_i;
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:flt_str_p", module);
+  s32StrengthP = RKADK_IniGetInt(u32CamId, entry, -1);
 
-    if (stVencAttr.venc_param.flt_str_p >= 0 && stVencAttr.venc_param.flt_str_p <= 3)
-      stFilter.u32StrengthP = stVencAttr.venc_param.flt_str_p;
+  if (s32StrengthI == -1 && s32StrengthP == -1)
+    return 0;
 
-    ret = RK_MPI_VENC_SetFilter(stVencAttr.venc_chn, &stFilter);
-    if (ret) {
-      RKADK_LOGE("venc_chn[%d] SetFilter failed[%d]", stVencAttr.venc_chn, ret);
-      return -1;
-    }
+  RKADK_LOGD("Venc[%d] ini flt_str_i[%d] flt_str_p[%d]", s32StrengthI, s32StrengthP);
+
+  memset(&stFilter, 0, sizeof(VENC_FILTER_S));
+  ret = RK_MPI_VENC_GetFilter(stVencAttr.venc_chn, &stFilter);
+  if (ret) {
+    RKADK_LOGE("Venc[%d] RK_MPI_VENC_GetFilter failed[%x]", stVencAttr.venc_chn, ret);
+    return -1;
   }
+  RKADK_LOGD("Venc[%d] RK_MPI_VENC_GetFilter: u32StrengthI[%d] u32StrengthP[%d]", stVencAttr.venc_chn, stFilter.u32StrengthI, stFilter.u32StrengthP);
+
+  if (s32StrengthI > 0)
+    stFilter.u32StrengthI = s32StrengthI;
+
+  if (s32StrengthP > 0)
+    stFilter.u32StrengthP = s32StrengthP;
+
+  ret = RK_MPI_VENC_SetFilter(stVencAttr.venc_chn, &stFilter);
+  if (ret) {
+    RKADK_LOGE("Venc[%d] SetFilter failed[%x]", stVencAttr.venc_chn, ret);
+    return -1;
+  }
+  RKADK_LOGD("Venc[%d] RK_MPI_VENC_SetFilter ok", stVencAttr.venc_chn);
 
   return 0;
 }
 
-static RKADK_S32 RKADK_PARAM_SetVencTrans(RKADK_PARAM_VENC_ATTR_S stVencAttr) {
+static RKADK_S32 RKADK_PARAM_SetVencTrans(RKADK_U32 u32CamId, char *module, RKADK_PARAM_VENC_ATTR_S stVencAttr) {
   int ret = 0;
-  RKADK_U32 scalingList;
+  RKADK_S32 s32ScalingListValid = -1;
   VENC_H264_TRANS_S stH264Trans;
   VENC_H265_TRANS_S stH265Trans;
+  char entry[RKADK_BUFFER_LEN + 1] = {'\0'};
 
-  scalingList = stVencAttr.venc_param.scaling_list ? 1 : 0;
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:scalinglist", module);
+  s32ScalingListValid = RKADK_IniGetInt(u32CamId, entry, -1);
+  if (s32ScalingListValid == -1)
+    return 0;
 
+  RKADK_LOGD("Venc[%d] ini scalinglist[%d]", stVencAttr.venc_chn, s32ScalingListValid);
   switch (stVencAttr.codec_type) {
   case RKADK_CODEC_TYPE_H264:
     ret = RK_MPI_VENC_GetH264Trans(stVencAttr.venc_chn, &stH264Trans);
     if (ret) {
-      RKADK_LOGE("venc_chn[%d] GetH264Trans failed[%d]", stVencAttr.venc_chn, ret);
+      RKADK_LOGE("Venc[%d] RK_MPI_VENC_GetH264Trans failed[%x]", stVencAttr.venc_chn, ret);
       return -1;
     }
+    RKADK_LOGD("Venc[%d] RK_MPI_VENC_GetH264Trans: bScalingListValid[%d]", stVencAttr.venc_chn, stH264Trans.bScalingListValid);
 
-    if (stH264Trans.bScalingListValid == scalingList)
+    if (stH264Trans.bScalingListValid == s32ScalingListValid)
       return 0;
 
-    stH264Trans.bScalingListValid = scalingList;
+    stH264Trans.bScalingListValid = s32ScalingListValid;
     ret = RK_MPI_VENC_SetH264Trans(stVencAttr.venc_chn, &stH264Trans);
     if (ret) {
-      RKADK_LOGE("venc_chn[%d] SetH264Trans failed[%d]", stVencAttr.venc_chn, ret);
+      RKADK_LOGE("Venc[%d] RK_MPI_VENC_SetH264Trans failed[%x]", stVencAttr.venc_chn, ret);
       return -1;
     }
+    RKADK_LOGD("Venc[%d] RK_MPI_VENC_SetH264Trans ok", stVencAttr.venc_chn);
 
     break;
   case RKADK_CODEC_TYPE_H265:
     ret = RK_MPI_VENC_GetH265Trans(stVencAttr.venc_chn, &stH265Trans);
     if (ret) {
-      RKADK_LOGE("venc_chn[%d] GetH265Trans failed[%d]", stVencAttr.venc_chn, ret);
+      RKADK_LOGE("Venc[%d] RK_MPI_VENC_GetH265Trans failed[%x]", stVencAttr.venc_chn, ret);
       return -1;
     }
+    RKADK_LOGD("Venc[%d] RK_MPI_VENC_GetH265Trans: bScalingListEnabled[%d]", stVencAttr.venc_chn, stH265Trans.bScalingListEnabled);
 
-    if (stH265Trans.bScalingListEnabled == scalingList)
+    if (stH265Trans.bScalingListEnabled == s32ScalingListValid)
       return 0;
 
-    stH265Trans.bScalingListEnabled = scalingList;
+    stH265Trans.bScalingListEnabled = s32ScalingListValid;
     ret = RK_MPI_VENC_SetH265Trans(stVencAttr.venc_chn, &stH265Trans);
     if (ret) {
-      RKADK_LOGE("venc_chn[%d] SetH265Trans failed[%d]", stVencAttr.venc_chn, ret);
+      RKADK_LOGE("Venc[%d] RK_MPI_VENC_SetH265Trans failed[%x]", stVencAttr.venc_chn, ret);
       return -1;
     }
+    RKADK_LOGD("Venc[%d] RK_MPI_VENC_SetH265Trans ok", stVencAttr.venc_chn);
 
     break;
   default:
@@ -2930,50 +2920,63 @@ static RKADK_S32 RKADK_PARAM_SetVencTrans(RKADK_PARAM_VENC_ATTR_S stVencAttr) {
   return 0;
 }
 
-static RKADK_S32 RKADK_PARAM_SetVencVui(RKADK_PARAM_VENC_ATTR_S stVencAttr) {
-  int ret = 0, fullRange;
+static RKADK_S32 RKADK_PARAM_SetVencVui(RKADK_U32 u32CamId, char *module, RKADK_PARAM_VENC_ATTR_S stVencAttr) {
+  int ret = 0;
+  RKADK_S32 s32FullRange = -1;
   VENC_H264_VUI_S stH264Vui;
   VENC_H265_VUI_S stH265Vui;
+  char entry[RKADK_BUFFER_LEN + 1] = {'\0'};
 
-  fullRange = stVencAttr.venc_param.full_range ? 1 : 0;
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:full_range", module);
+  s32FullRange = RKADK_IniGetInt(u32CamId, entry, -1);
 
+  if (s32FullRange == -1)
+    return 0;
+
+  RKADK_LOGD("Venc[%d] ini full_range[%d]", stVencAttr.venc_chn, s32FullRange);
   switch (stVencAttr.codec_type) {
   case RKADK_CODEC_TYPE_H264:
     ret = RK_MPI_VENC_GetH264Vui(stVencAttr.venc_chn, &stH264Vui);
     if (ret) {
-      RKADK_LOGE("venc_chn[%d] GetH264Vui failed[%d]", stVencAttr.venc_chn, ret);
+      RKADK_LOGE("Venc[%d] RK_MPI_VENC_GetH264Vui failed[%x]", stVencAttr.venc_chn, ret);
       return -1;
     }
+    RKADK_LOGD("Venc[%d] RK_MPI_VENC_GetH264Vui: video_full_range_flag[%d]", stVencAttr.venc_chn, stH264Vui.stVuiVideoSignal.video_full_range_flag);
 
-    if (stH264Vui.stVuiVideoSignal.video_full_range_flag == fullRange)
+    if (stH264Vui.stVuiVideoSignal.video_full_range_flag == s32FullRange)
       return 0;
 
-    stH264Vui.stVuiVideoSignal.video_full_range_flag = fullRange;
+    stH264Vui.stVuiVideoSignal.video_full_range_flag = s32FullRange;
     ret = RK_MPI_VENC_SetH264Vui(stVencAttr.venc_chn, &stH264Vui);
     if(ret) {
-      RKADK_LOGE("venc_chn[%d] SetH264Vui failed[%d]", stVencAttr.venc_chn, ret);
+      RKADK_LOGE("Venc[%d] RK_MPI_VENC_SetH264Vui failed[%x]", stVencAttr.venc_chn, ret);
       return -1;
     }
+    RKADK_LOGD("Venc[%d] RK_MPI_VENC_SetH264Vui ok", stVencAttr.venc_chn);
 
     break;
+
   case RKADK_CODEC_TYPE_H265:
     ret = RK_MPI_VENC_GetH265Vui(stVencAttr.venc_chn, &stH265Vui);
     if (ret) {
-      RKADK_LOGE("venc_chn[%d] GetH265Vui failed[%d]", stVencAttr.venc_chn, ret);
+      RKADK_LOGE("Venc[%d] RK_MPI_VENC_GetH265Vui failed[%x]", stVencAttr.venc_chn, ret);
       return -1;
     }
+    RKADK_LOGD("Venc[%d] RK_MPI_VENC_GetH265Vui: video_full_range_flag[%d]", stVencAttr.venc_chn, stH265Vui.stVuiVideoSignal.video_full_range_flag);
 
-    if (stH265Vui.stVuiVideoSignal.video_full_range_flag == fullRange)
+    if (stH265Vui.stVuiVideoSignal.video_full_range_flag == s32FullRange)
       return 0;
 
-    stH265Vui.stVuiVideoSignal.video_full_range_flag = fullRange;
+    stH265Vui.stVuiVideoSignal.video_full_range_flag = s32FullRange;
     ret = RK_MPI_VENC_SetH265Vui(stVencAttr.venc_chn, &stH265Vui);
     if(ret) {
-      RKADK_LOGE("venc_chn[%d] SetH265Vui failed[%d]", stVencAttr.venc_chn, ret);
+      RKADK_LOGE("Venc[%d] RK_MPI_VENC_SetH265Vui failed[%x]", stVencAttr.venc_chn, ret);
       return -1;
     }
+    RKADK_LOGD("Venc[%d] RK_MPI_VENC_SetH265Vui ok", stVencAttr.venc_chn);
 
     break;
+
   default:
     RKADK_LOGE("Nonsupport codec type: %d", stVencAttr.codec_type);
     return -1;
@@ -2982,46 +2985,569 @@ static RKADK_S32 RKADK_PARAM_SetVencVui(RKADK_PARAM_VENC_ATTR_S stVencAttr) {
   return 0;
 }
 
-static RKADK_S32 RKADK_PARAM_SetVencHierarchicalQp(RKADK_PARAM_VENC_ATTR_S stVencAttr) {
+static RKADK_S32 RKADK_PARAM_SetVencHierarchicalQp(RKADK_U32 u32CamId, char *module, RKADK_PARAM_VENC_ATTR_S stVencAttr) {
   int ret = 0;
+  const char *strings = NULL;
+  bool bSetParam = false;
   VENC_HIERARCHICAL_QP_S stHierarchicalQp;
+  char entry[RKADK_BUFFER_LEN + 1] = {'\0'};
 
-  //default false
-  if (!stVencAttr.venc_param.hier_qp_en)
-    return 0;
-
+  memset(&stHierarchicalQp, 0, sizeof(VENC_HIERARCHICAL_QP_S));
   ret = RK_MPI_VENC_GetHierarchicalQp(stVencAttr.venc_chn, &stHierarchicalQp);
   if (ret) {
-    RKADK_LOGE("venc_chn[%d] GetHierarchicalQp failed[%d]", stVencAttr.venc_chn, ret);
+    RKADK_LOGE("Venc[%d] RK_MPI_VENC_GetHierarchicalQp failed[%x]", stVencAttr.venc_chn, ret);
     return -1;
   }
 
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:hier_qp_delta", module);
+  strings = RKADK_IniGetString(u32CamId, entry, "NONE");
+  if (strings && strcmp(strings, "NONE")) {
+    RKADK_LOGD("Venc[%d] ini hier_qp_delta: %s", stVencAttr.venc_chn, strings);
+    char *str = strdup(strings);
+    if (str) {
+      char *tmp = str;
+      char *token = strsep(&tmp, ",");
+      int i = 0;
+      while (token != NULL) {
+        stHierarchicalQp.s32HierarchicalQpDelta[i++] = atoi(token);
+        token = strsep(&tmp, ",");
+      }
+      free(str);
+    }
+
+    bSetParam = true;
+  }
+
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:hier_frame_num", module);
+  strings = RKADK_IniGetString(u32CamId, entry, "NONE");
+  if (strings && strcmp(strings, "NONE")) {
+    RKADK_LOGD("Venc[%d] ini hier_frame_num: %s", stVencAttr.venc_chn, strings);
+    char *str = strdup(strings);
+    if (str) {
+      char *tmp = str;
+      char *token = strsep(&tmp, ",");
+      int i = 0;
+      while (token != NULL) {
+        stHierarchicalQp.s32HierarchicalFrameNum[i++] = atoi(token);
+        token = strsep(&tmp, ",");
+      }
+      free(str);
+    }
+
+    bSetParam = true;
+  }
+
+  if (!bSetParam)
+    return 0;
+
   stHierarchicalQp.bHierarchicalQpEn = RK_TRUE;
-  if (strcmp(stVencAttr.venc_param.hier_qp_delta, "NONE"))
-    RKADK_PARAM_Strtok(stVencAttr.venc_param.hier_qp_delta,
-                       stHierarchicalQp.s32HierarchicalQpDelta, 4, ",");
-
-  if (strcmp(stVencAttr.venc_param.hier_frame_num, "NONE"))
-    RKADK_PARAM_Strtok(stVencAttr.venc_param.hier_frame_num,
-                       stHierarchicalQp.s32HierarchicalFrameNum, 4, ",");
-
   ret = RK_MPI_VENC_SetHierarchicalQp(stVencAttr.venc_chn, &stHierarchicalQp);
   if (ret) {
-    RKADK_LOGE("venc_chn[%d] SetHierarchicalQp failed[%d]", stVencAttr.venc_chn, ret);
+    RKADK_LOGE("Venc[%d] RK_MPI_VENC_SetHierarchicalQp failed[%x]", stVencAttr.venc_chn, ret);
+    return -1;
+  }
+  RKADK_LOGD("Venc[%d] RK_MPI_VENC_SetHierarchicalQp ok", stVencAttr.venc_chn);
+
+  return 0;
+}
+
+static RKADK_S32 RKADK_PARAM_SetVencQbias(RKADK_U32 u32CamId, char *module, RKADK_PARAM_VENC_ATTR_S stVencAttr) {
+  int ret = 0;
+  RKADK_S32 enable = -1, s32QbiasI = -1, s32QbiasP = -1;
+  char entry[RKADK_BUFFER_LEN + 1] = {'\0'};
+
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:qbias_enable", module);
+  enable = RKADK_IniGetInt(u32CamId, entry, -1);
+
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:qbias_i", module);
+  s32QbiasI = RKADK_IniGetInt(u32CamId, entry, -1);
+
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:qbias_p", module);
+  s32QbiasP = RKADK_IniGetInt(u32CamId, entry, -1);
+
+  if (enable == -1 && s32QbiasI == -1 && s32QbiasP == -1)
+    return 0;
+
+  RKADK_LOGD("Venc[%d] ini qbias_enable[%d] qbias_i[%d] qbias_p[%d]", stVencAttr.venc_chn, enable, s32QbiasI, s32QbiasP);
+  switch (stVencAttr.codec_type) {
+  case RKADK_CODEC_TYPE_H264:
+  {
+    VENC_H264_QBIAS_S qbias;
+    memset(&qbias, 0, sizeof(VENC_H264_QBIAS_S));
+    ret = RK_MPI_VENC_GetH264Qbias(stVencAttr.venc_chn, &qbias);
+    if (ret) {
+      RKADK_LOGE("Venc[%d] RK_MPI_VENC_GetH264Qbias failed[%x]", stVencAttr.venc_chn, ret);
+      return -1;
+    }
+    RKADK_LOGE("Venc[%d] RK_MPI_VENC_GetH264Qbias: bEnable[%d] u32QbiasI[%d] u32QbiasP[%d]", stVencAttr.venc_chn, qbias.bEnable, qbias.u32QbiasI, qbias.u32QbiasP);
+
+		qbias.bEnable = enable == 0 ? RK_FALSE : RK_TRUE;
+    if (s32QbiasI > 0)
+      qbias.u32QbiasI = s32QbiasI;
+
+    if (s32QbiasP > 0)
+      qbias.u32QbiasP = s32QbiasP;
+
+    ret = RK_MPI_VENC_SetH264Qbias(stVencAttr.venc_chn, &qbias);
+    if (ret) {
+      RKADK_LOGE("Venc[%d] RK_MPI_VENC_SetH264Qbias failed[%x]", stVencAttr.venc_chn, ret);
+      return -1;
+    }
+    RKADK_LOGD("Venc[%d] RK_MPI_VENC_SetH264Qbias ok", stVencAttr.venc_chn);
+
+    break;
+  }
+
+  case RKADK_CODEC_TYPE_H265:
+  {
+    VENC_H265_QBIAS_S qbias;
+    memset(&qbias, 0, sizeof(VENC_H265_QBIAS_S));
+    ret = RK_MPI_VENC_GetH265Qbias(stVencAttr.venc_chn, &qbias);
+    if (ret) {
+      RKADK_LOGE("Venc[%d] RK_MPI_VENC_GetH265Qbias failed[%x]", stVencAttr.venc_chn, ret);
+      return -1;
+    }
+    RKADK_LOGE("Venc[%d] RK_MPI_VENC_GetH265Qbias bEnable[%d] u32QbiasI[%d] u32QbiasP", stVencAttr.venc_chn, qbias.bEnable, qbias.u32QbiasI, qbias.u32QbiasP);
+
+		qbias.bEnable = enable == 0 ? RK_FALSE : RK_TRUE;
+    if (s32QbiasI > 0)
+      qbias.u32QbiasI = s32QbiasI;
+
+    if (s32QbiasP > 0)
+      qbias.u32QbiasP = s32QbiasP;
+
+    ret = RK_MPI_VENC_SetH265Qbias(stVencAttr.venc_chn, &qbias);
+    if (ret) {
+      RKADK_LOGE("Venc[%d] RK_MPI_VENC_SetH265Qbias failed[%x]", stVencAttr.venc_chn, ret);
+      return -1;
+    }
+    RKADK_LOGD("Venc[%d] RK_MPI_VENC_SetH265Qbias ok", stVencAttr.venc_chn);
+
+    break;
+  }
+
+  default:
+    RKADK_LOGE("Nonsupport codec type: %d", stVencAttr.codec_type);
     return -1;
   }
 
   return 0;
 }
 
-RKADK_S32 RKADK_PARAM_SetVAdvancedParam(RKADK_PARAM_VENC_ATTR_S stVencAttr) {
-  int ret;
+static RKADK_S32 RKADK_PARAM_SetVencQbias2(RKADK_U32 u32CamId, char *module, RKADK_PARAM_VENC_ATTR_S stVencAttr) {
+  int ret = 0, enable = -1;
+  const char *strings = NULL;
+  char entry[RKADK_BUFFER_LEN + 1] = {'\0'};
 
-  ret = RKADK_PARAM_SetRcParam(stVencAttr);
-  ret |= RKADK_PARAM_SetVencTrans(stVencAttr);
-  ret |= RKADK_PARAM_SetVencVui(stVencAttr);
-  ret |= RKADK_PARAM_SetVencHierarchicalQp(stVencAttr);
-  ret |= RKADK_PARAM_SetVencFilter(stVencAttr);
+#if defined(RV1103B) || defined(RV1126B)
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:qbias_enable", module);
+  enable = RKADK_IniGetInt(u32CamId, entry, -1);
+
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:qbias_arr", module);
+  strings = RKADK_IniGetString(u32CamId, entry, "NONE");
+
+  if (enable == -1 || !strings || !strcmp(strings, "NONE"))
+    return 0;
+
+  RKADK_LOGD("Venc[%d] ini qbias_enable[%d] qbias_arr[%s]", stVencAttr.venc_chn, enable, strings);
+  switch (stVencAttr.codec_type) {
+  case RKADK_CODEC_TYPE_H264:
+  {
+    VENC_H264_QBIAS2_S stQbias2;
+    memset(&stQbias2, 0, sizeof(VENC_H264_QBIAS2_S));
+    ret = RK_MPI_VENC_GetH264Qbias2(stVencAttr.venc_chn, &stQbias2);
+    if (ret) {
+      RKADK_LOGE("Venc[%d] RK_MPI_VENC_GetH264Qbias2 failed[%x]", stVencAttr.venc_chn, ret);
+      return -1;
+    }
+
+    stQbias2.bEnable = enable;
+
+    char *str = strdup(strings);
+    if (str) {
+      char *tmp = str;
+      char *token = strsep(&tmp, ",");
+      int i = 0;
+      while (token != NULL) {
+        stQbias2.u32Qbias2[i++] = atoi(token);
+        token = strsep(&tmp, ",");
+      }
+      free(str);
+    }
+
+		ret = RK_MPI_VENC_SetH264Qbias2(stVencAttr.venc_chn, &stQbias2);
+    if (ret) {
+      RKADK_LOGE("Venc[%d] RK_MPI_VENC_SetH264Qbias2 failed[%x]", stVencAttr.venc_chn, ret);
+      return -1;
+    }
+    RKADK_LOGD("Venc[%d] RK_MPI_VENC_SetH264Qbias2 ok", stVencAttr.venc_chn);
+
+    break;
+  }
+
+  case RKADK_CODEC_TYPE_H265:
+  {
+    VENC_H265_QBIAS2_S stQbias2;
+    memset(&stQbias2, 0, sizeof(VENC_H265_QBIAS2_S));
+    ret = RK_MPI_VENC_GetH265Qbias2(stVencAttr.venc_chn, &stQbias2);
+    if (ret) {
+      RKADK_LOGE("Venc[%d] RK_MPI_VENC_GetH265Qbias2 failed[%x]", stVencAttr.venc_chn, ret);
+      return -1;
+    }
+
+    stQbias2.bEnable = enable;
+
+    char *str = strdup(strings);
+    if (str) {
+      char *tmp = str;
+      char *token = strsep(&tmp, ",");
+      int i = 0;
+      while (token != NULL) {
+        stQbias2.u32Qbias2[i++] = atoi(token);
+        token = strsep(&tmp, ",");
+      }
+      free(str);
+    }
+
+		ret = RK_MPI_VENC_SetH265Qbias2(stVencAttr.venc_chn, &stQbias2);
+    if (ret) {
+      RKADK_LOGE("Venc[%d] RK_MPI_VENC_SetH265Qbias2 failed[%x]", stVencAttr.venc_chn, ret);
+      return -1;
+    }
+    RKADK_LOGD("Venc[%d] RK_MPI_VENC_SetH265Qbias2 ok", stVencAttr.venc_chn);
+
+    break;
+  }
+
+  default:
+    RKADK_LOGE("Nonsupport codec type: %d", stVencAttr.codec_type);
+    return -1;
+  }
+#endif
+
+  return 0; 
+}
+
+static RKADK_S32 RKADK_PARAM_SetVencStaticWeight(RKADK_U32 u32CamId, char *module, RKADK_PARAM_VENC_ATTR_S stVencAttr) {
+  int ret = 0;
+  char entry[RKADK_BUFFER_LEN + 1] = {'\0'};
+	VENC_STATIC_WEIGHT_S stStaticWeight;
+  RKADK_S32 s32FrmNum = -1, s32Madp16Th = -1, s32Skip16Weight = -1, s32Skip32Weight = -1;
+
+#if defined(RV1103B) || defined(RV1126B)
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:static_frm_num", module);
+#ifdef RV1126B
+  s32FrmNum = RKADK_IniGetInt(u32CamId, entry, -1);
+#else
+  s32FrmNum = RKADK_IniGetInt(u32CamId, entry, -1);
+#endif
+
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:madp16_th", module);
+  s32Madp16Th = RKADK_IniGetInt(u32CamId, entry, -1);
+
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:skip16_wgt", module);
+  s32Skip16Weight = RKADK_IniGetInt(u32CamId, entry, -1);
+
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:skip32_wgt", module);
+  s32Skip32Weight = RKADK_IniGetInt(u32CamId, entry, -1);
+
+  if (s32FrmNum == -1 && s32Madp16Th == -1 && s32Skip16Weight == -1 && s32Skip32Weight == -1)
+    return 0;
+
+  RKADK_LOGD("Venc[%d] ini static_frm_num[%d] madp16_th[%d] skip16_wgt[%d] skip32_wgt[%d]", stVencAttr.venc_chn, s32FrmNum, s32Madp16Th, s32Skip16Weight, s32Skip32Weight);
+  ret = RK_MPI_VENC_GetStaticWeight(stVencAttr.venc_chn, &stStaticWeight);
+  if (ret) {
+    RKADK_LOGE("Venc[%d] RK_MPI_VENC_GetStaticWeight failed[%x]", stVencAttr.venc_chn, ret);
+    return -1;
+  }
+  RKADK_LOGD("Venc[%d] RK_MPI_VENC_GetStaticWeight: u32FrmNum[%d] u32Madp16Th[%d] u32Skip16Weight[%d] u32Skip32Weight[%d]", stVencAttr.venc_chn, stStaticWeight.u32FrmNum, stStaticWeight.u32Madp16Th, stStaticWeight.u32Skip16Weight, stStaticWeight.u32Skip32Weight);
+
+  if (s32FrmNum > 0)
+	  stStaticWeight.u32FrmNum = s32FrmNum;
+
+  if (s32Madp16Th > 0)
+    stStaticWeight.u32Madp16Th = s32Madp16Th;
+
+  if (s32Skip16Weight > 0)
+    stStaticWeight.u32Skip16Weight = s32Skip16Weight;
+
+  if (s32Skip32Weight > 0)
+    stStaticWeight.u32Skip32Weight = s32Skip32Weight;
+
+  ret = RK_MPI_VENC_SetStaticWeight(stVencAttr.venc_chn, &stStaticWeight);
+  if (ret) {
+    RKADK_LOGE("Venc[%d] RK_MPI_VENC_SetStaticWeight failed[%x]", stVencAttr.venc_chn, ret);
+    return -1;
+  }
+  RKADK_LOGD("Venc[%d] RK_MPI_VENC_SetStaticWeight ok", stVencAttr.venc_chn);
+#endif
+
+  return 0;
+}
+
+static RKADK_S32 RKADK_PARAM_SetVencParam(RKADK_U32 u32CamId, char *module, RKADK_PARAM_VENC_ATTR_S stVencAttr) {
+  int ret = 0;
+  bool bSaveParam = false;
+  RKADK_S32 s32Value1 = -1, s32Value2 = -1;
+  char entry[RKADK_BUFFER_LEN + 1] = {'\0'};
+
+  if (stVencAttr.codec_type == RKADK_CODEC_TYPE_H265) {
+    snprintf(entry, RKADK_BUFFER_LEN, "%s:cu_dqp", module);
+    s32Value1 = RKADK_IniGetInt(u32CamId, entry, -1);
+    if (s32Value1 != -1) {
+      VENC_H265_CU_DQP_S stCuDqp;
+      memset(&stCuDqp, 0, sizeof(VENC_H265_CU_DQP_S));
+      ret = RK_MPI_VENC_GetH265CuDqp(stVencAttr.venc_chn, &stCuDqp);
+      if (ret) {
+        RKADK_LOGE("Venc[%d] RK_MPI_VENC_GetH265CuDqp failed[%x]", stVencAttr.venc_chn, ret);
+      } else {
+        RKADK_LOGD("Venc[%d] ini cu_dqp[%d]", stVencAttr.venc_chn, s32Value1);
+        RKADK_LOGD("Venc[%d] RK_MPI_VENC_GetH265CuDqp: u32CuDqp[%d]", stVencAttr.venc_chn, stCuDqp.u32CuDqp);
+
+        if (stCuDqp.u32CuDqp != s32Value1) {
+          stCuDqp.u32CuDqp = s32Value1;
+          ret = RK_MPI_VENC_SetH265CuDqp(stVencAttr.venc_chn, &stCuDqp);
+          if (ret)
+            RKADK_LOGE("Venc[%d] RK_MPI_VENC_SetH265CuDqp failed[%x]", stVencAttr.venc_chn, ret);
+          else
+            RKADK_LOGD("Venc[%d] RK_MPI_VENC_SetH265CuDqp ok", stVencAttr.venc_chn);
+        }
+      }
+    }
+  }
+
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:anti_ring", module);
+  s32Value1 = RKADK_IniGetInt(u32CamId, entry, -1);
+  if (s32Value1 != -1) {
+    VENC_ANTI_RING_S stAntiRing;
+    memset(&stAntiRing, 0, sizeof(VENC_ANTI_RING_S));
+    ret = RK_MPI_VENC_GetAntiRing(stVencAttr.venc_chn, &stAntiRing);
+    if (ret) {
+      RKADK_LOGE("Venc[%d] RK_MPI_VENC_GetAntiRing failed[%x]", stVencAttr.venc_chn, ret);
+    } else {
+      RKADK_LOGD("Venc[%d] ini anti_ring[%d]", stVencAttr.venc_chn, s32Value1);
+      RKADK_LOGD("Venc[%d] RK_MPI_VENC_GetAntiRing: u32AntiRing[%d]", stVencAttr.venc_chn, stAntiRing.u32AntiRing);
+
+      if (stAntiRing.u32AntiRing != s32Value1) {
+        stAntiRing.u32AntiRing = s32Value1;
+        ret = RK_MPI_VENC_SetAntiRing(stVencAttr.venc_chn, &stAntiRing);
+        if (ret)
+          RKADK_LOGE("Venc[%d] RK_MPI_VENC_SetAntiRing failed[%x]", stVencAttr.venc_chn, ret);
+        else
+          RKADK_LOGD("Venc[%d] RK_MPI_VENC_SetAntiRing ok", stVencAttr.venc_chn);
+      }
+    }
+  }
+
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:anti_line", module);
+  s32Value1 = RKADK_IniGetInt(u32CamId, entry, -1);
+  if (s32Value1 != -1) {
+    VENC_ANTI_LINE_S stAntiLine;
+    memset(&stAntiLine, 0, sizeof(VENC_ANTI_LINE_S));
+    ret = RK_MPI_VENC_GetAntiLine(stVencAttr.venc_chn, &stAntiLine);
+    if (ret) {
+      RKADK_LOGE("Venc[%d] RK_MPI_VENC_GetAntiLine failed[%x]", stVencAttr.venc_chn, ret);
+    } else {
+      RKADK_LOGD("Venc[%d] ini anti_line[%d]", stVencAttr.venc_chn, s32Value1);
+      RKADK_LOGD("Venc[%d] RK_MPI_VENC_GetAntiLine: u32AntiLine[%d]", stVencAttr.venc_chn, stAntiLine.u32AntiLine);
+
+      if (stAntiLine.u32AntiLine != s32Value1) {
+        stAntiLine.u32AntiLine = s32Value1;
+        ret = RK_MPI_VENC_SetAntiLine(stVencAttr.venc_chn, &stAntiLine);
+        if (ret)
+          RKADK_LOGE("Venc[%d] RK_MPI_VENC_SetAntiLine failed[%x]", stVencAttr.venc_chn, ret);
+        else
+          RKADK_LOGD("Venc[%d] RK_MPI_VENC_SetAntiLine ok", stVencAttr.venc_chn);
+      }
+    }
+  }
+
+#if defined(RV1126B) || defined(RV1103B)
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:lambda", module);
+  s32Value1 = RKADK_IniGetInt(u32CamId, entry, -1);
+
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:lambda_i", module);
+  s32Value2 = RKADK_IniGetInt(u32CamId, entry, -1);
+
+  if (s32Value1 != -1 || s32Value2 != -1) {
+    VENC_LAMBDA_S stLambda;
+    memset(&stLambda, 0, sizeof(VENC_LAMBDA_S));
+    ret = RK_MPI_VENC_GetLambda(stVencAttr.venc_chn, &stLambda);
+    if (ret) {
+      RKADK_LOGE("Venc[%d] RK_MPI_VENC_GetLambda failed[%x]", stVencAttr.venc_chn, ret);
+    } else {
+      RKADK_LOGD("Venc[%d] ini lambda[%d] lambda_i[%d]", stVencAttr.venc_chn, s32Value1,s32Value2);
+      RKADK_LOGD("Venc[%d] RK_MPI_VENC_GetLambda: u32Lambda[%d] u32LambdaI[%d]", stVencAttr.venc_chn, stLambda.u32Lambda, stLambda.u32LambdaI);
+
+      bSaveParam = false;
+      if (stLambda.u32Lambda != s32Value1) {
+        stLambda.u32Lambda = s32Value1;
+        bSaveParam = true;
+      }
+
+      if (stLambda.u32LambdaI != s32Value2) {
+        stLambda.u32LambdaI = s32Value2;
+        bSaveParam = true;
+      }
+
+      if (bSaveParam) {
+        ret = RK_MPI_VENC_SetLambda(stVencAttr.venc_chn, &stLambda);
+        if (ret)
+          RKADK_LOGE("Venc[%d] RK_MPI_VENC_SetLambda failed[%x]", stVencAttr.venc_chn, ret);
+        else
+          RKADK_LOGD("Venc[%d] RK_MPI_VENC_SetLambda ok", stVencAttr.venc_chn);
+      }
+    }
+  }
+
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:atf_str", module);
+  s32Value1 = RKADK_IniGetInt(u32CamId, entry, -1);
+  if (s32Value1 != -1) {
+    VENC_ANTI_FLICK_S stAntiFlick;
+    memset(&stAntiFlick, 0, sizeof(VENC_ANTI_FLICK_S));
+    ret = RK_MPI_VENC_GetAntiFlick(stVencAttr.venc_chn, &stAntiFlick);
+    if (ret) {
+      RKADK_LOGE("Venc[%d] RK_MPI_VENC_GetAntiFlick failed[%x]", stVencAttr.venc_chn, ret);
+    } else {
+      RKADK_LOGD("Venc[%d] ini atf_str[%d]", stVencAttr.venc_chn, s32Value1);
+      RKADK_LOGD("Venc[%d] RK_MPI_VENC_GetAntiFlick u32AntiFlick[%d]", stVencAttr.venc_chn, stAntiFlick.u32AntiFlick);
+
+      if (stAntiFlick.u32AntiFlick != s32Value1) {
+        stAntiFlick.u32AntiFlick = s32Value1;
+        ret = RK_MPI_VENC_SetAntiFlick(stVencAttr.venc_chn, &stAntiFlick);
+        if (ret)
+          RKADK_LOGE("Venc[%d] RK_MPI_VENC_SetAntiFlick failed[%x]", stVencAttr.venc_chn, ret);
+        else
+          RKADK_LOGD("Venc[%d] RK_MPI_VENC_SetAntiFlick ok", stVencAttr.venc_chn);
+      }
+    }
+  }
+
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:lgt_chg_lvl", module);
+  s32Value1 = RKADK_IniGetInt(u32CamId, entry, -1);
+  if (s32Value1 != -1) {
+    VENC_LIGHT_CHANGE_S stLightChange;
+    memset(&stLightChange, 0, sizeof(VENC_LIGHT_CHANGE_S));
+    ret = RK_MPI_VENC_GetLightChange(stVencAttr.venc_chn, &stLightChange);
+    if (ret) {
+      RKADK_LOGE("Venc[%d] RK_MPI_VENC_GetLightChange failed[%x]", stVencAttr.venc_chn, ret);
+    } else {
+      RKADK_LOGD("Venc[%d] ini lgt_chg_lvl[%d]", stVencAttr.venc_chn, s32Value1);
+      RKADK_LOGD("Venc[%d] RK_MPI_VENC_GetLightChange: u32Level[%d]", stVencAttr.venc_chn, stLightChange.u32Level);
+
+      if (stLightChange.u32Level != s32Value1) {
+        stLightChange.u32Level = s32Value1;
+        ret = RK_MPI_VENC_SetLightChange(stVencAttr.venc_chn, &stLightChange);
+        if (ret)
+          RKADK_LOGE("Venc[%d] RK_MPI_VENC_SetLightChange failed[%x]", stVencAttr.venc_chn, ret);
+        else
+          RKADK_LOGD("Venc[%d] RK_MPI_VENC_SetLightChange ok", stVencAttr.venc_chn);
+      }
+    }
+  }
+
+  if (stVencAttr.codec_type == RKADK_CODEC_TYPE_H265) {
+    snprintf(entry, RKADK_BUFFER_LEN, "%s:tmvp_en", module);
+    s32Value1 = RKADK_IniGetInt(u32CamId, entry, -1);
+    if (s32Value1 != -1) {
+      RK_BOOL bEnable = s32Value1 == 0 ? RK_FALSE : RK_TRUE;
+      RKADK_LOGD("Venc[%d] ini tmvp_en[%d] bEnable[%d]", stVencAttr.venc_chn, s32Value1, bEnable);
+      ret = RK_MPI_VENC_EnableTmvp(stVencAttr.venc_chn, bEnable);
+      if (ret)
+        RKADK_LOGE("Venc[%d] RK_MPI_VENC_EnableTmvp failed[%x]", stVencAttr.venc_chn, ret);
+      else
+        RKADK_LOGD("Venc[%d] RK_MPI_VENC_EnableTmvp ok", stVencAttr.venc_chn);
+    }
+  }
+#endif
+
+#ifdef RV1126B
+  if (stVencAttr.codec_type == RKADK_CODEC_TYPE_H265) {
+    snprintf(entry, RKADK_BUFFER_LEN, "%s:sao_str_i", module);
+    s32Value1 = RKADK_IniGetInt(u32CamId, entry, -1);
+    snprintf(entry, RKADK_BUFFER_LEN, "%s:sao_str_p", module);
+    s32Value2 = RKADK_IniGetInt(u32CamId, entry, -1);
+
+    if (s32Value1 != -1 || s32Value2 != -1) {
+      VENC_H265_SAO_S stSao;
+      memset(&stSao, 0, sizeof(VENC_H265_SAO_S));
+      ret = RK_MPI_VENC_GetH265Sao(stVencAttr.venc_chn, &stSao);
+      if (ret) {
+        RKADK_LOGE("Venc[%d] RK_MPI_VENC_GetH265Sao failed[%x]", stVencAttr.venc_chn, ret);
+      } else {
+        RKADK_LOGD("Venc[%d] ini sao_str_i[%d] sao_str_p[%d]", stVencAttr.venc_chn, s32Value1, s32Value2);
+        RKADK_LOGD("Venc[%d] RK_MPI_VENC_GetH265Sao: u32SaoStrengthI[%d] u32SaoStrengthP[%d]", stVencAttr.venc_chn, stSao.u32SaoStrengthI, stSao.u32SaoStrengthP);
+
+        bSaveParam = false;
+        if (stSao.u32SaoStrengthI != s32Value1) {
+          stSao.u32SaoStrengthI = s32Value1;
+          bSaveParam = true;
+        }
+
+        if (stSao.u32SaoStrengthP != s32Value2) {
+          stSao.u32SaoStrengthP = s32Value2;
+          bSaveParam = true;
+        }
+
+        if (bSaveParam) {
+          ret = RK_MPI_VENC_SetH265Sao(stVencAttr.venc_chn, &stSao);
+          if (ret)
+            RKADK_LOGE("Venc[%d] RK_MPI_VENC_SetH265Sao failed[%x]", stVencAttr.venc_chn, ret);
+          else
+            RKADK_LOGD("Venc[%d] RK_MPI_VENC_SetH265Sao ok", stVencAttr.venc_chn);
+        }
+      }
+    }
+  }
+
+  snprintf(entry, RKADK_BUFFER_LEN, "%s:speed", module);
+  s32Value1 = RKADK_IniGetInt(u32CamId, entry, -1);
+  if (s32Value1 != -1) {
+    RKADK_LOGD("Venc[%d] ini speed[%d]", stVencAttr.venc_chn, s32Value1);
+    ret = RK_MPI_VENC_SetSpeed(stVencAttr.venc_chn, s32Value1);
+    if (ret)
+      RKADK_LOGE("Venc[%d] RK_MPI_VENC_SetSpeed failed[%x]", stVencAttr.venc_chn, ret);
+    else
+      RKADK_LOGD("Venc[%d] RK_MPI_VENC_SetSpeed ok", stVencAttr.venc_chn);
+  }
+
+#endif
+
+  return ret;
+}
+
+RKADK_S32 RKADK_PARAM_SetVAdvancedParam(RKADK_U32 u32CamId, RKADK_STREAM_TYPE_E enStreamType, RKADK_PARAM_VENC_ATTR_S stVencAttr) {
+  int ret;
+  char module[RKADK_BUFFER_LEN];
+
+  memset(module, 0, RKADK_BUFFER_LEN);
+  switch(enStreamType) {
+  case RKADK_STREAM_TYPE_VIDEO_MAIN:
+    snprintf(module, RKADK_BUFFER_LEN - 1, "%s", "record.0");
+    break;
+  case RKADK_STREAM_TYPE_VIDEO_SUB:
+    snprintf(module, RKADK_BUFFER_LEN - 1, "%s", "record.1");
+    break;
+  case RKADK_STREAM_TYPE_PREVIEW:
+    snprintf(module, RKADK_BUFFER_LEN - 1, "%s", "preview");
+    break;
+  case RKADK_STREAM_TYPE_LIVE:
+    snprintf(module, RKADK_BUFFER_LEN - 1, "%s", "live");
+    break;
+  default:
+    RKADK_LOGE("Nonsupport stream type: %d", enStreamType);
+    return -1;
+  }
+
+  ret = RKADK_PARAM_SetRcParam(u32CamId, module, stVencAttr);
+  ret |= RKADK_PARAM_SetVencTrans(u32CamId, module, stVencAttr);
+  ret |= RKADK_PARAM_SetVencVui(u32CamId, module, stVencAttr);
+  ret |= RKADK_PARAM_SetVencHierarchicalQp(u32CamId, module, stVencAttr);
+  ret |= RKADK_PARAM_SetVencFilter(u32CamId, module, stVencAttr);
+  ret |= RKADK_PARAM_SetVencQbias(u32CamId, module, stVencAttr);
+  ret |= RKADK_PARAM_SetVencQbias2(u32CamId, module, stVencAttr);
+  ret |= RKADK_PARAM_SetVencStaticWeight(u32CamId, module, stVencAttr);
+  ret |= RKADK_PARAM_SetVencParam(u32CamId, module, stVencAttr);
 
   return ret;
 }
@@ -4431,14 +4957,14 @@ RKADK_VOID RKADK_PARAM_SetDefPath() {
     u32PathLen = strlen(pDefPath) + strlen("rkadk_defsetting_sensor_0.ini");
     if (u32PathLen < (RKADK_PATH_LEN - 1)) {
       sprintf(g_stPARAMCtx.defPath, "%s/%s", pDefPath, "rkadk_defsetting.ini");
-      RKADK_LOGI("defPath: %s", g_stPARAMCtx.defPath);
+      RKADK_LOGD("defPath: %s", g_stPARAMCtx.defPath);
 
       for (i = 0; i < RKADK_MAX_SENSOR_CNT; i++) {
         memset(g_stPARAMCtx.defSensorPath[i], 0, RKADK_PATH_LEN);
         sprintf(g_stPARAMCtx.defSensorPath[i], "%s/%s_%d.ini",
                 pDefPath, "rkadk_defsetting_sensor", i);
 
-        RKADK_LOGI("defSensorPath[%d]: %s", i, g_stPARAMCtx.defSensorPath[i]);
+        RKADK_LOGD("defSensorPath[%d]: %s", i, g_stPARAMCtx.defSensorPath[i]);
       }
 
       return;
@@ -4446,14 +4972,14 @@ RKADK_VOID RKADK_PARAM_SetDefPath() {
   }
 
   memcpy(g_stPARAMCtx.defPath, RKADK_DEFPARAM_PATH, strlen(RKADK_DEFPARAM_PATH));
-  RKADK_LOGI("defPath: %s", g_stPARAMCtx.defPath);
+  RKADK_LOGD("defPath: %s", g_stPARAMCtx.defPath);
 
   for (i = 0; i < RKADK_MAX_SENSOR_CNT; i++) {
     memset(g_stPARAMCtx.defSensorPath[i], 0, RKADK_PATH_LEN);
     sprintf(g_stPARAMCtx.defSensorPath[i], "%s_%d.ini",
             RKADK_DEFPARAM_PATH_SENSOR_PREFIX, i);
 
-    RKADK_LOGI("defSensorPath[%d]: %s", i, g_stPARAMCtx.defSensorPath[i]);
+    RKADK_LOGD("defSensorPath[%d]: %s", i, g_stPARAMCtx.defSensorPath[i]);
   }
 }
 
@@ -4487,7 +5013,7 @@ RKADK_VOID RKADK_PARAM_SetPath(char *path, char **sensorPath) {
   else
     bDone = false;
 
-  RKADK_LOGI("path: %s", g_stPARAMCtx.path);
+  RKADK_LOGD("path: %s", g_stPARAMCtx.path);
 
   if (sensorPath) {
     while ((sPath = *sensorPath++) != NULL) {
@@ -4499,8 +5025,7 @@ RKADK_VOID RKADK_PARAM_SetPath(char *path, char **sensorPath) {
       u32PathLen = strlen(sPath) > (RKADK_PATH_LEN - 1) ? (RKADK_PATH_LEN - 1) : strlen(sPath);
       memset(g_stPARAMCtx.sensorPath[sPathCount], 0, RKADK_PATH_LEN);
       memcpy(g_stPARAMCtx.sensorPath[sPathCount], sPath, u32PathLen);
-      RKADK_LOGI("sensorPath[%d]: %s[%d]", sPathCount,
-                 g_stPARAMCtx.sensorPath[sPathCount], u32PathLen);
+      RKADK_LOGD("sensorPath[%d]: %s[%d]", sPathCount, g_stPARAMCtx.sensorPath[sPathCount], u32PathLen);
 
       sPathCount++;
     }
@@ -4512,7 +5037,7 @@ RKADK_VOID RKADK_PARAM_SetPath(char *path, char **sensorPath) {
       for (i = 0; i < RKADK_MAX_SENSOR_CNT; i++) {
         memset(g_stPARAMCtx.sensorPath[i], 0, RKADK_PATH_LEN);
         sprintf(g_stPARAMCtx.sensorPath[i], "%s/%s_%d.ini", pDirPath, "rkadk_setting_sensor", i);
-        RKADK_LOGI("sensorPath[%d]: %s", i, g_stPARAMCtx.sensorPath[i]);
+        RKADK_LOGD("sensorPath[%d]: %s", i, g_stPARAMCtx.sensorPath[i]);
       }
 
       bDone = true;
@@ -4525,7 +5050,7 @@ RKADK_VOID RKADK_PARAM_SetPath(char *path, char **sensorPath) {
       sprintf(g_stPARAMCtx.sensorPath[i], "%s_%d.ini",
               RKADK_PARAM_PATH_SENSOR_PREFIX, i);
 
-      RKADK_LOGI("sensorPath[%d]: %s", i, g_stPARAMCtx.sensorPath[i]);
+      RKADK_LOGD("sensorPath[%d]: %s", i, g_stPARAMCtx.sensorPath[i]);
     }
   }
 }
@@ -4538,6 +5063,8 @@ RKADK_S32 RKADK_PARAM_Init(char *globalSetting, char **sesnorSettingArrary) {
     return RKADK_SUCCESS;
 
   RKADK_MUTEX_LOCK(g_stPARAMCtx.mutexLock);
+
+  RKADK_IniInit();
 
   RKADK_PARAM_SetDefPath();
   RKADK_PARAM_SetPath(globalSetting, sesnorSettingArrary);
@@ -4570,6 +5097,7 @@ end:
 }
 
 RKADK_S32 RKADK_PARAM_Deinit() {
+  RKADK_IniDeinit();
   g_stPARAMCtx.bInit = false;
   return 0;
 }
