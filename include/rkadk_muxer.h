@@ -31,8 +31,10 @@ extern "C" {
 
 #ifndef OS_RTT
 #include "file_common.h"
+#include "rkmuxer.h"
 #else
 #include "../../common_algorithm/misc/include/file_common.h"
+#include "../../common_algorithm/misc/include/rkmuxer.h"
 #endif
 
 #define RKADK_MUXER_FILE_NAME_LEN RKADK_MAX_FILE_PATH_LEN
@@ -108,6 +110,16 @@ typedef int (*RKADK_MUXER_REQUEST_FILE_NAME_CB)(RKADK_VOID *pHandle, RKADK_CHAR 
 
 /* cell release buf callback */
 typedef int (*RKADK_MUXER_RELEASE_CALLBACK)(void *pMbBlk);
+
+/* Third party muxer registration function */
+typedef int (*RKADK_THIRD_MUXER_INIT_FN)(int muxerId, char *format, const char *filePath,
+                                          VideoParam *videoParam, AudioParam *audioParam);
+typedef int (*RKADK_THIRD_MUXER_DEINIT_FN)(int muxerId);
+typedef int (*RKADK_THIRD_MUXER_WRITE_VIDEO_FN)(int muxerId, unsigned char *buffer,
+                                                unsigned int bufferSize, int64_t pts, int keyFrame);
+typedef int (*RKADK_THIRD_MUXER_WRITE_AUDIO_FN)(int muxerId, unsigned char *buffer,
+                                                unsigned int bufferSize, int64_t pts);
+typedef long long int (*RKADK_THIRD_MUXER_GET_THUMB_POS_FN)(int muxerId);
 
 /* muxer manual split type enum */
 typedef enum {
@@ -237,6 +249,16 @@ typedef enum {
   RKADK_MUXER_TYPE_THIRD_STREAM,
 } RKADK_MUXER_TYPE_E;
 
+
+/* Third party muxer attribute */
+typedef struct {
+  RKADK_THIRD_MUXER_INIT_FN pfnMuxerInit;
+  RKADK_THIRD_MUXER_DEINIT_FN pfnMuxerDeinit;
+  RKADK_THIRD_MUXER_WRITE_VIDEO_FN pfnWriteVideo;
+  RKADK_THIRD_MUXER_WRITE_AUDIO_FN pfnWriteAudio;
+  RKADK_THIRD_MUXER_GET_THUMB_POS_FN pfnGetThumbPos;
+} RKADK_THIRD_MUXER_ATTR_S;
+
 /* muxer attribute param */
 typedef struct {
   RKADK_U32 u32CamId;
@@ -253,6 +275,7 @@ typedef struct {
   RKADK_AOV_ATTR_S stAovAttr;
   RKADK_MOUMNT_SDCARD_FN pfnMountSdcard;
   bool bEnableAiisp;
+  RKADK_THIRD_MUXER_ATTR_S *pstThirdMuxerAttr; /* third party muxer attr */
 } RKADK_MUXER_ATTR_S;
 
 typedef enum {
@@ -285,6 +308,7 @@ typedef struct {
   RKADK_MOUMNT_SDCARD_FN pfnMountSdcard;
   RKADK_PIP_ATTR_S stPipAttr[RECORD_FILE_NUM_MAX];
   bool bEnableAiisp;
+  RKADK_THIRD_MUXER_ATTR_S stThirdMuxerAttr; /* third party muxer attr */
 } RKADK_MUXER_HANDLE_S;
 
 /**

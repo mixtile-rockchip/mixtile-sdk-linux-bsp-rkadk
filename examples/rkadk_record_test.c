@@ -29,10 +29,16 @@
 #include <string.h>
 #include <unistd.h>
 
+#ifndef OS_RTT
+#include "rkmuxer.h"
+#else
+#include "../../common_algorithm/misc/include/rkmuxer.h"
+#endif
+
 extern int optind;
 extern char *optarg;
 
-static RKADK_CHAR optstr[] = "a:I:p:m:c:t:kPeh";
+static RKADK_CHAR optstr[] = "a:I:p:m:c:t:kTPeh";
 
 static bool is_quit = false;
 #define IQ_FILE_PATH "/etc/iqfiles"
@@ -50,6 +56,7 @@ static void print_usage(const RKADK_CHAR *name) {
   printf("\t-P: enable pip, Default:disble\n");
   printf("\t-c: pip avs buffer count, Default:2\n");
   printf("\t-t: get thumbnail delay time(ms) when enbale file cache, Default:3000(ms)\n");
+  printf("\t-T: enable third-party muxer, Default: disable\n");
 #ifdef ENABLE_EIS
   printf("\t-e: enable eis, Default: disable\n");
 #endif
@@ -199,6 +206,31 @@ static int PostIspCallback(RK_VOID *pParam, RK_VOID *pPrivateData) {
   return ret;
 }
 
+static int muxerInitTest(int muxerId, char *format, const char *filePath,
+                            VideoParam *videoParam, AudioParam *audioParam) {
+  RKADK_LOGP("muxerId[%d] test third muxer init", muxerId);
+  return rkmuxer_init(muxerId, format, filePath, videoParam, audioParam);
+}
+
+static int muxerDeinitTest(int muxerId) {
+  RKADK_LOGP("muxerId[%d] test third muxer deinit", muxerId);
+  return rkmuxer_deinit(muxerId);
+}
+
+static int muxerWriteVideoTest(int muxerId, unsigned char *buffer, unsigned int bufferSize,
+                              int64_t pts, int keyFrame) {
+  return rkmuxer_write_video_frame(muxerId, buffer, bufferSize, pts, keyFrame);
+}
+
+static int muxerWriteAudioTest(int muxerId, unsigned char *buffer, unsigned int bufferSize, int64_t pts) {
+  return rkmuxer_write_audio_frame(muxerId, buffer, bufferSize, pts);
+}
+
+long long int muxerGetThumbPosTest(int muxerId) {
+  RKADK_LOGP("muxerId[%d] test third muxer get thumb pos", muxerId);
+  return rkmuxer_get_thumb_pos(muxerId);
+}
+
 int main(int argc, char *argv[]) {
   int c, ret;
   RKADK_RECORD_ATTR_S stRecAttr;
@@ -221,6 +253,10 @@ int main(int argc, char *argv[]) {
   bool bEnableAudio = true;
   RKADK_U32 u32GetThumbTime = 0;
   bool bMute = true;
+
+  // third-party muxer
+  bool bEnableThirdMuxer = false;
+  RKADK_THIRD_MUXER_ATTR_S stThirdMuxerAttr;
 
 #ifdef ENABLE_EIS
   bool bEnableEis = false;
@@ -286,6 +322,9 @@ int main(int argc, char *argv[]) {
       break;
     case 't':
       u32GetThumbTime = atoi(optarg);
+      break;
+    case 'T':
+      bEnableThirdMuxer = true;
       break;
     case 'h':
     default:
@@ -407,6 +446,16 @@ record:
     stRecAttr.stPipAttr[0].stSubRect.u32Y = 0;
     stRecAttr.stPipAttr[0].stSubRect.u32Width = 640;
     stRecAttr.stPipAttr[0].stSubRect.u32Height = 360;
+  }
+
+  if (bEnableThirdMuxer) {
+    memset(&stThirdMuxerAttr, 0, sizeof(RKADK_THIRD_MUXER_ATTR_S));
+    stThirdMuxerAttr.pfnMuxerInit = muxerInitTest;
+    stThirdMuxerAttr.pfnMuxerDeinit = muxerDeinitTest;
+    stThirdMuxerAttr.pfnWriteVideo = muxerWriteVideoTest;
+    stThirdMuxerAttr.pfnWriteAudio = muxerWriteAudioTest;
+    stThirdMuxerAttr.pfnGetThumbPos = muxerGetThumbPosTest;
+    stRecAttr.pstThirdMuxerAttr = &stThirdMuxerAttr;
   }
 
   if (RKADK_RECORD_Create(&stRecAttr, &pRecorder)) {

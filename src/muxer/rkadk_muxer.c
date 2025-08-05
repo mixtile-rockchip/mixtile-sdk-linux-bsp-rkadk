@@ -1002,7 +1002,10 @@ static bool RKADK_MUXER_GetThumb(MUXER_HANDLE_S *pstMuxerHandle) {
     return false;
   }
 
-  position = rkmuxer_get_thumb_pos(pstMuxerHandle->muxerId);
+  if (pstMuxer->stThirdMuxerAttr.pfnGetThumbPos)
+    position = pstMuxer->stThirdMuxerAttr.pfnGetThumbPos(pstMuxerHandle->muxerId);
+  else
+    position = rkmuxer_get_thumb_pos(pstMuxerHandle->muxerId);
   if (pstMuxerHandle->bIOError || position > 0)
     bGetThumb = true;
 
@@ -1102,7 +1105,10 @@ static void RKADK_MUXER_Close(MUXER_HANDLE_S *pstMuxerHandle) {
   }
 
   // Stop muxer
-  rkmuxer_deinit(pstMuxerHandle->muxerId);
+  if (pstMuxer->stThirdMuxerAttr.pfnMuxerDeinit)
+    pstMuxer->stThirdMuxerAttr.pfnMuxerDeinit(pstMuxerHandle->muxerId);
+  else
+    rkmuxer_deinit(pstMuxerHandle->muxerId);
 
   if (!pstMuxer->enableFileCache) {
     if (pstMuxerHandle->stManualSplit.bSplitRecord) {
@@ -1388,13 +1394,20 @@ static bool RKADK_MUXER_Proc(void *params) {
           RKADK_LOGI("Ready to recod new video file path:[%s]", pstMuxerHandle->cFileName);
 
           RKADK_MUTEX_LOCK(pstMuxerHandle->paramMutex);
-          ret = rkmuxer_init(pstMuxerHandle->muxerId,
-                            (char *)pstMuxerHandle->cOutputFmt,
-                            pstMuxerHandle->cFileName, &pstMuxerHandle->stVideo,
-                            &pstMuxerHandle->stAudio);
+          if (pstMuxer->stThirdMuxerAttr.pfnMuxerInit) {
+            ret = pstMuxer->stThirdMuxerAttr.pfnMuxerInit(pstMuxerHandle->muxerId,
+                              (char *)pstMuxerHandle->cOutputFmt,
+                              pstMuxerHandle->cFileName, &pstMuxerHandle->stVideo,
+                              &pstMuxerHandle->stAudio);
+          } else {
+            ret = rkmuxer_init(pstMuxerHandle->muxerId,
+                              (char *)pstMuxerHandle->cOutputFmt,
+                              pstMuxerHandle->cFileName, &pstMuxerHandle->stVideo,
+                              &pstMuxerHandle->stAudio);
+          }
           RKADK_MUTEX_UNLOCK(pstMuxerHandle->paramMutex);
           if (ret) {
-            RKADK_LOGE("rkmuxer_init[%d] failed[%d]", pstMuxerHandle->muxerId, ret);
+            RKADK_LOGE("rkmuxer init[%d] failed[%d]", pstMuxerHandle->muxerId, ret);
             if (!pstMuxer->enableFileCache)
               RKADK_MUXER_ProcessEvent(pstMuxerHandle, RKADK_MUXER_EVENT_ERR_CREATE_FILE_FAIL, 0);
           } else {
@@ -1431,8 +1444,13 @@ static bool RKADK_MUXER_Proc(void *params) {
       if (pstMuxerHandle->bMuxering) {
         // Write
         if (cell->pool == &pstMuxerHandle->stVFree) {
-          ret = rkmuxer_write_video_frame(pstMuxerHandle->muxerId, cell->buf,
-                                    cell->size, cell->pts, cell->isKeyFrame);
+          if (pstMuxer->stThirdMuxerAttr.pfnWriteVideo) {
+            ret = pstMuxer->stThirdMuxerAttr.pfnWriteVideo(pstMuxerHandle->muxerId,
+                                      cell->buf, cell->size, cell->pts, cell->isKeyFrame);
+          } else {
+            ret = rkmuxer_write_video_frame(pstMuxerHandle->muxerId, cell->buf,
+                                      cell->size, cell->pts, cell->isKeyFrame);
+          }
           if (ret) {
             RKADK_LOGE("Muxer[%d] write video frame failed", pstMuxerHandle->muxerId);
             RKADK_MUXER_ProcessEvent(pstMuxerHandle, RKADK_MUXER_EVENT_ERR_WRITE_FILE_FAIL, 0);
@@ -1476,8 +1494,11 @@ static bool RKADK_MUXER_Proc(void *params) {
             }
           }
         } else if (cell->pool == &pstMuxerHandle->stAFree) {
-          ret = rkmuxer_write_audio_frame(pstMuxerHandle->muxerId, cell->buf,
-                                    cell->size, cell->pts);
+          if (pstMuxer->stThirdMuxerAttr.pfnWriteAudio) {
+            ret = pstMuxer->stThirdMuxerAttr.pfnWriteAudio(pstMuxerHandle->muxerId, cell->buf, cell->size, cell->pts);
+          } else {
+            ret = rkmuxer_write_audio_frame(pstMuxerHandle->muxerId, cell->buf, cell->size, cell->pts);
+          }
           if (ret) {
             RKADK_LOGE("Muxer[%d] write audio frame failed", pstMuxerHandle->muxerId);
             RKADK_MUXER_ProcessEvent(pstMuxerHandle, RKADK_MUXER_EVENT_ERR_WRITE_FILE_FAIL, 0);
@@ -1762,6 +1783,9 @@ RKADK_S32 RKADK_MUXER_Create(RKADK_MUXER_ATTR_S *pstMuxerAttr,
   pstMuxer->pfnMountSdcard = pstMuxerAttr->pfnMountSdcard;
   pstMuxer->bEnableAiisp = pstMuxerAttr->bEnableAiisp;
   memcpy(&pstMuxer->stAovAttr, &pstMuxerAttr->stAovAttr, sizeof(RKADK_AOV_ATTR_S));
+
+  if (pstMuxerAttr->pstThirdMuxerAttr)
+    memcpy(&pstMuxer->stThirdMuxerAttr, pstMuxerAttr->pstThirdMuxerAttr, sizeof(RKADK_THIRD_MUXER_ATTR_S));
 
 #ifdef ENABLE_AOV
   if (pstMuxer->enRecType == RKADK_REC_TYPE_AOV_LAPSE)
@@ -2113,7 +2137,10 @@ RKADK_S32 RKADK_MUXER_BuildInThumb(RKADK_MW_PTR pHandle, RKADK_MUXER_THUMB_INFO_
     goto ERR;
   }
 
-  position = rkmuxer_get_thumb_pos(pstMuxerHandle->muxerId);
+  if (pstMuxer->stThirdMuxerAttr.pfnGetThumbPos)
+    position = pstMuxer->stThirdMuxerAttr.pfnGetThumbPos(pstMuxerHandle->muxerId);
+  else
+    position = rkmuxer_get_thumb_pos(pstMuxerHandle->muxerId);
   if (position > 0) {
     fp = fopen(pstMuxerHandle->cFileName, "r+");
     if (!fp) {

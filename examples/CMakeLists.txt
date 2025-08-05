@@ -63,7 +63,7 @@ install(TARGETS rkadk_muxer_test DESTINATION "bin")
 #--------------------------
 add_executable(rkadk_record_test rkadk_record_test.c ${ISP_SRC} ${IIO_SRC})
 add_dependencies(rkadk_record_test rkadk)
-target_link_libraries(rkadk_record_test rkadk)
+target_link_libraries(rkadk_record_test rkadk rkmuxer)
 
 if(USE_RKAIQ)
 	target_link_libraries(rkadk_record_test rkaiq)
