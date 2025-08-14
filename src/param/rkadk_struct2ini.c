@@ -26,7 +26,7 @@
 
 typedef struct {
   pthread_mutex_t mutex;
-  dictionary *dict[RKADK_MAX_SENSOR_CNT];
+  dictionary *dict[RKADK_MAX_SENSOR_CNT * 2];
 } RKADK_INI_CTX_S;
 
 static RKADK_INI_CTX_S gCtx;
@@ -45,7 +45,7 @@ int RKADK_IniInit() {
 }
 
 void RKADK_IniDeinit() {
-  for (int i = 0; i < RKADK_MAX_SENSOR_CNT; i++) {
+  for (int i = 0; i < (RKADK_MAX_SENSOR_CNT * 2); i++) {
     if (gCtx.dict[i]) {
       iniparser_freedict(gCtx.dict[i]);
       RKADK_LOGD("iniparser_freedict[%p] ok", gCtx.dict[i]);
@@ -73,7 +73,7 @@ RKADK_S32 RKADK_Ini2Struct(int camId, char *iniFile, void *structAddr,
   }
 
   pthread_mutex_lock(&gCtx.mutex);
-  if (camId >= 0 && camId < RKADK_MAX_SENSOR_CNT && strstr(iniFile, "rkadk_setting_sensor_")) {
+  if (camId >= 0 && camId < (RKADK_MAX_SENSOR_CNT * 2) && strstr(iniFile, "setting_sensor_")) {
     bSensorIni = true;
 
     if (!gCtx.dict[camId]) {
@@ -197,7 +197,7 @@ RKADK_S32 RKADK_Struct2Ini(int camId, char *iniFile, void *structAddr,
   }
 
   pthread_mutex_lock(&gCtx.mutex);
-  if (camId >= 0 && camId < RKADK_MAX_SENSOR_CNT && strstr(iniFile, "rkadk_setting_sensor_")) {
+  if (camId >= 0 && camId < (RKADK_MAX_SENSOR_CNT * 2) && strstr(iniFile, "setting_sensor_")) {
     bSensorIni = true;
 
     if (!gCtx.dict[camId]) {
