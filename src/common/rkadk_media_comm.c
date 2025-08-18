@@ -1364,6 +1364,26 @@ static void RKADK_MEDIA_CheckVoParam(VO_VIDEO_LAYER_ATTR_S *pstLayerAttr, VO_CHN
   }
 }
 
+RKADK_VOID RKADK_MPI_VO_CheckDefaultID(RKADK_S32 *VoDev, RKADK_S32 *VoLayer) {
+  if (VoDev && *VoDev == -1) {
+#if defined (RK3576)
+    *VoDev = 1;
+#else
+    *VoDev = 0;
+#endif
+  }
+
+  if (VoLayer && *VoLayer == -1) {
+#if defined (RK3576)
+    *VoLayer = 5;
+#elif defined (RK3506)
+    *VoLayer = 1;
+#else
+    *VoLayer = 0;
+#endif
+  }
+}
+
 RKADK_S32 RKADK_MPI_VO_Init(RKADK_S32 s32VoLay, RKADK_S32 s32VoDev, RKADK_S32 s32VoChn,
                         VO_PUB_ATTR_S *pstVoPubAttr, VO_VIDEO_LAYER_ATTR_S *pstLayerAttr,
                         VO_CHN_ATTR_S *pstChnAttr, RKADK_VO_SPLICE_MODE_E enVoSpliceMode,

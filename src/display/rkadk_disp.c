@@ -132,6 +132,7 @@ static void RKADK_DISP_SetChn(RKADK_U32 u32CamId,
   pstDstVpssChn->s32ChnId = 0; //When vpss is dst, chn is equal to 0
 
   pstVoChn->enModId = RK_ID_VO;
+  RKADK_MPI_VO_CheckDefaultID(&pstDispCfg->vo_device, &pstDispCfg->vo_layer);
   pstVoChn->s32DevId = pstDispCfg->vo_layer;
   pstVoChn->s32ChnId = pstDispCfg->vo_chn;
 }
@@ -1066,7 +1067,7 @@ RKADK_S32 RKADK_DISP_DeInitEx(RKADK_MW_PTR pHandle) {
   pstHandle = (RKADK_DISP_HANDLE_S *)pHandle;
   RKADK_CHECK_CAMERAID(pstHandle->u32CamId, RKADK_FAILURE);
 
-  pstHandle->bInit = false;  
+  pstHandle->bInit = false;
   ret = DispDeInit(pstHandle);
   if (ret) {
     RKADK_LOGE("Disp u32CamId[%d] DeInit failed(%d)", pstHandle->u32CamId, ret);

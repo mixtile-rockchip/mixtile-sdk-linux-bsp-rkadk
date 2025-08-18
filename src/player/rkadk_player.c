@@ -460,6 +460,7 @@ static RKADK_S32 DestroyVdec(RKADK_PLAYER_VDEC_CTX_S *ctx) {
 static RKADK_S32 SetVoCtx(RKADK_PLAYER_VO_CTX_S *pstVoCtx, RKADK_PLAYER_FRAME_INFO_S *pstFrameInfo) {
   memset(pstVoCtx, 0, sizeof(RKADK_PLAYER_VO_CTX_S));
 
+  RKADK_MPI_VO_CheckDefaultID(&pstFrameInfo->u32VoDev, &pstFrameInfo->u32VoLay);
   pstVoCtx->u32VoDev = pstFrameInfo->u32VoDev;
   pstVoCtx->u32VoLay = pstFrameInfo->u32VoLay;
   pstVoCtx->u32VoChn = pstFrameInfo->u32VoChn;
