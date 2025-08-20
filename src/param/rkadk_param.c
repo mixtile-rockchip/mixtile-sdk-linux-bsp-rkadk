@@ -2777,6 +2777,7 @@ static RKADK_S32 RKADK_PARAM_SetRcParam(RKADK_U32 u32CamId, char *module, RKADK_
     RKADK_LOGD("Venc[%d] RK_MPI_VENC_SetRcParam2 ok", stVencAttr.venc_chn);
   }
 
+#if defined(RV1103B) || defined(RV1126B)
   // set rc param3
   bSetRcParam = false;
   memset(&stRcParam3, 0, sizeof(VENC_RC_PARAM3_S));
@@ -2813,6 +2814,7 @@ static RKADK_S32 RKADK_PARAM_SetRcParam(RKADK_U32 u32CamId, char *module, RKADK_
     }
     RKADK_LOGD("Venc[%d] RK_MPI_VENC_SetRcParam3 ok", stVencAttr.venc_chn);
   }
+#endif
 
   return 0;
 }
