@@ -1698,6 +1698,7 @@ RKADK_S32 RKADK_MUXER_Enable(RKADK_MUXER_ATTR_S *pstMuxerAttr,
     pMuxerHandle->s32ViChn = pstSrcStreamAttr->s32ViChn;
     pMuxerHandle->s32VencChn = pstSrcStreamAttr->s32VencChn;
     pMuxerHandle->s32ThumbVencChn = pstSrcStreamAttr->s32ThumbVencChn;
+    pMuxerHandle->bUseVpss = pstSrcStreamAttr->bUseVpss;
     if (RKADK_MUXER_SetAVParam(pMuxerHandle, pstSrcStreamAttr, pstMuxer->u32FragKeyFrame)) {
       RKADK_LOGE("RKADK_MUXER_SetAVParam failed");
       free(pMuxerHandle);
