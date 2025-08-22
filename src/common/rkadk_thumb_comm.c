@@ -157,6 +157,7 @@ static int RKADK_Thumbnail_Vpss(RKADK_U32 u32CamId, RKADK_PARAM_THUMB_CFG_S *pts
   stGrpAttr.enCompressMode = COMPRESS_MODE_NONE;
   stGrpAttr.stFrameRate.s32SrcFrameRate = -1;
   stGrpAttr.stFrameRate.s32DstFrameRate = -1;
+  stGrpAttr.u32MaxQueue = 1;
 #ifdef RV1126B
   stGrpAttr.enVProcDev = VIDEO_PROC_DEV_RGA;
 #endif
@@ -609,6 +610,7 @@ static RKADK_S32 ThumbVpssInit(MPP_CHN_S stVpssChn, RKADK_THUMB_ATTR_S *pstSrcTh
   stGrpAttr.enCompressMode = COMPRESS_MODE_NONE;
   stGrpAttr.stFrameRate.s32SrcFrameRate = -1;
   stGrpAttr.stFrameRate.s32DstFrameRate = -1;
+  stGrpAttr.u32MaxQueue = 1;
 #ifdef RV1126B
   stGrpAttr.enVProcDev = VIDEO_PROC_DEV_RGA;
 #endif

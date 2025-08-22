@@ -367,6 +367,7 @@ RKADK_S32 RKADK_STREAM_VideoInit(RKADK_STREAM_VIDEO_ATTR_S *pstVideoAttr,
     stChnAttr.u32Height = pstStreamCfg->attribute.max_height;
     stChnAttr.u32Depth = 0;
     stChnAttr.u32FrameBufCnt = u32VpssBufCnt;
+    stGrpAttr.u32MaxQueue = 1;
     if (u32VpssBufCnt)
       stChnAttr.enChnMode = VPSS_CHN_MODE_USER;
     else
