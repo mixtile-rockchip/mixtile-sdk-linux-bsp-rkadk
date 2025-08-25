@@ -1451,11 +1451,11 @@ static bool RKADK_MUXER_Proc(void *params) {
             ret = rkmuxer_write_video_frame(pstMuxerHandle->muxerId, cell->buf,
                                       cell->size, cell->pts, cell->isKeyFrame);
           }
+
           if (ret) {
             RKADK_LOGE("Muxer[%d] write video frame failed", pstMuxerHandle->muxerId);
             RKADK_MUXER_ProcessEvent(pstMuxerHandle, RKADK_MUXER_EVENT_ERR_WRITE_FILE_FAIL, 0);
             pstMuxerHandle->bIOError = true;
-            continue;
           } else {
             if (pstMuxer->pfnPtsCallback) {
               stPtsInfo.u32CamId = pstMuxer->u32CamId;
@@ -1466,31 +1466,31 @@ static bool RKADK_MUXER_Proc(void *params) {
               stPtsInfo.pFileName = pstMuxerHandle->cFileName;
               pstMuxer->pfnPtsCallback(&stPtsInfo);
             }
-          }
 
-          if (pstMuxerHandle->bWriteFirstFrame) {
-            RKADK_KLOG("Muxer[%d] venc[%d] write first frame pts: %lld",
-                       pstMuxerHandle->muxerId, pstMuxerHandle->s32VencChn, cell->pts);
-            pstMuxerHandle->bWriteFirstFrame = false;
-          }
+            if (pstMuxerHandle->bWriteFirstFrame) {
+              RKADK_KLOG("Muxer[%d] venc[%d] write first frame pts: %lld",
+                        pstMuxerHandle->muxerId, pstMuxerHandle->s32VencChn, cell->pts);
+              pstMuxerHandle->bWriteFirstFrame = false;
+            }
 
-          if (cell->pts < pstMuxerHandle->startTime)
-            RKADK_LOGE("Muxer[%d] venc[%d] pts err pts[%lld], startTime[%lld]",
-                        pstMuxerHandle->muxerId, pstMuxerHandle->s32VencChn, cell->pts, pstMuxerHandle->startTime);
-          pstMuxerHandle->realDuration = (cell->pts - pstMuxerHandle->startTime) / 1000;
-          pstMuxerHandle->frameCnt++;
+            if (cell->pts < pstMuxerHandle->startTime)
+              RKADK_LOGE("Muxer[%d] venc[%d] pts err pts[%lld], startTime[%lld]",
+                          pstMuxerHandle->muxerId, pstMuxerHandle->s32VencChn, cell->pts, pstMuxerHandle->startTime);
+            pstMuxerHandle->realDuration = (cell->pts - pstMuxerHandle->startTime) / 1000;
+            pstMuxerHandle->frameCnt++;
 
-          if(cell->isKeyFrame)
-            pstMuxerHandle->keyFrameCnt++;
+            if(cell->isKeyFrame)
+              pstMuxerHandle->keyFrameCnt++;
 
-          RKADK_MUXER_RequestThumb(pstMuxerHandle, cell);
+            RKADK_MUXER_RequestThumb(pstMuxerHandle, cell);
 
-          if (pstMuxerHandle->stThumbParam.bGetThumb) {
-            if (pstMuxer->enableFileCache) {
-              if (pstMuxerHandle->realDuration >= pstMuxerHandle->u32GetThumbTime)
+            if (pstMuxerHandle->stThumbParam.bGetThumb) {
+              if (pstMuxer->enableFileCache) {
+                if (pstMuxerHandle->realDuration >= pstMuxerHandle->u32GetThumbTime)
+                  pstMuxerHandle->stThumbParam.bGetThumb = RKADK_MUXER_GetThumb(pstMuxerHandle);
+              } else {
                 pstMuxerHandle->stThumbParam.bGetThumb = RKADK_MUXER_GetThumb(pstMuxerHandle);
-            } else {
-              pstMuxerHandle->stThumbParam.bGetThumb = RKADK_MUXER_GetThumb(pstMuxerHandle);
+              }
             }
           }
         } else if (cell->pool == &pstMuxerHandle->stAFree) {
@@ -1503,7 +1503,6 @@ static bool RKADK_MUXER_Proc(void *params) {
             RKADK_LOGE("Muxer[%d] write audio frame failed", pstMuxerHandle->muxerId);
             RKADK_MUXER_ProcessEvent(pstMuxerHandle, RKADK_MUXER_EVENT_ERR_WRITE_FILE_FAIL, 0);
             pstMuxerHandle->bIOError = true;
-            continue;
           }
         } else {
           RKADK_LOGE("unknow pool");
