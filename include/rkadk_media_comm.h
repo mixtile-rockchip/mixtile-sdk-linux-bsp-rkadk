@@ -132,7 +132,7 @@ RKADK_VOID RKADK_MPI_VO_CheckDefaultID(RKADK_S32 *VoDev, RKADK_S32 *VoLayer);
 RKADK_S32 RKADK_MPI_VO_Init(RKADK_S32 s32VoLay, RKADK_S32 s32VoDev, RKADK_S32 s32VoChn,
                         VO_PUB_ATTR_S *pstVoPubAttr, VO_VIDEO_LAYER_ATTR_S *pstLayerAttr,
                         VO_CHN_ATTR_S *pstChnAttr, RKADK_VO_SPLICE_MODE_E enSpliceMode,
-                        RKADK_U32 u32DispBufLen);
+                        RKADK_U32 u32DispBufLen, VO_LAYER_MODE_E enLayerBindMode);
 
 RKADK_S32 RKADK_MPI_VO_DeInit(RKADK_S32 s32VoLay, RKADK_S32 s32VoDev, RKADK_S32 s32VoChn);
 

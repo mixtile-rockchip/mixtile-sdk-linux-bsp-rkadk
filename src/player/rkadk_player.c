@@ -1246,24 +1246,6 @@ static void SendVideoData(RKADK_VOID *ptr) {
             pstPlayer->positionTimeStamp = sFrame.stVFrame.u64PTS;
         }
 
-        clock_gettime(CLOCK_MONOTONIC, &t_end);
-        if (pstPlayer->videoTimeStamp >= 0) {
-          costtime = (t_end.tv_sec - t_begin.tv_sec) * 1000000 + (t_end.tv_nsec - t_begin.tv_nsec) / 1000;
-          if ((RKADK_S64)sFrame.stVFrame.u64PTS - pstPlayer->videoTimeStamp > (RKADK_S64)costtime) {
-            voSendTime = sFrame.stVFrame.u64PTS - pstPlayer->videoTimeStamp - costtime;
-
-            if (!pstPlayer->bIsNetRTStream) {
-#ifndef OS_RTT
-              usleep(voSendTime);
-#else
-              rkos_msleep(voSendTime / 1000);
-#endif
-            }
-          }
-          voSendTime = frameTime;
-        } else {
-          voSendTime = frameTime;
-        }
         pstPlayer->videoTimeStamp = sFrame.stVFrame.u64PTS;
 
         if (pstPlayer->bEnableBlackBackground)
@@ -1279,15 +1261,6 @@ static void SendVideoData(RKADK_VOID *ptr) {
         ret = RKADK_PLAYER_SendVoFrame(pstPlayer, &sFrame, -1);
         if (ret != RK_SUCCESS)
           RKADK_LOGE("send vo failed[%x]", ret);
-
-        clock_gettime(CLOCK_MONOTONIC, &t_begin);
-        if (!pstPlayer->bIsNetRTStream) {
-#ifndef OS_RTT
-          usleep(voSendTime);
-#else
-          rkos_msleep(voSendTime / 1000);
-#endif
-        }
 
         RK_MPI_VDEC_ReleaseFrame(pstPlayer->stVdecCtx.chnIndex, &sFrame);
       } else {
@@ -2538,7 +2511,8 @@ static RKADK_S32 CreateDeviceVo(RKADK_PLAYER_HANDLE_S *pstPlayer, RKADK_PLAYER_F
   stChnAttr.u32Priority = pstPlayer->stVoCtx.u32ChnPriority;
   ret = RKADK_MPI_VO_Init(pstPlayer->stVoCtx.u32VoLay, pstPlayer->stVoCtx.u32VoDev,
                         pstPlayer->stVoCtx.u32VoChn, &stPubAttr, &stLayerAttr, &stChnAttr,
-                        pstFrameInfo->enVoSpliceMode, pstFrameInfo->u32DispBufLen);
+                        pstFrameInfo->enVoSpliceMode, pstFrameInfo->u32DispBufLen,
+                        VO_LAYER_MODE_VIDEO);
   if (ret) {
     RKADK_LOGE("RKADK_MPI_Vo_Init failed[%x]", ret);
     return ret;
@@ -2551,7 +2525,8 @@ static RKADK_S32 CreateDeviceVo(RKADK_PLAYER_HANDLE_S *pstPlayer, RKADK_PLAYER_F
 #endif
     ret = RKADK_MPI_VO_Init(pstPlayer->stVoCtx.u32VoLay, pstPlayer->stVoCtx.u32VoDev,
                         pstPlayer->stFadeInParam.u32VoChn, &stPubAttr, &stLayerAttr, &stChnAttr,
-                        pstFrameInfo->enVoSpliceMode, pstFrameInfo->u32DispBufLen);
+                        pstFrameInfo->enVoSpliceMode, pstFrameInfo->u32DispBufLen,
+                        VO_LAYER_MODE_VIDEO);
     if (ret) {
       RKADK_LOGE("RKADK_MPI_Vo_Init for Player fade in config failed[%x]", ret);
       ret = RKADK_MPI_VO_DeInit(pstPlayer->stVoCtx.u32VoLay, pstPlayer->stVoCtx.u32VoDev,
@@ -3275,6 +3250,13 @@ RKADK_S32 RKADK_PLAYER_Play(RKADK_MW_PTR pPlayer) {
        goto __FAILED;
       }
     }
+    if (pstPlayer->bVideoExist) {
+      ret = RK_MPI_VO_ResumeChn(pstPlayer->stVoCtx.u32VoLay, pstPlayer->stVoCtx.u32VoChn);
+      if (ret != RKADK_SUCCESS) {
+        RKADK_LOGE("RK_MPI_VO_ResumeChn failed, ret = %X\n", ret);
+        goto __FAILED;
+      }
+    }
   }
 
   pstPlayer->enStatus = RKADK_PLAYER_STATE_PLAY;
@@ -3428,6 +3410,14 @@ RKADK_S32 RKADK_PLAYER_Pause(RKADK_MW_PTR pPlayer) {
     ret = RK_MPI_AO_PauseChn(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex);
     if (ret != RKADK_SUCCESS) {
       RKADK_LOGE("RK_MPI_AO_PauseChn failed, ret = %X\n", ret);
+      goto __FAILED;
+    }
+  }
+
+  if (pstPlayer->bVideoExist) {
+    ret = RK_MPI_VO_PauseChn(pstPlayer->stVoCtx.u32VoLay, pstPlayer->stVoCtx.u32VoChn);
+    if (ret != RKADK_SUCCESS) {
+      RKADK_LOGE("RK_MPI_VO_PauseChn failed, ret = %X\n", ret);
       goto __FAILED;
     }
   }

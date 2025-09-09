@@ -94,7 +94,8 @@ static int RKADK_DISP_CreateVo(RKADK_DISP_VO_CHN_S stVoChn, RKADK_RECT_S stVoRec
   if (pstDispCfg->layer_buflen <= 0)
     pstDispCfg->layer_buflen = 3;
   ret = RKADK_MPI_VO_Init(stVoChn.u32LayerId, stVoChn.u32DevId, stVoChn.u32ChnId,
-                          &stVoPubAttr, &stLayerAttr, &stChnAttr, enVoSpliceMode, pstDispCfg->layer_buflen);
+                          &stVoPubAttr, &stLayerAttr, &stChnAttr, enVoSpliceMode,
+                          pstDispCfg->layer_buflen, VO_LAYER_MODE_GRAPHIC);
   if (ret) {
     RKADK_LOGE("RKADK_MPI_Vo_Init failed, ret = %x", ret);
     return ret;

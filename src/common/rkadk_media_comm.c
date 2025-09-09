@@ -238,13 +238,14 @@ static void RKADK_MEDIA_CheckVoLayerParam(VO_VIDEO_LAYER_ATTR_S *pstLayerAttr, V
 
 static RKADK_U32 RKADK_MPI_VO_CreateLayDev(RKADK_S32 s32VoLay, RKADK_S32 s32VoDev,
                                           VO_PUB_ATTR_S *pstVoPubAttr, VO_VIDEO_LAYER_ATTR_S *pstLayerAttr,
-                                          RKADK_VO_SPLICE_MODE_E enVoSpliceMode, RKADK_U32 u32DispBufLen) {
+                                          RKADK_VO_SPLICE_MODE_E enVoSpliceMode, RKADK_U32 u32DispBufLen,
+                                          VO_LAYER_MODE_E enLayerBindMode) {
   int ret = 0;
   VO_SPLICE_MODE_E enSpliceMode = VO_SPLICE_MODE_RGA;
 
   if (!g_bVoLayerDevInitCnt[s32VoLay][s32VoDev]) {
     //If multiple layer overlay, set one to VO_LAYER_MODE_VIDEO and the other to VO_LAYER_MODE_GRAPHIC
-    ret = RK_MPI_VO_BindLayer(s32VoLay, s32VoDev, VO_LAYER_MODE_GRAPHIC);
+    ret = RK_MPI_VO_BindLayer(s32VoLay, s32VoDev, enLayerBindMode);
     if (ret) {
       RKADK_LOGE("RK_MPI_VO_BindLayer[%d, %d] failed[%x]", s32VoLay, s32VoDev, ret);
       return ret;
@@ -1391,7 +1392,7 @@ RKADK_VOID RKADK_MPI_VO_CheckDefaultID(RKADK_S32 *VoDev, RKADK_S32 *VoLayer) {
 RKADK_S32 RKADK_MPI_VO_Init(RKADK_S32 s32VoLay, RKADK_S32 s32VoDev, RKADK_S32 s32VoChn,
                         VO_PUB_ATTR_S *pstVoPubAttr, VO_VIDEO_LAYER_ATTR_S *pstLayerAttr,
                         VO_CHN_ATTR_S *pstChnAttr, RKADK_VO_SPLICE_MODE_E enVoSpliceMode,
-                        RKADK_U32 u32DispBufLen) {
+                        RKADK_U32 u32DispBufLen, VO_LAYER_MODE_E enLayerBindMode) {
   int ret = -1;
   RKADK_S32 i;
 
@@ -1414,7 +1415,8 @@ RKADK_S32 RKADK_MPI_VO_Init(RKADK_S32 s32VoLay, RKADK_S32 s32VoDev, RKADK_S32 s3
 
   if (0 == g_stMediaCtx.stVoInfo[i].s32InitCnt) {
     ret = RKADK_MPI_VO_CreateLayDev(s32VoLay, s32VoDev, pstVoPubAttr,
-                                      pstLayerAttr, enVoSpliceMode, u32DispBufLen);
+                                      pstLayerAttr, enVoSpliceMode, u32DispBufLen,
+                                      enLayerBindMode);
     if (ret) {
       RKADK_LOGE("RKADK_MPI_Vo_CreateLayDev[%d, %d] failed[%x]", s32VoLay, s32VoDev, ret);
       goto exit;

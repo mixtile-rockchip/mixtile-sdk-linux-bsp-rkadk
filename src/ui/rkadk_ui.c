@@ -114,7 +114,8 @@ RKADK_S32 RKADK_UI_Create(RKADK_UI_ATTR_S *pstUiAttr, RKADK_MW_PTR *ppUi) {
   if (pstUiAttr->u32DispBufLen <= 0)
     pstUiAttr->u32DispBufLen = 3;
   ret = RKADK_MPI_VO_Init(pstUiAttr->u32VoLay, pstUiAttr->u32VoDev, pstUiAttr->u32VoChn,
-                          &stVoPubAttr, &stLayerAttr, &stChnAttr, pstUiAttr->enVoSpliceMode, pstUiAttr->u32DispBufLen);
+                          &stVoPubAttr, &stLayerAttr, &stChnAttr, pstUiAttr->enVoSpliceMode,
+                          pstUiAttr->u32DispBufLen, VO_LAYER_MODE_GRAPHIC);
   if (ret) {
     RKADK_LOGE("RKADK_MPI_Vo_Init failed, ret[%x]", ret);
     goto failed;
