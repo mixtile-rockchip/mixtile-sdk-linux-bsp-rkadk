@@ -1576,6 +1576,8 @@ int main(int argc, char *argv[]) {
   FILE_CACHE_ARG stFileCacheAttr;
   const char *pIFile = NULL;
   const char *pPFile = NULL;
+  int bThirdPartyStream;
+  int enableAudio;
 
 #ifdef RKAIQ
   const char *tmp_optarg = optarg;
@@ -1629,7 +1631,7 @@ int main(int argc, char *argv[]) {
       break;
 
     case 't':
-      int bThirdPartyStream = atoi(optarg);
+      bThirdPartyStream = atoi(optarg);
       if (!bThirdPartyStream)
         pCtx->bThirdPartyStream = false;
       else
@@ -1637,7 +1639,7 @@ int main(int argc, char *argv[]) {
       break;
 
     case 'A':
-      int enableAudio = atoi(optarg);
+      enableAudio = atoi(optarg);
       if (!enableAudio)
         pCtx->bEnableAudio = false;
       else

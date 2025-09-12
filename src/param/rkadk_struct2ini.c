@@ -17,6 +17,7 @@
 #include "rkadk_struct2ini.h"
 #include "rkadk_common.h"
 #include "rkadk_hal.h"
+#include "rkadk_type.h"
 #include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -277,7 +278,7 @@ EXIT:
 int RKADK_IniGetInt(int camId, const char *entry, int default_val) {
 	int ret;
 
-  RKADK_CHECK_CAMERAID(camId, -1);
+  RKADK_CHECK_CAMERAID(camId, RKADK_FAILURE);
   if (!gCtx.dict[camId]) {
     RKADK_LOGE("camId[%d] entry[%s] dict is NULL", camId, entry);
     return -1;
@@ -293,7 +294,7 @@ int RKADK_IniGetInt(int camId, const char *entry, int default_val) {
 int RKADK_IniGetDouble(int camId, const char *entry, double default_val) {
 	int ret;
 
-  RKADK_CHECK_CAMERAID(camId, -1);
+  RKADK_CHECK_CAMERAID(camId, RKADK_FAILURE);
   if (!gCtx.dict[camId]) {
     RKADK_LOGE("camId[%d] entry[%s] dict is NULL", camId, entry);
     return -1.0;
@@ -309,7 +310,7 @@ int RKADK_IniGetDouble(int camId, const char *entry, double default_val) {
 const char *RKADK_IniGetString(int camId, const char *entry, const char *default_val) {
 	const char *ret;
 
-  RKADK_CHECK_CAMERAID(camId, -1);
+  RKADK_CHECK_CAMERAID(camId, NULL);
   if (!gCtx.dict[camId]) {
     RKADK_LOGE("camId[%d] entry[%s] dict is NULL", camId, entry);
     return NULL;

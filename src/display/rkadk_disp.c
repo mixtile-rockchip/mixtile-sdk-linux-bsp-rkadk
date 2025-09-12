@@ -18,10 +18,14 @@
 #include "rkadk_log.h"
 #include "rkadk_param.h"
 #include "rkadk_media_comm.h"
-#include "rk_osal.h"
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <unistd.h>
+
+#ifdef RV1126B
+#include "rk_osal.h"
+#endif
 
 typedef struct {
   RKADK_U32 u32LayerId;
@@ -501,7 +505,11 @@ __RETRY:
     }
 
     RKADK_LOGD("RK_MPI_VDEC_SendStream[%d] failed[%x]", u32VdecChn, ret);
+#ifdef RV1126B
     rkos_msleep(1llu);
+#else
+    usleep(1000);
+#endif
     goto  __RETRY;
   }
 

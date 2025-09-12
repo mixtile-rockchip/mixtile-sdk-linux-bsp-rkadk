@@ -2531,7 +2531,6 @@ static RKADK_S32 RKADK_PARAM_SetRcParam(RKADK_U32 u32CamId, char *module, RKADK_
   RKADK_S32 s32FirstFrameStartQp = -1;
   VENC_RC_PARAM_S stRcParam;
   VENC_RC_PARAM2_S stRcParam2;
-  VENC_RC_PARAM3_S stRcParam3;
   char entry[RKADK_BUFFER_LEN + 1] = {'\0'};
 
   memset(&stRcParam, 0, sizeof(VENC_RC_PARAM_S));
@@ -2779,6 +2778,7 @@ static RKADK_S32 RKADK_PARAM_SetRcParam(RKADK_U32 u32CamId, char *module, RKADK_
 
 #if defined(RV1103B) || defined(RV1126B)
   // set rc param3
+  VENC_RC_PARAM3_S stRcParam3;
   bSetRcParam = false;
   memset(&stRcParam3, 0, sizeof(VENC_RC_PARAM3_S));
   ret = RK_MPI_VENC_GetRcParam3(stVencAttr.venc_chn, &stRcParam3);
@@ -3137,11 +3137,11 @@ static RKADK_S32 RKADK_PARAM_SetVencQbias(RKADK_U32 u32CamId, char *module, RKAD
 }
 
 static RKADK_S32 RKADK_PARAM_SetVencQbias2(RKADK_U32 u32CamId, char *module, RKADK_PARAM_VENC_ATTR_S stVencAttr) {
+#if defined(RV1103B) || defined(RV1126B)
   int ret = 0, enable = -1;
   const char *strings = NULL;
   char entry[RKADK_BUFFER_LEN + 1] = {'\0'};
 
-#if defined(RV1103B) || defined(RV1126B)
   snprintf(entry, RKADK_BUFFER_LEN, "%s:qbias_enable", module);
   enable = RKADK_IniGetInt(u32CamId, entry, -1);
 
@@ -3227,16 +3227,16 @@ static RKADK_S32 RKADK_PARAM_SetVencQbias2(RKADK_U32 u32CamId, char *module, RKA
   }
 #endif
 
-  return 0; 
+  return 0;
 }
 
 static RKADK_S32 RKADK_PARAM_SetVencStaticWeight(RKADK_U32 u32CamId, char *module, RKADK_PARAM_VENC_ATTR_S stVencAttr) {
+#if defined(RV1103B) || defined(RV1126B)
   int ret = 0;
   char entry[RKADK_BUFFER_LEN + 1] = {'\0'};
 	VENC_STATIC_WEIGHT_S stStaticWeight;
   RKADK_S32 s32FrmNum = -1, s32Madp16Th = -1, s32Skip16Weight = -1, s32Skip32Weight = -1;
 
-#if defined(RV1103B) || defined(RV1126B)
   snprintf(entry, RKADK_BUFFER_LEN, "%s:static_frm_num", module);
 #ifdef RV1126B
   s32FrmNum = RKADK_IniGetInt(u32CamId, entry, -1);
@@ -3289,8 +3289,7 @@ static RKADK_S32 RKADK_PARAM_SetVencStaticWeight(RKADK_U32 u32CamId, char *modul
 
 static RKADK_S32 RKADK_PARAM_SetVencParam(RKADK_U32 u32CamId, char *module, RKADK_PARAM_VENC_ATTR_S stVencAttr) {
   int ret = 0;
-  bool bSaveParam = false;
-  RKADK_S32 s32Value1 = -1, s32Value2 = -1;
+  RKADK_S32 s32Value1 = -1;
   char entry[RKADK_BUFFER_LEN + 1] = {'\0'};
 
   if (stVencAttr.codec_type == RKADK_CODEC_TYPE_H265) {
@@ -3365,6 +3364,8 @@ static RKADK_S32 RKADK_PARAM_SetVencParam(RKADK_U32 u32CamId, char *module, RKAD
   }
 
 #if defined(RV1126B) || defined(RV1103B)
+  bool bSaveParam = false;
+  RKADK_S32 s32Value2 = -1;
   snprintf(entry, RKADK_BUFFER_LEN, "%s:lambda", module);
   s32Value1 = RKADK_IniGetInt(u32CamId, entry, -1);
 
@@ -3520,21 +3521,21 @@ static RKADK_S32 RKADK_PARAM_SetVencParam(RKADK_U32 u32CamId, char *module, RKAD
 
 RKADK_S32 RKADK_PARAM_SetVAdvancedParam(RKADK_U32 u32CamId, RKADK_STREAM_TYPE_E enStreamType, RKADK_PARAM_VENC_ATTR_S stVencAttr) {
   int ret;
-  char module[RKADK_BUFFER_LEN];
+  char module[RKADK_INTF_FMT_LEN];
 
-  memset(module, 0, RKADK_BUFFER_LEN);
+  memset(module, 0, RKADK_INTF_FMT_LEN);
   switch(enStreamType) {
   case RKADK_STREAM_TYPE_VIDEO_MAIN:
-    snprintf(module, RKADK_BUFFER_LEN - 1, "%s", "record.0");
+    snprintf(module, RKADK_INTF_FMT_LEN - 1, "%s", "record.0");
     break;
   case RKADK_STREAM_TYPE_VIDEO_SUB:
-    snprintf(module, RKADK_BUFFER_LEN - 1, "%s", "record.1");
+    snprintf(module, RKADK_INTF_FMT_LEN - 1, "%s", "record.1");
     break;
   case RKADK_STREAM_TYPE_PREVIEW:
-    snprintf(module, RKADK_BUFFER_LEN - 1, "%s", "preview");
+    snprintf(module, RKADK_INTF_FMT_LEN - 1, "%s", "preview");
     break;
   case RKADK_STREAM_TYPE_LIVE:
-    snprintf(module, RKADK_BUFFER_LEN - 1, "%s", "live");
+    snprintf(module, RKADK_INTF_FMT_LEN - 1, "%s", "live");
     break;
   default:
     RKADK_LOGE("Nonsupport stream type: %d", enStreamType);
