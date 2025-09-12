@@ -104,15 +104,10 @@ static int SAMPLE_ISP_GetIdx(RKADK_U32 u32CamId) {
 
 static int SAMPLE_ISP_Init(RKADK_U32 u32CamId, SAMPLE_ISP_PARAM stIspParam) {
   int ret;
-  char hdrStr[16];
   rk_aiq_sys_ctx_t *pstAiqCtx;
   rk_aiq_static_info_t atAiqStaticInfo;
 
   setlinebuf(stdout);
-
-  // must set HDR_MODE, before init
-  snprintf(hdrStr, sizeof(hdrStr), "%d", (int)stIspParam.WDRMode);
-  setenv("HDR_MODE", hdrStr, 1);
 
   ret = rk_aiq_uapi2_sysctl_enumStaticMetasByPhyId(u32CamId, &atAiqStaticInfo);
   if (ret) {
