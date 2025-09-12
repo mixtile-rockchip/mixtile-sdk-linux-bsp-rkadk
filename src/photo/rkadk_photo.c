@@ -984,7 +984,6 @@ static int RKADK_PHOTO_CreateVpssChn(RKADK_PARAM_PHOTO_CFG_S *pstPhotoCfg,
   stGrpAttr.stFrameRate.s32DstFrameRate = -1;
 #ifdef RV1126B
   stGrpAttr.u32MaxQueue = 1;
-  stGrpAttr.enVProcDev = VIDEO_PROC_DEV_RGA;
 #endif
 
   stChnAttr.enCompressMode = COMPRESS_MODE_NONE;

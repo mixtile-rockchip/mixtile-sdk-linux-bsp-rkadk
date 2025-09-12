@@ -635,7 +635,6 @@ static int RKADK_RECORD_CreateVideoChn(RKADK_RECORD_ATTR_S *pstRecAttr, bool *pb
       stGrpAttr.stFrameRate.s32DstFrameRate = -1;
 #ifdef RV1126B
       stGrpAttr.u32MaxQueue = 1;
-      stGrpAttr.enVProcDev = VIDEO_PROC_DEV_RGA;
 #endif
 
       stChnAttr.enCompressMode = COMPRESS_MODE_NONE;

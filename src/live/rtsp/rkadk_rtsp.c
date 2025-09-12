@@ -617,7 +617,6 @@ RKADK_S32 RKADK_RTSP_Init(RKADK_U32 u32CamId, RKADK_U32 port, const char *path,
     stGrpAttr.stFrameRate.s32DstFrameRate = -1;
 #ifdef RV1126B
     stGrpAttr.u32MaxQueue = 1;
-    stGrpAttr.enVProcDev = VIDEO_PROC_DEV_RGA;
 #endif
 
     stChnAttr.enCompressMode = COMPRESS_MODE_NONE;

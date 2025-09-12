@@ -367,6 +367,10 @@ static RKADK_U32 RKADK_MPI_VPSS_CreateGrp(RKADK_S32 s32VpssGrp, VPSS_GRP_ATTR_S 
       return -1;
     }
 
+#ifdef RV1126B
+    pstVpssGrpAttr->enVProcDev = (VIDEO_PROC_DEV_TYPE_E)pstCommCfg->vpss_devcie;
+#endif
+
     ret = RK_MPI_VPSS_CreateGrp(s32VpssGrp, pstVpssGrpAttr);
     if (ret) {
       RK_MPI_VPSS_DestroyGrp(s32VpssGrp);

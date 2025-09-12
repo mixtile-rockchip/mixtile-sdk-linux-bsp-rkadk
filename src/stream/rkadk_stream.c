@@ -356,7 +356,6 @@ RKADK_S32 RKADK_STREAM_VideoInit(RKADK_STREAM_VIDEO_ATTR_S *pstVideoAttr,
     stGrpAttr.stFrameRate.s32DstFrameRate = -1;
 #ifdef RV1126B
     stGrpAttr.u32MaxQueue = 1;
-    stGrpAttr.enVProcDev = VIDEO_PROC_DEV_RGA;
 #endif
 
     stChnAttr.enCompressMode = COMPRESS_MODE_NONE;
