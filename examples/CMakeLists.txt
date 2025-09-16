@@ -40,7 +40,7 @@ install(TARGETS rkadk_photo_test DESTINATION "bin")
 #--------------------------
 add_executable(rkadk_muxer_test rkadk_muxer_test.c ${ISP_SRC} ${IIO_SRC})
 add_dependencies(rkadk_muxer_test rkadk)
-target_link_libraries(rkadk_muxer_test rkadk)
+target_link_libraries(rkadk_muxer_test rkadk pthread)
 
 if(${RKADK_CHIP} STREQUAL "rv1106")
 	target_link_libraries(rkadk_muxer_test rockit_full)
