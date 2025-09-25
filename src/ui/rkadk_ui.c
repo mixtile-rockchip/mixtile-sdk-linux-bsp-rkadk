@@ -105,7 +105,7 @@ RKADK_S32 RKADK_UI_Create(RKADK_UI_ATTR_S *pstUiAttr, RKADK_MW_PTR *ppUi) {
   else
       stChnAttr.enMirror = MIRROR_BOTH;
 
-  RKADK_MPI_VO_CheckDefaultID(&pstUiAttr->u32VoDev, &pstUiAttr->u32VoLay);
+  RKADK_MPI_VO_CheckDefaultID((RKADK_S32 *)&pstUiAttr->u32VoDev, (RKADK_S32 *)&pstUiAttr->u32VoLay);
   pstHandle->u32VoLay = pstUiAttr->u32VoLay;
   pstHandle->u32VoDev = pstUiAttr->u32VoDev;
   pstHandle->u32VoChn = pstUiAttr->u32VoChn;

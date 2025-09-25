@@ -136,7 +136,7 @@ static void RKADK_DISP_SetChn(RKADK_U32 u32CamId,
   pstDstVpssChn->s32ChnId = 0; //When vpss is dst, chn is equal to 0
 
   pstVoChn->enModId = RK_ID_VO;
-  RKADK_MPI_VO_CheckDefaultID(&pstDispCfg->vo_device, &pstDispCfg->vo_layer);
+  RKADK_MPI_VO_CheckDefaultID((RKADK_S32 *)&pstDispCfg->vo_device, (RKADK_S32 *)&pstDispCfg->vo_layer);
   pstVoChn->s32DevId = pstDispCfg->vo_layer;
   pstVoChn->s32ChnId = pstDispCfg->vo_chn;
 }
