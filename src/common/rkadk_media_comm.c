@@ -2510,8 +2510,15 @@ int RKADK_MEDIA_GetPixelFormat(PIXEL_FORMAT_E enPixelFormat,
   case RK_FMT_YUV422_VYUY:
     memcpy(cPixFmt, "VYUY", strlen("VYUY"));
     break;
+  case RK_FMT_YUV422_YUYV:
+    memcpy(cPixFmt, "YUYV", strlen("YUYV"));
+    break;
+  case RK_FMT_YUV422_YVYU:
+    memcpy(cPixFmt, "YVYU", strlen("YVYU"));
+    break;
   default:
-    RKADK_LOGE("Unsupport pixel format: %d", enPixelFormat);
+    memcpy(cPixFmt, "NV12", strlen("NV12"));
+    RKADK_LOGE("default pixel format: %s", cPixFmt);
     ret = -1;
     break;
   }
