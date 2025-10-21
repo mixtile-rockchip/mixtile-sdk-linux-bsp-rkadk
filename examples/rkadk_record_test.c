@@ -38,7 +38,7 @@
 extern int optind;
 extern char *optarg;
 
-static RKADK_CHAR optstr[] = "a:I:p:m:c:t:kTPeh";
+static RKADK_CHAR optstr[] = "a:I:p:m:c:t:D:kTPeh";
 
 static bool is_quit = false;
 #define IQ_FILE_PATH "/etc/iqfiles"
@@ -57,6 +57,7 @@ static void print_usage(const RKADK_CHAR *name) {
   printf("\t-c: pip avs buffer count, Default:2\n");
   printf("\t-t: get thumbnail delay time(ms) when enbale file cache, Default:3000(ms)\n");
   printf("\t-T: enable third-party muxer, Default: disable\n");
+  printf("\t-D: thumb save directory, Default: NULL(don't save)\n");
 #ifdef ENABLE_EIS
   printf("\t-e: enable eis, Default: disable\n");
 #endif
@@ -253,6 +254,7 @@ int main(int argc, char *argv[]) {
   bool bEnableAudio = true;
   RKADK_U32 u32GetThumbTime = 0;
   bool bMute = true;
+  const char *thumbDir = NULL;
 
   // third-party muxer
   bool bEnableThirdMuxer = false;
@@ -325,6 +327,10 @@ int main(int argc, char *argv[]) {
       break;
     case 'T':
       bEnableThirdMuxer = true;
+      break;
+    case 'D':
+      thumbDir = optarg;
+      RKADK_LOGP("thumbDir: %s", thumbDir);
       break;
     case 'h':
     default:
@@ -434,6 +440,7 @@ record:
   stRecAttr.pfnPtsCallback = RecordPtsCallback;
   stRecAttr.u32GetThumbTime[0] = u32GetThumbTime;
   stRecAttr.u32GetThumbTime[1] = u32GetThumbTime;
+  stRecAttr.pThumbDir = thumbDir;
 
   if (bEnablePip) {
     //set main record pip attr

@@ -169,6 +169,7 @@ static int RKADK_Thumbnail_Vpss(RKADK_U32 u32CamId, RKADK_PARAM_THUMB_CFG_S *pts
   stChnAttr.stFrameRate.s32DstFrameRate = -1;
   stChnAttr.u32Width = ptsThumbCfg->thumb_width;
   stChnAttr.u32Height = ptsThumbCfg->thumb_height;
+  stChnAttr.u32FrameBufCnt = 2;
   stChnAttr.u32Depth = 0;
 
   ret = RKADK_MPI_VPSS_Init(ptsThumbCfg->vpss_grp, ptsThumbCfg->vpss_chn,
@@ -198,7 +199,7 @@ static int RKADK_Thumbnail_Venc(RKADK_U32 u32CamId, RKADK_S32 ChnId,
   stAttr.stVencAttr.u32PicHeight = ptsThumbCfg->thumb_height;
   stAttr.stVencAttr.u32VirWidth = ptsThumbCfg->thumb_width;
   stAttr.stVencAttr.u32VirHeight = ptsThumbCfg->thumb_height;
-  stAttr.stVencAttr.u32StreamBufCnt = 1;
+  stAttr.stVencAttr.u32StreamBufCnt = 2;
   stAttr.stVencAttr.u32BufSize = ptsThumbCfg->thumb_width * ptsThumbCfg->thumb_height;
 
   stIfd1[0] = (IFD){0x0100, 3, 1, ptsThumbCfg->thumb_width,
@@ -766,6 +767,69 @@ exit:
   return ret;
 }
 
+RKADK_S32 BuildInThmToFile(FILE *fd, RKADK_S64 s64FileSize, RKADK_CHAR *pszFileName,
+                            RKADK_THUMB_ATTR_S *pstThumbAttr) {
+  RKADK_U8 header[4] = {0};
+  RKADK_U32 u32Width, u32Height, u32VirWidth, u32VirHeight, u32BufSize;
+
+  RKADK_CHECK_POINTER(pstThumbAttr, -1);
+  RKADK_CHECK_POINTER(fd, -1);
+
+  if (!feof(fd)) {
+    if (fseek(fd, 0, SEEK_END) != 0) {
+      RKADK_LOGE("fseek failed to move to end, errno[%d, %s]", errno, strerror(errno));
+      return -1;
+    }
+  }
+
+  header[0] = 't';
+  header[1] = 'h';
+  header[2] = 'm';
+  header[3] = pstThumbAttr->enType;
+  u32Width = bswap_32(pstThumbAttr->u32Width);
+  u32Height = bswap_32(pstThumbAttr->u32Height);
+  u32VirWidth = bswap_32(pstThumbAttr->u32VirWidth);
+  u32VirHeight = bswap_32(pstThumbAttr->u32VirHeight);
+  u32BufSize = bswap_32(pstThumbAttr->u32BufSize);
+
+  if (fwrite(pstThumbAttr->pu8Buf, pstThumbAttr->u32BufSize, 1, fd) != 1) {
+    RKADK_LOGE("write thm data failed, errno[%d, %s]", errno, strerror(errno));
+    return -1;
+  }
+
+  if (fwrite(&u32BufSize, 4, 1, fd) != 1) {
+    RKADK_LOGE("write thm data size failed, errno[%d, %s]", errno, strerror(errno));
+    return -1;
+  }
+
+  if (fwrite(&u32Width, 4, 1, fd) != 1) {
+    RKADK_LOGE("write thm width failed, errno[%d, %s]", errno, strerror(errno));
+    return -1;
+  }
+
+  if (fwrite(&u32Height, 4, 1, fd) != 1) {
+    RKADK_LOGE("write thm height failed, errno[%d, %s]", errno, strerror(errno));
+    return -1;
+  }
+
+  if (fwrite(&u32VirWidth, 4, 1, fd) != 1) {
+    RKADK_LOGE("write thm virtual width failed, errno[%d, %s]", errno, strerror(errno));
+    return -1;
+  }
+
+  if (fwrite(&u32VirHeight, 4, 1, fd) != 1) {
+    RKADK_LOGE("write thm virtual height failed, errno[%d, %s]", errno, strerror(errno));
+    return -1;
+  }
+
+  if (fwrite(header, 4, 1, fd) != 1) {
+    RKADK_LOGE("write thm header failed, errno[%d, %s]", errno, strerror(errno));
+    return -1;
+  }
+
+  return 0;
+}
+
 static RKADK_S32 BuildInThmToMp4(FILE *fd, RKADK_S64 s64FileSize, RKADK_CHAR *pszFileName,
                             RKADK_THUMB_ATTR_S *pstThumbAttr) {
   RKADK_S64 cur = 0, s64BoxSize = 0;
@@ -1016,12 +1080,10 @@ static RKADK_S32 GetThmInMp4(RKADK_U32 u32CamId, RKADK_CHAR *pszFileName,
     return -1;
   }
 
-  if (!pstThumbAttr->u32Width || !pstThumbAttr->u32Height) {
+  if (!pstThumbAttr->u32Width || !pstThumbAttr->u32Height
+        || !pstThumbAttr->u32VirWidth || !pstThumbAttr->u32VirHeight) {
     pstThumbAttr->u32Width = UPALIGNTO(ptsThumbCfg->thumb_width, 4);
     pstThumbAttr->u32Height = UPALIGNTO(ptsThumbCfg->thumb_height, 2);
-  }
-
-  if (!pstThumbAttr->u32VirWidth || !pstThumbAttr->u32VirHeight) {
     pstThumbAttr->u32VirWidth = pstThumbAttr->u32Width;
     pstThumbAttr->u32VirHeight = pstThumbAttr->u32Height;
   }

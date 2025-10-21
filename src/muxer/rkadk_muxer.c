@@ -21,6 +21,8 @@
 #include "rkadk_signal.h"
 #include "rkadk_thread.h"
 #include "rkadk_msg.h"
+#include "rkadk_param.h"
+#include "rkadk_thumb_comm.h"
 #include "rkmuxer.h"
 #include <sys/time.h>
 
@@ -67,6 +69,16 @@ typedef struct {
 typedef struct {
   bool bGetThumb;
   bool bRequestThumb;
+
+  //only for not mp4
+  char thumbPath[RKADK_MAX_FILE_PATH_LEN];
+  MB_BLK pMbBlk;
+  RKADK_U32 u32Width;
+  RKADK_U32 u32Height;
+  RKADK_CHAR *pData;
+  RKADK_U32 u32Size;
+  RKADK_MUXER_RELEASE_CALLBACK pfnReleaseMbBlk;
+  pthread_mutex_t mutex;
 } MUXER_THUMB_PARAM;
 
 typedef struct {
@@ -733,13 +745,13 @@ static void RKADK_MUXER_PreRecPush(MUXER_HANDLE_S *pstMuxerHandle,
 void RKADK_MUXER_ProcessEvent(MUXER_HANDLE_S *pstMuxerHandle,
                               RKADK_MUXER_EVENT_E enEventType, int64_t value) {
   RKADK_MUXER_EVENT_INFO_S stEventInfo;
-  memset(&stEventInfo, 0, sizeof(RKADK_MUXER_EVENT_INFO_S));
 
   if (!pstMuxerHandle->pfnEventCallback) {
     RKADK_LOGD("Unregistered event callback");
     return;
   }
 
+  memset(&stEventInfo, 0, sizeof(RKADK_MUXER_EVENT_INFO_S));
   stEventInfo.enEvent = enEventType;
   switch (enEventType) {
     case RKADK_MUXER_EVENT_ERR_CREATE_FILE_FAIL:
@@ -752,13 +764,11 @@ void RKADK_MUXER_ProcessEvent(MUXER_HANDLE_S *pstMuxerHandle,
     case RKADK_MUXER_EVENT_REQUEST_THUMB:
     case RKADK_MUXER_EVENT_BUILD_IN_THUMB:
       stEventInfo.unEventInfo.stThumbInfo.s32MuxerId = pstMuxerHandle->muxerId;
-      strncpy(stEventInfo.unEventInfo.stThumbInfo.asFileName,
-              pstMuxerHandle->cFileName, strlen(pstMuxerHandle->cFileName));
+      strncpy(stEventInfo.unEventInfo.stThumbInfo.asFileName, pstMuxerHandle->cFileName, strlen(pstMuxerHandle->cFileName));
       break;
     default:
       stEventInfo.unEventInfo.stFileInfo.u32Duration = value;
-      strncpy(stEventInfo.unEventInfo.stFileInfo.asFileName,
-              pstMuxerHandle->cFileName, strlen(pstMuxerHandle->cFileName));
+      strncpy(stEventInfo.unEventInfo.stFileInfo.asFileName, pstMuxerHandle->cFileName, strlen(pstMuxerHandle->cFileName));
       break;
   }
 
@@ -977,30 +987,138 @@ int RKADK_MUXER_WriteAudioFrame(RKADK_MUXER_DATA_S stData, void *handle) {
   return 0;
 }
 
-static bool RKADK_MUXER_GetThumb(MUXER_HANDLE_S *pstMuxerHandle) {
+static char *RKADK_MUXER_GetBaseName(const char *filePath, char *baseName, int baseLen) { 
+  RKADK_CHECK_POINTER(filePath, NULL);
+
+  const char *lastSlash = strrchr(filePath, '/');
+  const char *filename = (lastSlash != NULL) ? (lastSlash + 1) : filePath;
+  const char *lastDot = strrchr(filename, '.');
+  int len = (lastDot != NULL) ? (lastDot - filename) : strlen(filename);
+  if (len > baseLen) {
+    RKADK_LOGW("len[%d] > baseName buf len[%d]", len, baseLen);
+    len = baseLen;
+  }
+
+  memset(baseName, 0, baseLen);
+  strncpy(baseName, filename, len);
+  baseName[len] = '\0';
+  return 0;
+}
+
+static bool RKADK_MUXER_GetThumbForOther(MUXER_HANDLE_S *pstMuxerHandle) {
   int ret;
-  bool bBuildInOk = false;
-  int position = 0;
-  RKADK_CHAR *pData = NULL;
+  int totalLen;
   VENC_PACK_S stPack;
   VENC_STREAM_S stFrame;
-  FILE *fp = NULL;
-  bool bGetThumb = false;
+  bool bSaveThumb = false;
+  char baseName[RKADK_MAX_FILE_PATH_LEN];
   RKADK_MUXER_HANDLE_S *pstMuxer = (RKADK_MUXER_HANDLE_S *)pstMuxerHandle->ptr;
 
-  if (pstMuxer->enMuxerType == RKADK_MUXER_TYPE_THIRD_STREAM) {
-    RKADK_MUXER_ProcessEvent(pstMuxerHandle, RKADK_MUXER_EVENT_BUILD_IN_THUMB, 0);
-    return false;
+  if (strlen(pstMuxer->cThumbDir) > 0) {
+    if (access(pstMuxer->cThumbDir, F_OK)) {
+      if (RKADK_PARAM_Mkdirs(pstMuxer->cThumbDir)) {
+        RKADK_LOGE("create %s failed", pstMuxer->cThumbDir);
+        return true;
+      }
+
+      bSaveThumb = true;
+    } else {
+      bSaveThumb = true;
+    }
+  }
+
+  if (bSaveThumb) {
+    ret = RKADK_MUXER_GetBaseName(pstMuxerHandle->cFileName, baseName, RKADK_MAX_FILE_PATH_LEN);
+    if (ret) {
+      RKADK_LOGE("get thumb base name faild");
+      return true;
+    }
+
+    totalLen = strlen(pstMuxer->cThumbDir) + + 1/* . */ + strlen(baseName) + 1/* '/' */ + 4/* ".jpg" */ + 1/* '\0' */;
+    if (totalLen > RKADK_MAX_FILE_PATH_LEN) {
+      RKADK_LOGE("Path[%s/%s.jpg] too long[%d], max[%d]", pstMuxer->cThumbDir, baseName, totalLen, RKADK_MAX_FILE_PATH_LEN);
+      return true;
+    }
+
+    memset(pstMuxerHandle->stThumbParam.thumbPath, 0, RKADK_MAX_FILE_PATH_LEN);
+    snprintf(pstMuxerHandle->stThumbParam.thumbPath, totalLen, "%s/.%s.jpg", pstMuxer->cThumbDir, baseName);
   }
 
   memset(&stFrame, 0, sizeof(stFrame));
   memset(&stPack, 0, sizeof(stPack));
   stFrame.pstPack = &stPack;
+  ret = RK_MPI_VENC_GetStream(pstMuxerHandle->s32ThumbVencChn, &stFrame, 1);
+  if (ret == RK_SUCCESS) {
+    RKADK_CHAR *pData = (RKADK_CHAR *)RK_MPI_MB_Handle2VirAddr(stFrame.pstPack->pMbBlk);
 
-  if (strcmp(pstMuxerHandle->cOutputFmt, "mp4")) {
-    RKADK_LOGW("Format[%s] don't support built-in thumbnails", pstMuxerHandle->cOutputFmt);
+    RKADK_MUTEX_LOCK(pstMuxerHandle->stThumbParam.mutex);
+    pstMuxerHandle->stThumbParam.pData = pData;
+    pstMuxerHandle->stThumbParam.u32Size = stFrame.pstPack->u32Len;
+    pstMuxerHandle->stThumbParam.pMbBlk = stFrame.pstPack->pMbBlk;
+    pstMuxerHandle->stThumbParam.pfnReleaseMbBlk = RKADK_MUXER_CellReleaseBuf;
+    RK_MPI_MB_AddUserCnt(stFrame.pstPack->pMbBlk);
+    RKADK_MUTEX_UNLOCK(pstMuxerHandle->stThumbParam.mutex);
+
+    if (bSaveThumb) {
+#ifdef ENABLE_AOV
+    if (pstMuxer->enRecType == RKADK_REC_TYPE_AOV_LAPSE) {
+      RKADK_AOV_WakeupLock();
+      if (pstMuxer->pfnMountSdcard) {
+        if (pstMuxer->pfnMountSdcard())
+          RKADK_LOGE("sdcard mount failed");
+      } else {
+          RKADK_LOGD("Unregistered pfnMountSdcard");
+      }
+    }
+#endif
+
+      FILE *fp = fopen(pstMuxerHandle->stThumbParam.thumbPath, "w");
+      if (!fp) {
+#ifdef ENABLE_AOV
+        if (pstMuxer->enRecType == RKADK_REC_TYPE_AOV_LAPSE)
+          RKADK_AOV_WakeupUnlock();
+#endif
+        RKADK_LOGE("Open %s file failed, errno = %d", pstMuxerHandle->stThumbParam.thumbPath, errno);
+        RK_MPI_VENC_ReleaseStream(pstMuxerHandle->s32ThumbVencChn, &stFrame);
+        return false;
+      }
+
+      fwrite(pData, 1, stFrame.pstPack->u32Len, fp);
+      fclose(fp);
+      RKADK_LOGI("Muxer[%d] thumbnail[seq:%d, len:%d] save file[%s] done!",
+                  pstMuxerHandle->muxerId, stFrame.u32Seq, stFrame.pstPack->u32Len, pstMuxerHandle->stThumbParam.thumbPath);
+
+#ifdef ENABLE_AOV
+      if (pstMuxer->enRecType == RKADK_REC_TYPE_AOV_LAPSE)
+        RKADK_AOV_WakeupUnlock();
+#endif
+    }
+
+    ret = RK_MPI_VENC_ReleaseStream(pstMuxerHandle->s32ThumbVencChn, &stFrame);
+    if (ret != RK_SUCCESS) {
+      RKADK_LOGE("RK_MPI_VENC_ReleaseStream fail %x", ret);
+    }
+
+    RK_MPI_VENC_StopRecvFrame(pstMuxerHandle->s32ThumbVencChn);
+    RK_MPI_VENC_ResetChn(pstMuxerHandle->s32ThumbVencChn);
     return false;
+  } else {
+    RKADK_LOGD("Muxer[%d] get thumb failed[%x]", pstMuxerHandle->muxerId, ret);
+    return true;
   }
+}
+
+static bool RKADK_MUXER_GetThumbForMp4(MUXER_HANDLE_S *pstMuxerHandle) {
+  int ret;
+  int position = 0;
+  VENC_PACK_S stPack;
+  VENC_STREAM_S stFrame;
+  bool bGetThumb = false;
+  RKADK_MUXER_HANDLE_S *pstMuxer = (RKADK_MUXER_HANDLE_S *)pstMuxerHandle->ptr;
+
+  memset(&stFrame, 0, sizeof(stFrame));
+  memset(&stPack, 0, sizeof(stPack));
+  stFrame.pstPack = &stPack;
 
   if (pstMuxer->stThirdMuxerAttr.pfnGetThumbPos)
     position = pstMuxer->stThirdMuxerAttr.pfnGetThumbPos(pstMuxerHandle->muxerId);
@@ -1012,7 +1130,7 @@ static bool RKADK_MUXER_GetThumb(MUXER_HANDLE_S *pstMuxerHandle) {
   if (bGetThumb) {
     ret = RK_MPI_VENC_GetStream(pstMuxerHandle->s32ThumbVencChn, &stFrame, 1);
     if (ret == RK_SUCCESS) {
-      pData = (RKADK_CHAR *)RK_MPI_MB_Handle2VirAddr(stFrame.pstPack->pMbBlk);
+      RKADK_CHAR *pData = (RKADK_CHAR *)RK_MPI_MB_Handle2VirAddr(stFrame.pstPack->pMbBlk);
 
 #ifdef ENABLE_AOV
       if (pstMuxer->enRecType == RKADK_REC_TYPE_AOV_LAPSE) {
@@ -1026,7 +1144,7 @@ static bool RKADK_MUXER_GetThumb(MUXER_HANDLE_S *pstMuxerHandle) {
       }
 #endif
 
-      fp = fopen(pstMuxerHandle->cFileName, "r+");
+      FILE *fp = fopen(pstMuxerHandle->cFileName, "r+");
       if (!fp) {
 #ifdef ENABLE_AOV
         if (pstMuxer->enRecType == RKADK_REC_TYPE_AOV_LAPSE)
@@ -1042,10 +1160,8 @@ static bool RKADK_MUXER_GetThumb(MUXER_HANDLE_S *pstMuxerHandle) {
         RKADK_LOGI("Muxer[%d] thumbnail[seq:%d, len:%d] build in file[%s] pos[%d] done!",
                     pstMuxerHandle->muxerId, stFrame.u32Seq, stFrame.pstPack->u32Len,
                     pstMuxerHandle->cFileName, position);
-        bBuildInOk = false;
       } else {
         RKADK_LOGE("Seek error[%d, %s]", errno, strerror(errno));
-        bBuildInOk = true;
       }
 
       fclose(fp);
@@ -1062,7 +1178,7 @@ static bool RKADK_MUXER_GetThumb(MUXER_HANDLE_S *pstMuxerHandle) {
 
       RK_MPI_VENC_StopRecvFrame(pstMuxerHandle->s32ThumbVencChn);
       RK_MPI_VENC_ResetChn(pstMuxerHandle->s32ThumbVencChn);
-      return bBuildInOk;
+      return false;
     } else {
       RKADK_LOGD("Muxer[%d] get thumb failed[%x]", pstMuxerHandle->muxerId, ret);
       return true;
@@ -1071,6 +1187,89 @@ static bool RKADK_MUXER_GetThumb(MUXER_HANDLE_S *pstMuxerHandle) {
     RKADK_LOGW("Muxer[%d] position[%d] invalid value!", pstMuxerHandle->muxerId, position);
     return true;
   }
+}
+
+static bool RKADK_MUXER_GetThumb(MUXER_HANDLE_S *pstMuxerHandle) {
+  RKADK_MUXER_HANDLE_S *pstMuxer = (RKADK_MUXER_HANDLE_S *)pstMuxerHandle->ptr;
+
+  if (pstMuxer->enMuxerType == RKADK_MUXER_TYPE_THIRD_STREAM) {
+    RKADK_MUXER_ProcessEvent(pstMuxerHandle, RKADK_MUXER_EVENT_BUILD_IN_THUMB, 0);
+    return false;
+  }
+
+  if (!strcmp(pstMuxerHandle->cOutputFmt, "mp4"))
+    return RKADK_MUXER_GetThumbForMp4(pstMuxerHandle);
+  else
+    return RKADK_MUXER_GetThumbForOther(pstMuxerHandle);
+}
+
+// only for ts/flv
+static int RKADK_MUXER_SaveThumb(MUXER_HANDLE_S *pstMuxerHandle) {
+  int ret = -1;
+  FILE *fd = NULL;
+  RKADK_S64 s64FileSize = 0;
+  RKADK_THUMB_ATTR_S stThumbAttr;
+
+  RKADK_MUTEX_LOCK(pstMuxerHandle->stThumbParam.mutex);
+
+  if (!pstMuxerHandle->stThumbParam.pData || !pstMuxerHandle->stThumbParam.pMbBlk) {
+    RKADK_LOGE("muxerId[%d] cFileName[%s] invalid thumb data",pstMuxerHandle->muxerId, pstMuxerHandle->cFileName);
+    goto exit;
+  }
+
+  fd = fopen(pstMuxerHandle->cFileName, "r+");
+  if (!fd) {
+    RKADK_LOGE("Open %s failed, error[%d, %s]", pstMuxerHandle->cFileName, errno, strerror(errno));
+    goto exit;
+  }
+
+  if (fseek(fd, 0, SEEK_END) || (s64FileSize = ftell(fd)) == -1) {
+    RKADK_LOGE("get file[%s] size failed, error[%d, %s]", pstMuxerHandle->cFileName, errno, strerror(errno));
+    goto exit;
+  }
+
+  memset(&stThumbAttr, 0, sizeof(RKADK_THUMB_ATTR_S));
+  stThumbAttr.enType = RKADK_THUMB_TYPE_JPEG;
+  stThumbAttr.u32Width = pstMuxerHandle->stThumbParam.u32Width;
+  stThumbAttr.u32Height = pstMuxerHandle->stThumbParam.u32Height;
+  stThumbAttr.u32VirWidth = pstMuxerHandle->stThumbParam.u32Width;
+  stThumbAttr.u32VirHeight = pstMuxerHandle->stThumbParam.u32Height;
+  stThumbAttr.pu8Buf = pstMuxerHandle->stThumbParam.pData;
+  stThumbAttr.u32BufSize = pstMuxerHandle->stThumbParam.u32Size;
+  ret = BuildInThmToFile(fd, s64FileSize, pstMuxerHandle->cFileName, &stThumbAttr);
+  if (ret) {
+    RKADK_LOGE("muxerId[%d] cFileName[%s] build-in thumb failed",pstMuxerHandle->muxerId, pstMuxerHandle->cFileName);
+  } else {
+    RKADK_LOGI("muxerId[%d] cFileName[%s] build-in thumb done!",pstMuxerHandle->muxerId, pstMuxerHandle->cFileName);
+    ret = 0;
+  }
+
+exit:
+  pstMuxerHandle->stThumbParam.pData = NULL;
+  pstMuxerHandle->stThumbParam.pMbBlk = NULL;
+  if (pstMuxerHandle->stThumbParam.pfnReleaseMbBlk) {
+    pstMuxerHandle->stThumbParam.pfnReleaseMbBlk(pstMuxerHandle->stThumbParam.pMbBlk);
+  } else {
+    RKADK_LOGE("muxerId[%d] cFileName[%s] unregistered release thumb function",
+              pstMuxerHandle->muxerId, pstMuxerHandle->cFileName);
+  }
+
+  if (fd) {
+    fflush(fd);
+    fclose(fd);
+  }
+
+  RKADK_MUTEX_UNLOCK(pstMuxerHandle->stThumbParam.mutex);
+
+  // if build-in done, remove thumb file
+  if (!ret && strlen(pstMuxerHandle->stThumbParam.thumbPath) > 0) {
+    if (remove(pstMuxerHandle->stThumbParam.thumbPath) == 0)
+      RKADK_LOGD("remove thumb file[%s] done", pstMuxerHandle->stThumbParam.thumbPath);
+    else
+      RKADK_LOGE("remove thumb file[%s] fail, errno[%d, %s]", pstMuxerHandle->stThumbParam.thumbPath, errno, strerror(errno));
+  }
+
+  return ret;
 }
 
 static void RKADK_MUXER_Close(MUXER_HANDLE_S *pstMuxerHandle) {
@@ -1097,20 +1296,25 @@ static void RKADK_MUXER_Close(MUXER_HANDLE_S *pstMuxerHandle) {
   strncpy(pstFileCachehandle->cFileName, pstMuxerHandle->cFileName, RKADK_MAX_FILE_PATH_LEN);
 #endif
 
-  if (pstMuxerHandle->stThumbParam.bGetThumb) {
-    RKADK_LOGI("muxerId[%d] cFileName[%s] not get thumb, retry!", pstMuxerHandle->muxerId, pstMuxerHandle->cFileName);
-    pstMuxerHandle->stThumbParam.bGetThumb = RKADK_MUXER_GetThumb(pstMuxerHandle);
-    if (pstMuxerHandle->stThumbParam.bGetThumb)
-      RKADK_LOGE("muxerId[%d] cFileName[%s] get thumb fail", pstMuxerHandle->muxerId, pstMuxerHandle->cFileName);
-  }
-
   // Stop muxer
   if (pstMuxer->stThirdMuxerAttr.pfnMuxerDeinit)
     pstMuxer->stThirdMuxerAttr.pfnMuxerDeinit(pstMuxerHandle->muxerId);
   else
     rkmuxer_deinit(pstMuxerHandle->muxerId);
 
+  if (!strcmp(pstMuxerHandle->cOutputFmt, "mp4") && pstMuxerHandle->stThumbParam.bGetThumb) {
+    RKADK_LOGI("muxerId[%d] cFileName[%s] not get thumb, retry!", pstMuxerHandle->muxerId, pstMuxerHandle->cFileName);
+    pstMuxerHandle->stThumbParam.bGetThumb = RKADK_MUXER_GetThumb(pstMuxerHandle);
+    if (pstMuxerHandle->stThumbParam.bGetThumb)
+      RKADK_LOGE("muxerId[%d] cFileName[%s] get thumb fail", pstMuxerHandle->muxerId, pstMuxerHandle->cFileName);
+  }
+
   if (!pstMuxer->enableFileCache) {
+    if (strcmp(pstMuxerHandle->cOutputFmt, "mp4")) {
+      if (RKADK_MUXER_SaveThumb(pstMuxerHandle))
+        RKADK_LOGE("muxerId[%d] cFileName[%s] save thumb failed", pstMuxerHandle->muxerId, pstMuxerHandle->cFileName);
+    }
+
     if (pstMuxerHandle->stManualSplit.bSplitRecord) {
       RKADK_MUXER_ProcessEvent(pstMuxerHandle, RKADK_MUXER_EVENT_MANUAL_SPLIT_END,
                                pstMuxerHandle->realDuration);
@@ -1391,7 +1595,7 @@ static bool RKADK_MUXER_Proc(void *params) {
           RKADK_LOGE("muxer[%d] request file name failed", pstMuxerHandle->muxerId);
           RKADK_MUXER_ProcessEvent(pstMuxerHandle, RKADK_MUXER_EVENT_ERR_GET_FILENAME, 0);
         } else {
-          RKADK_LOGI("Ready to recod new video file path:[%s]", pstMuxerHandle->cFileName);
+          RKADK_LOGI("Ready to record new video file path:[%s]", pstMuxerHandle->cFileName);
 
           RKADK_MUTEX_LOCK(pstMuxerHandle->paramMutex);
           if (pstMuxer->stThirdMuxerAttr.pfnMuxerInit) {
@@ -1457,6 +1661,8 @@ static bool RKADK_MUXER_Proc(void *params) {
             RKADK_MUXER_ProcessEvent(pstMuxerHandle, RKADK_MUXER_EVENT_ERR_WRITE_FILE_FAIL, 0);
             pstMuxerHandle->bIOError = true;
           } else {
+            pstMuxerHandle->bIOError = false;
+
             if (pstMuxer->pfnPtsCallback) {
               stPtsInfo.u32CamId = pstMuxer->u32CamId;
               stPtsInfo.u32ChnId = pstMuxerHandle->s32VencChn;
@@ -1499,10 +1705,13 @@ static bool RKADK_MUXER_Proc(void *params) {
           } else {
             ret = rkmuxer_write_audio_frame(pstMuxerHandle->muxerId, cell->buf, cell->size, cell->pts);
           }
+
           if (ret) {
             RKADK_LOGE("Muxer[%d] write audio frame failed", pstMuxerHandle->muxerId);
             RKADK_MUXER_ProcessEvent(pstMuxerHandle, RKADK_MUXER_EVENT_ERR_WRITE_FILE_FAIL, 0);
             pstMuxerHandle->bIOError = true;
+          } else {
+            pstMuxerHandle->bIOError = false;
           }
         } else {
           RKADK_LOGE("unknow pool");
@@ -1569,16 +1778,21 @@ static RKADK_S32 RKADK_MUXER_SetAVParam(MUXER_HANDLE_S *pMuxerHandle,
       }
 
       //thumbnail infomation
-      if (!pMuxerHandle->stVideo.thumb.data && pstVideoInfo->u32ThumbWidth != 0 && pstVideoInfo->u32ThumbHeight != 0) {
-        pMuxerHandle->stVideo.thumb.width = pstVideoInfo->u32ThumbWidth;
-        pMuxerHandle->stVideo.thumb.height = pstVideoInfo->u32ThumbHeight;
-        pMuxerHandle->stVideo.thumb.vir_width = pstVideoInfo->u32ThumbWidth;
-        pMuxerHandle->stVideo.thumb.vir_height = pstVideoInfo->u32ThumbHeight;
-        pMuxerHandle->stVideo.thumb.data_size = pstVideoInfo->u32ThumbWidth *
-                                                pstVideoInfo->u32ThumbHeight * 3 / 2;
-        pMuxerHandle->stVideo.thumb.data = (unsigned char *)malloc(pMuxerHandle->stVideo.thumb.data_size);
-        if (pMuxerHandle->stVideo.thumb.data)
-          memset(pMuxerHandle->stVideo.thumb.data, 0, pMuxerHandle->stVideo.thumb.data_size);
+      pMuxerHandle->stThumbParam.u32Width = pstVideoInfo->u32ThumbWidth;
+      pMuxerHandle->stThumbParam.u32Height = pstVideoInfo->u32ThumbHeight;
+
+      if (pstSrcStreamAttr->enType == RKADK_MUXER_TYPE_MP4) {
+        if (!pMuxerHandle->stVideo.thumb.data && pstVideoInfo->u32ThumbWidth != 0 && pstVideoInfo->u32ThumbHeight != 0) {
+          pMuxerHandle->stVideo.thumb.width = pstVideoInfo->u32ThumbWidth;
+          pMuxerHandle->stVideo.thumb.height = pstVideoInfo->u32ThumbHeight;
+          pMuxerHandle->stVideo.thumb.vir_width = pstVideoInfo->u32ThumbWidth;
+          pMuxerHandle->stVideo.thumb.vir_height = pstVideoInfo->u32ThumbHeight;
+          pMuxerHandle->stVideo.thumb.data_size = pstVideoInfo->u32ThumbWidth *
+                                                  pstVideoInfo->u32ThumbHeight * 3 / 2;
+          pMuxerHandle->stVideo.thumb.data = (unsigned char *)malloc(pMuxerHandle->stVideo.thumb.data_size);
+          if (pMuxerHandle->stVideo.thumb.data)
+            memset(pMuxerHandle->stVideo.thumb.data, 0, pMuxerHandle->stVideo.thumb.data_size);
+        }
       }
     } else if (pstTrackSource->enTrackType == RKADK_TRACK_SOURCE_TYPE_AUDIO) {
       RKADK_TRACK_AUDIO_SOURCE_INFO_S *pstAudioInfo =
@@ -1718,6 +1932,13 @@ RKADK_S32 RKADK_MUXER_Enable(RKADK_MUXER_ATTR_S *pstMuxerAttr,
       return -1;
     }
 
+    ret = pthread_mutex_init(&pMuxerHandle->stThumbParam.mutex, NULL);
+    if (ret) {
+      RKADK_LOGE("thumb mutex init failed[%d]", ret);
+      free(pMuxerHandle);
+      return -1;
+    }
+
     // Init List
     RKADK_MUXER_ListInit(pMuxerHandle);
 
@@ -1783,6 +2004,13 @@ RKADK_S32 RKADK_MUXER_Create(RKADK_MUXER_ATTR_S *pstMuxerAttr,
   pstMuxer->pfnMountSdcard = pstMuxerAttr->pfnMountSdcard;
   pstMuxer->bEnableAiisp = pstMuxerAttr->bEnableAiisp;
   memcpy(&pstMuxer->stAovAttr, &pstMuxerAttr->stAovAttr, sizeof(RKADK_AOV_ATTR_S));
+
+  if (pstMuxerAttr->pThumbDir) {
+    if (strlen(pstMuxerAttr->pThumbDir) >= RKADK_MAX_FILE_PATH_LEN)
+      RKADK_LOGE("thumb path len[%d] > RKADK_MAX_FILE_PATH_LEN[%d]", strlen(pstMuxerAttr->pThumbDir), RKADK_MAX_FILE_PATH_LEN);
+    else
+      memcpy(pstMuxer->cThumbDir, pstMuxerAttr->pThumbDir, strlen(pstMuxerAttr->pThumbDir));
+  }
 
   if (pstMuxerAttr->pstThirdMuxerAttr)
     memcpy(&pstMuxer->stThirdMuxerAttr, pstMuxerAttr->pstThirdMuxerAttr, sizeof(RKADK_THIRD_MUXER_ATTR_S));
@@ -1859,6 +2087,7 @@ RKADK_S32 RKADK_MUXER_Disable(RKADK_MW_PTR pHandle) {
     pthread_mutex_destroy(&pstMuxerHandle->mutex);
     pthread_mutex_destroy(&pstMuxerHandle->paramMutex);
     pthread_mutex_destroy(&pstMuxerHandle->stPreRecParam.mutex);
+    pthread_mutex_destroy(&pstMuxerHandle->stThumbParam.mutex);
   }
 
 #ifdef ENABLE_AOV
@@ -2141,6 +2370,7 @@ RKADK_S32 RKADK_MUXER_BuildInThumb(RKADK_MW_PTR pHandle, RKADK_MUXER_THUMB_INFO_
     position = pstMuxer->stThirdMuxerAttr.pfnGetThumbPos(pstMuxerHandle->muxerId);
   else
     position = rkmuxer_get_thumb_pos(pstMuxerHandle->muxerId);
+
   if (position > 0) {
     fp = fopen(pstMuxerHandle->cFileName, "r+");
     if (!fp) {

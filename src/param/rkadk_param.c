@@ -19,6 +19,7 @@
 #include "rkadk_hal.h"
 #include "rk_mpi_ai.h"
 #include "rk_mpi_ao.h"
+#include <errno.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/types.h>
@@ -1687,44 +1688,47 @@ static void RKADK_PARAM_UseDefault() {
   RKADK_PARAM_DefThumbCfg(0, g_stPARAMCtx.sensorPath[0]);
 }
 
-static void RKADK_PARAM_Mkdirs(char *dir) {
-  char *p = NULL;
+int RKADK_PARAM_Mkdirs(const char *dir) {
+  RKADK_CHECK_POINTER(dir, -1);
 
-  RKADK_CHECK_POINTER_N(dir);
   if (strlen(dir) == 0) {
-    RKADK_LOGE("strlen(dir) is 0");
-    return;
+      RKADK_LOGE("strlen(%s) is 0", dir);
+      return -1;
   }
 
-  if (dir[0] == '/') {
-    p = strchr(dir + 1, '/');
-  } else {
-    p = strchr(dir, '/');
-  }
+  // Copy the path to avoid modifying the original string
+  char *path = strdup(dir);
+  if (!path)
+    return -1;
 
-  if (p) {
+  char *p = path;
+  // Skip the beginning '/' (absolute path)
+  if (*p == '/') p++;
+
+  while (*p) {
+    // Find the next '/'
+    while (*p && *p != '/') p++;
+
+    // Temporary truncation, create current level directory
+    char temp = *p;
     *p = '\0';
 
-    if (access(dir, F_OK)) {
-      if (mkdir(dir, 0777)) {
-        RKADK_LOGE("mkdir %s failed", dir);
-        return;
+    // Check and create directory (using full path)
+    if (access(path, F_OK) != 0) { // Directory does not exist
+      if (mkdir(path, 0777) != 0) {
+        RKADK_LOGE("mkdir %s failed: %s", path, strerror(errno));
+        free(path);
+        return -1;
       }
     }
 
-    if (chdir(dir)) {
-      RKADK_LOGE("chdir %s failed", dir);
-      return;
-    }
-  } else {
-    if (access(dir, F_OK))
-      if (mkdir(dir, 0777))
-        RKADK_LOGE("mkdir %s failed", dir);
-
-    return;
+    // Restore the path and continue processing the next level
+    *p = temp;
+    if (*p) p++; // Skip '/'
   }
 
-  RKADK_PARAM_Mkdirs(p + 1);
+  free(path);
+  return 0;
 }
 
 static RKADK_S32 RKADK_PARAM_LoadDefault() {

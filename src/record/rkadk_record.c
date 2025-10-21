@@ -1348,8 +1348,10 @@ static RKADK_S32 RKADK_RECORD_SetMuxerAttr(RKADK_U32 u32CamId, bool *pbUseVpss,
   pstMuxerAttr->stPreRecordAttr.u32PreRecCacheTime = GetPreRecordCacheTime(pstRecCfg, pstSensorCfg);
   pstMuxerAttr->pcbRequestFileNames = GetRecordFileName;
 
-  if (pstRecAttr)
+  if (pstRecAttr) {
     pstMuxerAttr->pstThirdMuxerAttr = pstRecAttr->pstThirdMuxerAttr;
+    pstMuxerAttr->pThumbDir = pstRecAttr->pThumbDir;
+  }
 
   for (int i = 0; i < (int)pstMuxerAttr->u32StreamCnt; i++) {
     if (pstRecAttr) {

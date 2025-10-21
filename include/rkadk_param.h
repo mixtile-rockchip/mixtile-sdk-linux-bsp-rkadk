@@ -531,6 +531,8 @@ RKADK_VO_INTF_TYPE_E RKADK_PARAM_GetSpliceMode(char *spliceMode);
 int RKADK_PARAM_GetViAttr(RKADK_U32 u32CamId, RKADK_STREAM_TYPE_E enSubStreamType,
                           RKADK_PRAAM_VI_ATTR_S **pViChnAttr);
 
+int RKADK_PARAM_Mkdirs(const char *dir);
+
 #ifdef __cplusplus
 }
 #endif

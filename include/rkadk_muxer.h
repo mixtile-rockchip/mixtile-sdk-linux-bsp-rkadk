@@ -249,7 +249,6 @@ typedef enum {
   RKADK_MUXER_TYPE_THIRD_STREAM,
 } RKADK_MUXER_TYPE_E;
 
-
 /* Third party muxer attribute */
 typedef struct {
   RKADK_THIRD_MUXER_INIT_FN pfnMuxerInit;
@@ -276,6 +275,7 @@ typedef struct {
   RKADK_MOUMNT_SDCARD_FN pfnMountSdcard;
   bool bEnableAiisp;
   RKADK_THIRD_MUXER_ATTR_S *pstThirdMuxerAttr; /* third party muxer attr */
+  char *pThumbDir;                            /* save thumb file path, only for ts/flv */
 } RKADK_MUXER_ATTR_S;
 
 typedef enum {
@@ -309,6 +309,7 @@ typedef struct {
   RKADK_PIP_ATTR_S stPipAttr[RECORD_FILE_NUM_MAX];
   bool bEnableAiisp;
   RKADK_THIRD_MUXER_ATTR_S stThirdMuxerAttr; /* third party muxer attr */
+  char cThumbDir[RKADK_MAX_FILE_PATH_LEN];
 } RKADK_MUXER_HANDLE_S;
 
 /**

@@ -48,6 +48,7 @@ typedef struct {
   RKADK_PIP_ATTR_S stPipAttr[RECORD_FILE_NUM_MAX];
   RKADK_U32 u32GetThumbTime[RECORD_FILE_NUM_MAX];       /* get thumbnail delay time(ms) when enbale file cache, default: 3000(ms) */
   RKADK_THIRD_MUXER_ATTR_S *pstThirdMuxerAttr;          /* third party muxer attr */
+  char *pThumbDir;                                     /* save thumb file path, only for ts/flv */
 } RKADK_RECORD_ATTR_S;
 
 /****************************************************************************/
