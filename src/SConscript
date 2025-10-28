@@ -104,8 +104,10 @@ if GetDepend('RT_RKADK_ENABLE_STORAGE'):
     src += ['storage/rkadk_storage.c']
 
 if GetDepend('RT_RKADK_ENABLE_DISPLAY'):
-    src += ['ui/rkadk_ui.c']
     src += ['display/rkadk_disp.c']
+
+if GetDepend('RT_RKADK_ENABLE_UI'):
+    src += ['ui/rkadk_ui.c']
 
 if GetDepend('RT_RKADK_ENABLE_PLAYER'):
     src += ['common/rkadk_signal.c']

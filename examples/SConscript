@@ -10,6 +10,9 @@ if GetDepend('RT_RKADK_BUILD_EXAMPLES'):
     if GetDepend('RT_RKADK_ENABLE_PLAYER'):
         src += ['rkadk_player_test.c']
 
+    if GetDepend('RT_RKADK_ENABLE_UI') and GetDepend('RT_RKADK_ENABLE_DISPLAY'):
+        src += ['rkadk_ui_test.c']
+
 CPPPATH = [cwd]
 CPPPATH += ["../../../rockit/sdk/include"]
 CPPPATH += ["../../../common_algorithm/misc/include"]
