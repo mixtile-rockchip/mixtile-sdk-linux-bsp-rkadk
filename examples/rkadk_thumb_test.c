@@ -35,7 +35,14 @@ extern int optind;
 extern char *optarg;
 
 static bool is_quit = false;
-static RKADK_CHAR optstr[] = "i:t:T:f:W:H:sh";
+static RKADK_CHAR optstr[] = "i:t:T:f:W:H:D:sh";
+
+typedef enum {
+  RKADK_THUMB_TEST_TYPE_MP4 = 0,
+  RKADK_THUMB_TEST_TYPE_TS,
+  RKADK_THUMB_TEST_TYPE_FLV,
+  RKADK_THUMB_TEST_TYPE_JPG,
+} RKADK_THUMB_TEST_FILE_TYPE_E;
 
 static void print_usage(const RKADK_CHAR *name) {
   printf("usage example:\n");
@@ -43,10 +50,11 @@ static void print_usage(const RKADK_CHAR *name) {
   printf("\t-i: test file\n");
   printf("\t-T: thumbnail type, default JPG, options: NV12, JPG, RGB565, RGBA8888, BGRA8888\n");
   printf("\t-t: JPG thumbnail type, default MFP1, options: DCF, MFP1, MFP2\n");
-  printf("\t-f: file type, default mp4, options: mp4, jpg\n");
+  printf("\t-f: file type, default mp4, options: mp4, jpg, ts, flv\n");
   printf("\t-W: thumbnail width, default obtained from ini\n");
   printf("\t-H: thumbnail height, default obtained from ini\n");
   printf("\t-s: Whether the vdec channels is created and destroyed separately\n");
+  printf("\t-D: thumb save directory, use to repair thumbnail, Default: NULL\n");
 }
 
 static void sigterm_handler(int sig) {
@@ -61,9 +69,10 @@ int main(int argc, char *argv[]) {
   RKADK_CHAR *pInuptPath = "/userdata/RecordTest_0.mp4";
   char filePath[RKADK_MAX_FILE_PATH_LEN];
   RKADK_JPG_THUMB_TYPE_E eJpgThumbType = RKADK_JPG_THUMB_TYPE_MFP1;
-  bool bIsMp4 = true;
+  RKADK_THUMB_TEST_FILE_TYPE_E enFileType = RKADK_THUMB_TEST_TYPE_MP4;
   const char *postfix = "jpg";
   RKADK_THUMB_CHN_ATTR_S stThumbChnAttr;
+  const char *thumbDir = NULL;
 
 #ifdef THUMB_ONLY_TEST_JPG
   int buf_size = 1024 * 1024;
@@ -86,7 +95,11 @@ int main(int argc, char *argv[]) {
       break;
     case 'f':
       if (strstr(optarg, "jpg"))
-        bIsMp4 = false;
+        enFileType = RKADK_THUMB_TEST_TYPE_JPG;
+      if (strstr(optarg, "ts"))
+        enFileType = RKADK_THUMB_TEST_TYPE_TS;
+      if (strstr(optarg, "flv"))
+        enFileType = RKADK_THUMB_TEST_TYPE_FLV;
       break;
 #ifdef THUMB_ONLY_TEST_JPG
     case 'W':
@@ -127,6 +140,10 @@ int main(int argc, char *argv[]) {
     case 's':
       stThumbAttr.bChnExCreate = RKADK_TRUE;
       break;
+    case 'D':
+      thumbDir = optarg;
+      stThumbAttr.pThumbDir = thumbDir;
+      break;
     case 'h':
     default:
       print_usage(argv[0]);
@@ -142,6 +159,7 @@ int main(int argc, char *argv[]) {
   }
 
   RKADK_LOGP("#get thm file: %s", pInuptPath);
+  RKADK_LOGP("#pThumbDir: %s", stThumbAttr.pThumbDir);
 
   signal(SIGINT, sigterm_handler);
 
@@ -178,14 +196,14 @@ int main(int argc, char *argv[]) {
     buffer = (RKADK_U8 *)malloc(buf_size);
     RKADK_LOGD("malloc thumb buffer: %p", buffer);
 
-    if (bIsMp4) {
+    if (enFileType == RKADK_THUMB_TEST_TYPE_MP4) {
       if (RKADK_GetThmInMp4(u32CamId, pInuptPath, buffer, &size)) {
         RKADK_LOGE("RKADK_GetThmInMp4 failed");
         RKADK_LOGD("free thumb buffer: %p", buffer);
         free(buffer);
         return -1;
       }
-    } else {
+    } else if (enFileType == RKADK_THUMB_TEST_TYPE_JPG) {
       RKADK_LOGP("eJpgThumbType: %d", eJpgThumbType);
       if (RKADK_PHOTO_GetThmInJpg(u32CamId, pInuptPath, eJpgThumbType, buffer, &size)) {
         RKADK_LOGE("RKADK_PHOTO_GetThmInJpg failed");
@@ -217,15 +235,20 @@ int main(int argc, char *argv[]) {
     RKADK_LOGD("sfree thumb buffer: %p", buffer);
     free(buffer);
 #else
-    if (bIsMp4) {
-      if (RKADK_GetThmInMp4Ex(u32CamId, pInuptPath, &stThumbAttr)) {
+    if (enFileType == RKADK_THUMB_TEST_TYPE_MP4) {
+      if (RKADK_GetThmInMp4Ex(u32CamId, pInuptPath, &stThumbAttr)) { //can use RKADK_GetThmInFile
         RKADK_LOGE("RKADK_GetThmInMp4Ex failed");
         goto exit;
       }
-    } else {
+    } else if (enFileType == RKADK_THUMB_TEST_TYPE_JPG) {
       RKADK_LOGP("eJpgThumbType: %d", eJpgThumbType);
       if (RKADK_PHOTO_GetThmInJpgEx(u32CamId, pInuptPath, eJpgThumbType, &stThumbAttr)) {
         RKADK_LOGE("RKADK_PHOTO_GetThmInJpgEx failed");
+        goto exit;
+      }
+    } else {
+      if (RKADK_GetThmInFile(u32CamId, pInuptPath, &stThumbAttr)) {
+        RKADK_LOGE("RKADK_GetThmInFile failed");
         goto exit;
       }
     }
@@ -250,10 +273,10 @@ int main(int argc, char *argv[]) {
     }
 #endif
 
-    if (bIsMp4) {
-      RKADK_ThmBufFree(&stThumbAttr);
-    } else {
+    if (enFileType == RKADK_THUMB_TEST_TYPE_JPG) {
       RKADK_PHOTO_ThumbBufFree(&stThumbAttr);
+    } else {
+      RKADK_ThmBufFree(&stThumbAttr);
     }
 #endif
     count--;

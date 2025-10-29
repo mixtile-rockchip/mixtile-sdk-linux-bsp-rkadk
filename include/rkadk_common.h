@@ -56,7 +56,8 @@ typedef enum {
   RKADK_THUMB_TYPE_JPEG,
   RKADK_THUMB_TYPE_RGB565,
   RKADK_THUMB_TYPE_RGBA8888,
-  RKADK_THUMB_TYPE_BGRA8888
+  RKADK_THUMB_TYPE_BGRA8888,
+  RKADK_THUMB_TYPE_BUTT
 } RKADK_THUMB_TYPE_E;
 
 typedef struct {
@@ -84,6 +85,9 @@ typedef struct {
   RKADK_S32 s32VdecChn;
   RKADK_S32 s32VpssGrp;
   RKADK_S32 s32VpssChn;
+
+  // save thumb file path, If there are settings during record
+  char *pThumbDir;
 } RKADK_THUMB_ATTR_S;
 
 typedef RKADK_THUMB_ATTR_S RKADK_FRAME_ATTR_S;

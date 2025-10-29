@@ -58,8 +58,9 @@ RKADK_S32 GetThmChnCreate(RKADK_THUMB_CHN_ATTR_S *pstThmChnAttr);
 
 RKADK_S32 GetThmChnDestory(RKADK_THUMB_CHN_ATTR_S *pstThmChnAttr);
 
-RKADK_S32 BuildInThmToFile(FILE *fd, RKADK_S64 s64FileSize, RKADK_CHAR *pszFileName,
-                            RKADK_THUMB_ATTR_S *pstThumbAttr);
+RKADK_S32 BuildInThmToFile(FILE *fd, RKADK_THUMB_ATTR_S *pstThumbAttr);
+
+RKADK_S32 RKADK_THUMB_GetFilePath(char *videoPath, char *thumbDir, char *thumbPath, int thumbPathLen);
 
 #ifdef __cplusplus
 }
