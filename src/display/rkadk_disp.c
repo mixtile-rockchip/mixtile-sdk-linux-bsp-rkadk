@@ -1184,9 +1184,9 @@ static RKADK_S32 DispResumeVoChn(RKADK_PARAM_DISP_CFG_S *pstDispCfg, RKADK_DISP_
 #endif
 
 #if defined(RV1126B) || defined(RK3506)
-    ret = RK_MPI_VO_SetLayerFlush(u32VoLayer);
+    ret = RK_MPI_VO_SetLayerCleanMode(u32VoLayer, VO_LAYER_CLEAN_MODE_ONCE);
     if (ret) {
-      RKADK_LOGE("RK_MPI_VO_SetLayerFlush[%d] failed[%x]", u32VoLayer, ret);
+      RKADK_LOGE("RK_MPI_VO_SetLayerCleanMode[%d] failed[%x]", u32VoLayer, ret);
       return ret;
     }
 #endif
@@ -1201,9 +1201,9 @@ static RKADK_S32 DispResumeVoChn(RKADK_PARAM_DISP_CFG_S *pstDispCfg, RKADK_DISP_
 #endif
 
 #if defined(RV1126B) || defined(RK3506)
-  ret = RK_MPI_VO_SetLayerFlush(pstDispCfg->vo_layer);
+  ret = RK_MPI_VO_SetLayerCleanMode(pstDispCfg->vo_layer, VO_LAYER_CLEAN_MODE_ONCE);
   if (ret) {
-    RKADK_LOGE("RK_MPI_VO_SetLayerFlush[%d] failed[%x]", pstDispCfg->vo_layer, ret);
+    RKADK_LOGE("RK_MPI_VO_SetLayerCleanMode[%d] failed[%x]", pstDispCfg->vo_layer, ret);
     return ret;
   }
 #endif

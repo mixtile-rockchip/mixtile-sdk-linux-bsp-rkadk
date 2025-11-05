@@ -1534,6 +1534,9 @@ static void SendData(RKADK_VOID *ptr) {
           if (ret != 0)
             RKADK_LOGE("first video frame failed[%x]", ret);
         }
+#if defined(RV1126B) || defined(RK3506)
+        RK_MPI_VO_SetLayerCleanMode(pstPlayer->stVoCtx.u32VoLay, VO_LAYER_CLEAN_MODE_STOP);
+#endif
         RK_MPI_VDEC_ReleaseFrame(pstPlayer->stVdecCtx.chnIndex, &sFrame);
       }
 
