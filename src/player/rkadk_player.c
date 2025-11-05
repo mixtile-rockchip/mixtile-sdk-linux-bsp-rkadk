@@ -3184,10 +3184,12 @@ RKADK_S32 RKADK_PLAYER_Prepare(RKADK_MW_PTR pPlayer) {
         pstPlayer->stAoCtx.periodSize = 1024 * pstPlayer->stDemuxerParam.audioChannels * pstPlayer->stAoCtx.bitWidth / 8;
     }
 
-    ret = CreateDeviceAo(&pstPlayer->stAoCtx);
-    if (ret) {
-      RKADK_LOGE("Create AO failed");
-      goto __FAILED;
+    if (pstPlayer->enSeekStatus == RKADK_PLAYER_SEEK_NO) {
+      ret = CreateDeviceAo(&pstPlayer->stAoCtx);
+      if (ret) {
+        RKADK_LOGE("Create AO failed");
+        goto __FAILED;
+      }
     }
   }
 
@@ -3379,9 +3381,10 @@ RKADK_S32 RKADK_PLAYER_Stop(RKADK_MW_PTR pPlayer) {
         ret1 |= RKADK_FAILURE;
       }
     }
-
-    if (DestoryDeviceAo(&pstPlayer->stAoCtx))
-      ret1 |= RKADK_FAILURE;
+    if (enSeekStatus == RKADK_PLAYER_SEEK_NO) {
+        if (DestoryDeviceAo(&pstPlayer->stAoCtx))
+          ret1 |= RKADK_FAILURE;
+    }
   }
 
   if (ret1)
