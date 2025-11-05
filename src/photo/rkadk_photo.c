@@ -534,8 +534,13 @@ static void *RKADK_PHOTO_SliceProc(void *params) {
             if (!bGetThumb) {
               ret = RK_MPI_VENC_GetStream(ptsThumbCfg->photo_venc_chn, &stThumbFrame, 1000);
               if (ret == RK_SUCCESS) {
-                stData.u32DataLen = ThumbnailPhotoData(pu8JpgData, stStream.pstPack->u32Len, stThumbFrame, pu8Photo);
-                stData.pu8DataBuf = pu8Photo;
+                if (stThumbFrame.pstPack->u32Len + 1024 < 65535) { //exif max len: 0xFFFF
+                  stData.u32DataLen = ThumbnailPhotoData(pu8JpgData, stStream.pstPack->u32Len, stThumbFrame, pu8Photo);
+                  stData.pu8DataBuf = pu8Photo;
+                } else {
+                  stData.u32DataLen = stStream.pstPack->u32Len;
+                  stData.pu8DataBuf = pu8JpgData;
+                }
                 stData.u32CamId = pHandle->u32CamId;
                 stData.bStreamEnd = stStream.pstPack->bStreamEnd;
                 pHandle->pDataRecvFn(&stData);
@@ -691,8 +696,13 @@ static void *RKADK_PHOTO_GetJpeg(void *params) {
 
       ret = RK_MPI_VENC_GetStream(ptsThumbCfg->photo_venc_chn, &stThumbFrame, 1000);
       if (ret == RK_SUCCESS) {
-        stData.u32DataLen = ThumbnailPhotoData(pu8JpgData, stFrame.pstPack->u32Len, stThumbFrame, pu8Photo);
-        stData.pu8DataBuf = pu8Photo;
+        if (stThumbFrame.pstPack->u32Len + 1024 < 65535) { //exif max len: 0xFFFF
+          stData.u32DataLen = ThumbnailPhotoData(pu8JpgData, stFrame.pstPack->u32Len, stThumbFrame, pu8Photo);
+          stData.pu8DataBuf = pu8Photo;
+        } else {
+          stData.u32DataLen = stFrame.pstPack->u32Len;
+          stData.pu8DataBuf = pu8JpgData;
+        }
         stData.u32CamId = pHandle->u32CamId;
         stData.bStreamEnd = true;
         pHandle->pDataRecvFn(&stData);
