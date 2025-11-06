@@ -112,6 +112,7 @@ typedef struct {
   int32_t realDuration;
   bool bSplitRecord;
   const char *cOutputFmt;
+  bool bBuildInThm;
   char cFileName[RKADK_MAX_FILE_PATH_LEN];
   RKADK_MUXER_EVENT_CALLBACK_FN pfnEventCallback;
   MUXER_THUMB_PARAM stThumbParam;
@@ -1038,14 +1039,16 @@ static bool RKADK_MUXER_GetThumbOther(MUXER_HANDLE_S *pstMuxerHandle) {
   stFrame.pstPack = &stPack;
   ret = RK_MPI_VENC_GetStream(pstMuxerHandle->s32ThumbVencChn, &stFrame, 1);
   if (ret == RK_SUCCESS) {
-    RKADK_CHAR *pData = (RKADK_CHAR *)RK_MPI_MB_Handle2VirAddr(stFrame.pstPack->pMbBlk);
+    RKADK_U8 *pData = (RKADK_U8 *)RK_MPI_MB_Handle2VirAddr(stFrame.pstPack->pMbBlk);
 
     RKADK_MUTEX_LOCK(pstThumbParam->mutex);
-    pstThumbParam->pData = pData;
-    pstThumbParam->u32Size = stFrame.pstPack->u32Len;
-    pstThumbParam->pMbBlk = stFrame.pstPack->pMbBlk;
-    pstThumbParam->pfnReleaseMbBlk = RKADK_MUXER_CellReleaseBuf;
-    RK_MPI_MB_AddUserCnt(stFrame.pstPack->pMbBlk);
+    if (pstMuxer->bBuildInThm) {
+      pstThumbParam->pData = pData;
+      pstThumbParam->u32Size = stFrame.pstPack->u32Len;
+      pstThumbParam->pMbBlk = stFrame.pstPack->pMbBlk;
+      pstThumbParam->pfnReleaseMbBlk = RKADK_MUXER_CellReleaseBuf;
+      RK_MPI_MB_AddUserCnt(stFrame.pstPack->pMbBlk);
+    }
 
     if (bSaveThumb) {
       ret = RKADK_THUMB_GetFilePath(pstMuxerHandle->cFileName, pstMuxer->cThumbDir,
@@ -1303,7 +1306,7 @@ static void RKADK_MUXER_Close(MUXER_HANDLE_S *pstMuxerHandle) {
   }
 
   if (!pstMuxer->enableFileCache) {
-    if (strcmp(pstMuxerHandle->cOutputFmt, "mp4")) {
+    if (pstMuxer->bBuildInThm && strcmp(pstMuxerHandle->cOutputFmt, "mp4")) {
       if (RKADK_MUXER_SaveThumb(&pstMuxerHandle->stThumbParam, pstMuxerHandle->cFileName))
         RKADK_LOGE("muxerId[%d] cFileName[%s] save thumb failed", pstMuxerHandle->muxerId, pstMuxerHandle->cFileName);
     }
@@ -1962,6 +1965,7 @@ RKADK_S32 RKADK_MUXER_Enable(RKADK_MUXER_ATTR_S *pstMuxerAttr,
       pstFileCachehandle->ptr = (RKADK_MW_PTR)pstMuxer;
       pstFileCachehandle->pfnEventCallback = pstMuxerAttr->pfnEventCallback;
       pstFileCachehandle->cOutputFmt = pMuxerHandle->cOutputFmt;
+      pstFileCachehandle->bBuildInThm = pstMuxer->bBuildInThm;
 
       ret = pthread_mutex_init(&pstFileCachehandle->stThumbParam.mutex, NULL);
       if (ret) {
@@ -2016,13 +2020,21 @@ RKADK_S32 RKADK_MUXER_Create(RKADK_MUXER_ATTR_S *pstMuxerAttr,
   pstMuxer->pfnPtsCallback = pstMuxerAttr->pfnPtsCallback;
   pstMuxer->pfnMountSdcard = pstMuxerAttr->pfnMountSdcard;
   pstMuxer->bEnableAiisp = pstMuxerAttr->bEnableAiisp;
+  pstMuxer->bBuildInThm = true; // default build-in thumbnail;
   memcpy(&pstMuxer->stAovAttr, &pstMuxerAttr->stAovAttr, sizeof(RKADK_AOV_ATTR_S));
 
-  if (pstMuxerAttr->pThumbDir) {
-    if (strlen(pstMuxerAttr->pThumbDir) >= RKADK_MAX_FILE_PATH_LEN)
-      RKADK_LOGE("thumb path len[%d] > RKADK_MAX_FILE_PATH_LEN[%d]", strlen(pstMuxerAttr->pThumbDir), RKADK_MAX_FILE_PATH_LEN);
-    else
-      memcpy(pstMuxer->cThumbDir, pstMuxerAttr->pThumbDir, strlen(pstMuxerAttr->pThumbDir));
+  if (pstMuxerAttr->pstThumbParam) {
+    if (pstMuxerAttr->pstThumbParam->pThumbDir) {
+      if (strlen(pstMuxerAttr->pstThumbParam->pThumbDir) >= RKADK_MAX_FILE_PATH_LEN) {
+        RKADK_LOGE("thumb path len[%d] > RKADK_MAX_FILE_PATH_LEN[%d]",
+                    strlen(pstMuxerAttr->pstThumbParam->pThumbDir), RKADK_MAX_FILE_PATH_LEN);
+      } else {
+        memcpy(pstMuxer->cThumbDir, pstMuxerAttr->pstThumbParam->pThumbDir, strlen(pstMuxerAttr->pstThumbParam->pThumbDir));
+      }
+    }
+
+    pstMuxer->bBuildInThm = pstMuxerAttr->pstThumbParam->bBuildInThm;
+    RKADK_LOGD("bBuildInThm: %d, cThumbDir: %s", pstMuxer->bBuildInThm, pstMuxer->cThumbDir);
   }
 
   if (pstMuxerAttr->pstThirdMuxerAttr)
@@ -2702,7 +2714,7 @@ static void RKADK_MUXER_NotifyCallback(int cmd, void *msg0, void *msg1) {
       RKADK_LOGE("file[%s] not find pstFileCachehandle", filename);
       return;
     } else {
-      if (strcmp(pstFileCachehandle->cOutputFmt, "mp4")) {
+      if (pstFileCachehandle->bBuildInThm && strcmp(pstFileCachehandle->cOutputFmt, "mp4")) {
         if (RKADK_MUXER_SaveThumb(&pstFileCachehandle->stThumbParam, pstFileCachehandle->cFileName))
           RKADK_LOGE("cFileName[%s] save thumb failed", pstFileCachehandle->cFileName);
       }

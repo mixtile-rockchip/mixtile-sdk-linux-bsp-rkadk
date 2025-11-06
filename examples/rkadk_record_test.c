@@ -38,8 +38,9 @@
 extern int optind;
 extern char *optarg;
 
-static RKADK_CHAR optstr[] = "a:I:p:m:c:t:D:kTPeh";
+static RKADK_CHAR optstr[] = "a:I:p:m:c:t:D:b:f:kTPeh";
 
+static const char *g_fileType = "mp4";
 static bool is_quit = false;
 #define IQ_FILE_PATH "/etc/iqfiles"
 
@@ -58,6 +59,8 @@ static void print_usage(const RKADK_CHAR *name) {
   printf("\t-t: get thumbnail delay time(ms) when enbale file cache, Default:3000(ms)\n");
   printf("\t-T: enable third-party muxer, Default: disable\n");
   printf("\t-D: thumb save directory, Default: NULL(don't save)\n");
+  printf("\t-b: whether is built-in thumbnail to the file, Default: 1, options: 0(not build-in), 1(build-in thumbnail)\n");
+  printf("\t-f: file type, Default: mp4, options: mp4, ts, flv\n");
 #ifdef ENABLE_EIS
   printf("\t-e: enable eis, Default: disable\n");
 #endif
@@ -74,7 +77,7 @@ GetRecordFileName(RKADK_MW_PTR pRecorder, RKADK_U32 u32FileCnt,
     u32FileIdx = 0;
 
   for (RKADK_U32 i = 0; i < u32FileCnt; i++) {
-    sprintf(paszFilename[i], "/tmp/RecordTest_%u.mp4", u32FileIdx);
+    sprintf(paszFilename[i], "/data/RecordTest_%u.%s", u32FileIdx, g_fileType);
     u32FileIdx++;
   }
 
@@ -254,7 +257,7 @@ int main(int argc, char *argv[]) {
   bool bEnableAudio = true;
   RKADK_U32 u32GetThumbTime = 0;
   bool bMute = true;
-  const char *thumbDir = NULL;
+  RKADK_THUMB_PARAM_S stThumbParam;
 
   // third-party muxer
   bool bEnableThirdMuxer = false;
@@ -280,6 +283,8 @@ int main(int argc, char *argv[]) {
 #endif
 
   memset(&stRecAttr, 0, sizeof(RKADK_RECORD_ATTR_S));
+  memset(&stThumbParam, 0, sizeof(RKADK_THUMB_PARAM_S));
+  stThumbParam.bBuildInThm = true;
 
   while ((c = getopt(argc, argv, optstr)) != -1) {
     switch (c) {
@@ -329,8 +334,16 @@ int main(int argc, char *argv[]) {
       bEnableThirdMuxer = true;
       break;
     case 'D':
-      thumbDir = optarg;
-      RKADK_LOGP("thumbDir: %s", thumbDir);
+      stThumbParam.pThumbDir = optarg;
+      RKADK_LOGP("stThumbParam.pThumbDir: %s", stThumbParam.pThumbDir);
+      break;
+    case 'b':
+      stThumbParam.bBuildInThm = (bool)atoi(optarg);
+      RKADK_LOGP("stThumbParam.bBuildInThm: %d", stThumbParam.bBuildInThm);
+      break;
+    case 'f':
+      g_fileType = (const char *)optarg;
+      RKADK_LOGP("g_fileType: %s", g_fileType);
       break;
     case 'h':
     default:
@@ -440,7 +453,7 @@ record:
   stRecAttr.pfnPtsCallback = RecordPtsCallback;
   stRecAttr.u32GetThumbTime[0] = u32GetThumbTime;
   stRecAttr.u32GetThumbTime[1] = u32GetThumbTime;
-  stRecAttr.pThumbDir = thumbDir;
+  stRecAttr.pstThumbParam = &stThumbParam;
 
   if (bEnablePip) {
     //set main record pip attr

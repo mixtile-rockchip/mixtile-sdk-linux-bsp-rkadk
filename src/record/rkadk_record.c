@@ -1350,7 +1350,7 @@ static RKADK_S32 RKADK_RECORD_SetMuxerAttr(RKADK_U32 u32CamId, bool *pbUseVpss,
 
   if (pstRecAttr) {
     pstMuxerAttr->pstThirdMuxerAttr = pstRecAttr->pstThirdMuxerAttr;
-    pstMuxerAttr->pThumbDir = pstRecAttr->pThumbDir;
+    pstMuxerAttr->pstThumbParam = pstRecAttr->pstThumbParam;
   }
 
   for (int i = 0; i < (int)pstMuxerAttr->u32StreamCnt; i++) {

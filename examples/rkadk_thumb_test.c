@@ -35,7 +35,7 @@ extern int optind;
 extern char *optarg;
 
 static bool is_quit = false;
-static RKADK_CHAR optstr[] = "i:t:T:f:W:H:D:sh";
+static RKADK_CHAR optstr[] = "i:t:T:f:W:H:D:b:sh";
 
 typedef enum {
   RKADK_THUMB_TEST_TYPE_MP4 = 0,
@@ -55,6 +55,7 @@ static void print_usage(const RKADK_CHAR *name) {
   printf("\t-H: thumbnail height, default obtained from ini\n");
   printf("\t-s: Whether the vdec channels is created and destroyed separately\n");
   printf("\t-D: thumb save directory, use to repair thumbnail, Default: NULL\n");
+  printf("\t-b: whether is built-in thumbnail to the file, Default: 1, options: 0(not build-in), 1(build-in thumbnail)\n");
 }
 
 static void sigterm_handler(int sig) {
@@ -72,7 +73,7 @@ int main(int argc, char *argv[]) {
   RKADK_THUMB_TEST_FILE_TYPE_E enFileType = RKADK_THUMB_TEST_TYPE_MP4;
   const char *postfix = "jpg";
   RKADK_THUMB_CHN_ATTR_S stThumbChnAttr;
-  const char *thumbDir = NULL;
+  RKADK_THUMB_PARAM_S stThumbParam;
 
 #ifdef THUMB_ONLY_TEST_JPG
   int buf_size = 1024 * 1024;
@@ -86,6 +87,10 @@ int main(int argc, char *argv[]) {
   stThumbAttr.s32VpssGrp = -1;
   stThumbAttr.s32VpssChn = -1;
   stThumbAttr.bChnExCreate = RKADK_FALSE;
+  stThumbAttr.pstThumbParam = &stThumbParam;
+
+  memset(&stThumbParam, 0, sizeof(RKADK_THUMB_PARAM_S));
+  stThumbParam.bBuildInThm = true;
 #endif
 
   while ((c = getopt(argc, argv, optstr)) != -1) {
@@ -141,8 +146,12 @@ int main(int argc, char *argv[]) {
       stThumbAttr.bChnExCreate = RKADK_TRUE;
       break;
     case 'D':
-      thumbDir = optarg;
-      stThumbAttr.pThumbDir = thumbDir;
+      stThumbParam.pThumbDir = optarg;
+      RKADK_LOGP("# stThumbParam.pThumbDir: %s", stThumbParam.pThumbDir);
+      break;
+    case 'b':
+      stThumbParam.bBuildInThm = (bool)atoi(optarg);
+      RKADK_LOGP("# stThumbParam.bBuildInThm: %d", stThumbParam.bBuildInThm);
       break;
     case 'h':
     default:
@@ -158,8 +167,7 @@ int main(int argc, char *argv[]) {
     return -1;
   }
 
-  RKADK_LOGP("#get thm file: %s", pInuptPath);
-  RKADK_LOGP("#pThumbDir: %s", stThumbAttr.pThumbDir);
+  RKADK_LOGP("# get thm file: %s", pInuptPath);
 
   signal(SIGINT, sigterm_handler);
 

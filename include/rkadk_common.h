@@ -68,6 +68,11 @@ typedef struct {
 } RKADK_RECT_S;
 
 typedef struct {
+  const char *pThumbDir;    /* save thumb file path */
+  bool bBuildInThm;         /* whether is built-in thumbnail to the file */
+} RKADK_THUMB_PARAM_S;
+
+typedef struct {
   RKADK_THUMB_TYPE_E enType;
   // 4 alignment
   RKADK_U32 u32Width;
@@ -86,8 +91,7 @@ typedef struct {
   RKADK_S32 s32VpssGrp;
   RKADK_S32 s32VpssChn;
 
-  // save thumb file path, If there are settings during record
-  char *pThumbDir;
+  RKADK_THUMB_PARAM_S *pstThumbParam;       /* only for ts/flv */
 } RKADK_THUMB_ATTR_S;
 
 typedef RKADK_THUMB_ATTR_S RKADK_FRAME_ATTR_S;
