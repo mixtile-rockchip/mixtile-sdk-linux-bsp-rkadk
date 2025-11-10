@@ -2174,7 +2174,7 @@ static RKADK_S32 RKADK_PARAM_SetPhotoViAttr(RKADK_S32 s32CamId) {
   }
 #endif
 
-  if (pstPhotoCfg->enable_vpss) {
+  if (pstPhotoCfg->enable_vpss || pstPhotoCfg->jpeg_slice) {
     pstPhotoCfg->vi_attr.stChnAttr.stIspOpt.stMaxSize.u32Width = pstViCfg->width;
     pstPhotoCfg->vi_attr.stChnAttr.stIspOpt.stMaxSize.u32Height = pstViCfg->height;
   } else {
