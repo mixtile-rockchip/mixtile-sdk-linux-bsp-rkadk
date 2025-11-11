@@ -2518,8 +2518,7 @@ int RKADK_MEDIA_GetPixelFormat(PIXEL_FORMAT_E enPixelFormat,
     break;
   default:
     memcpy(cPixFmt, "NV12", strlen("NV12"));
-    RKADK_LOGE("default pixel format: %s", cPixFmt);
-    ret = -1;
+    RKADK_LOGE("enPixelFormat[%d], default pixel format: %s", enPixelFormat, cPixFmt);
     break;
   }
 
