@@ -998,6 +998,7 @@ static void RKADK_PARAM_DefStreamCfg(RKADK_U32 u32CamId, char *path,
   pstStreamCfg->attribute.bitrate = 10 * 1024;
   pstStreamCfg->attribute.profile = VIDEO_PROFILE;
   pstStreamCfg->attribute.codec_type = RKADK_CODEC_TYPE_H264;
+  pstStreamCfg->enable_audio = true;
   memcpy(pstStreamCfg->attribute.rc_mode, "VBR", strlen("VBR"));
 
   RKADK_PARAM_SaveStreamCfg(path, u32CamId, enStrmType);
@@ -1263,6 +1264,8 @@ static void RKADK_PARAM_Dump() {
            pstCfg->stMediaCfg[i].stLiveCfg.attribute.codec_type);
     printf("\t\tsensor[%d] stLiveCfg rc_mode: %s\n", i,
            pstCfg->stMediaCfg[i].stLiveCfg.attribute.rc_mode);
+    printf("\t\tsensor[%d] stLiveCfg enable_audio: %d\n", i,
+           pstCfg->stMediaCfg[i].stLiveCfg.enable_audio);
 
     printf("\tDisplay Config\n");
     printf("\t\tsensor[%d] stDispCfg x: %d\n", i,
@@ -1440,6 +1443,7 @@ static RKADK_S32 RKADK_PARAM_LoadParam(char *path,
   RKADK_MAP_TABLE_CFG_S *pstMapTableCfg = NULL;
   RKADK_PARAM_MAP_TYPE_E enMapType = RKADK_PARAM_MAP_BUTT;
   RKADK_PARAM_CFG_S *pstCfg = &g_stPARAMCtx.stCfg;
+  char entry[RKADK_BUFFER_LEN] = {'\0'};
 
   if (!RKADK_PARAM_CheckVersion(path))
     return -1;
@@ -1583,6 +1587,10 @@ static RKADK_S32 RKADK_PARAM_LoadParam(char *path,
       RKADK_LOGW("sensor[%d] live config param not exist, use default", i);
       return ret;
     }
+
+    // load live enable_audio
+    snprintf(entry, RKADK_BUFFER_LEN, "live:enable_audio");
+    pstCfg->stMediaCfg[i].stLiveCfg.enable_audio = RKADK_IniGetBool(i, entry, 1);
 
     RKADK_PARAM_CheckStreamCfg(sensorPath[i], i, RKADK_STREAM_TYPE_LIVE);
 

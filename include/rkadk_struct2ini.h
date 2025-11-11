@@ -47,11 +47,14 @@ typedef struct {
 
 int RKADK_IniInit();
 void RKADK_IniDeinit();
+
 RKADK_S32 RKADK_Ini2Struct(int camId, char *iniFile, void *structAddr,
                            RKADK_SI_CONFIG_MAP_S *mapTable, int mapTableSize);
 RKADK_S32 RKADK_Struct2Ini(int camId, char *iniFile, void *structAddr,
                            RKADK_SI_CONFIG_MAP_S *mapTable, int mapTableSize);
+
 int RKADK_IniGetInt(int camId, const char *entry, int default_val);
+bool RKADK_IniGetBool(int camId, const char *entry, int default_val);
 int RKADK_IniGetDouble(int camId, const char *entry, double default_val);
 const char *RKADK_IniGetString(int camId, const char *entry, const char *default_val);
 

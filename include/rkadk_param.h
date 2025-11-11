@@ -314,6 +314,7 @@ typedef struct tagRKADK_PARAM_REC_CFG_S {
 } RKADK_PARAM_REC_CFG_S;
 
 typedef struct tagRKADK_PARAM_STREAM_CFG_S {
+  bool enable_audio;
   RKADK_PARAM_VENC_ATTR_S attribute;
   RKADK_PRAAM_VI_ATTR_S vi_attr;
 } RKADK_PARAM_STREAM_CFG_S;

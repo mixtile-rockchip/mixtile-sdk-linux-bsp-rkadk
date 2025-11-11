@@ -579,6 +579,17 @@ static int RKADK_RTMP_VencGetData(RKADK_U32 u32CamId,
   return 0;
 }
 
+static bool RKADK_RTMP_IsEnableAudio(RKADK_PARAM_AUDIO_CFG_S *pstAudioParam, RKADK_PARAM_STREAM_CFG_S *pstLiveCfg) {
+  if (!pstLiveCfg->enable_audio)
+    return false;
+
+  /* mp3 not compatible with flv */
+  if (pstAudioParam->codec_type == RKADK_CODEC_TYPE_ACC)
+    return true;
+  else
+    return false;
+}
+
 RKADK_S32 RKADK_RTMP_Init(RKADK_U32 u32CamId, const char *path,
                           RKADK_MW_PTR *ppHandle) {
   int ret = 0;
@@ -622,8 +633,7 @@ RKADK_S32 RKADK_RTMP_Init(RKADK_U32 u32CamId, const char *path,
     return -1;
   }
 
-  /* mp3 not compatible with flv */
-  bEnableAudio = pstAudioParam->codec_type == RKADK_CODEC_TYPE_ACC ? true : false;
+  bEnableAudio = RKADK_RTMP_IsEnableAudio(pstAudioParam, pstLiveCfg);
 
   pHandle = (RKADK_RTMP_HANDLE_S *)malloc(sizeof(RKADK_RTMP_HANDLE_S));
   if (!pHandle) {
@@ -757,7 +767,7 @@ failed:
 
 RKADK_S32 RKADK_RTMP_DeInit(RKADK_MW_PTR pHandle) {
   int ret = 0;
-  bool bDisableAudio, bUseVpss = false;
+  bool bEnableAudio, bUseVpss = false;
   MPP_CHN_S stAiChn, stAencChn;
   MPP_CHN_S stViChn, stVencChn, stSrcVpssChn, stDstVpssChn;
 
@@ -779,7 +789,7 @@ RKADK_S32 RKADK_RTMP_DeInit(RKADK_MW_PTR pHandle) {
     return ret;
   }
 
-  bDisableAudio = pstAudioParam->codec_type == RKADK_CODEC_TYPE_ACC ? true : false;
+  bEnableAudio = RKADK_RTMP_IsEnableAudio(pstAudioParam, pstLiveCfg);
 
   RKADK_RTMP_SetVideoChn(pstLiveCfg, pstHandle->u32CamId, &stViChn, &stVencChn,
                          &stSrcVpssChn, &stDstVpssChn);
@@ -788,7 +798,7 @@ RKADK_S32 RKADK_RTMP_DeInit(RKADK_MW_PTR pHandle) {
   RKADK_MEDIA_StopGetVencBuffer(pstHandle->u32CamId, &stVencChn, false, RKADK_RTMP_VencOutCb, pstHandle);
 
    // Stop get aenc data
-  if (bDisableAudio) {
+  if (bEnableAudio) {
     RKADK_RTMP_AudioSetChn(pstHandle->u32CamId, &stAiChn, &stAencChn);
     RKADK_MEDIA_StopGetAencBuffer(&stAencChn, RKADK_RTMP_AencOutCb, pstHandle);
   }
@@ -821,7 +831,7 @@ RKADK_S32 RKADK_RTMP_DeInit(RKADK_MW_PTR pHandle) {
   }
 
   // UnBind AI and AENC
-  if (bDisableAudio) {
+  if (bEnableAudio) {
     ret = RKADK_MPI_SYS_UnBind(&stAiChn, &stAencChn);
     if (ret) {
       RKADK_LOGE("UnBind AI[%d] and AENC[%d] failed[%d]", stAiChn.s32ChnId,
@@ -842,7 +852,7 @@ RKADK_S32 RKADK_RTMP_DeInit(RKADK_MW_PTR pHandle) {
   }
 
   // Disable Audio
-  if (bDisableAudio) {
+  if (bEnableAudio) {
     RKADK_RTMP_AudioSetChn(pstHandle->u32CamId, &stAiChn, &stAencChn);
     ret = RKADK_RTMP_DisableAudio(stAiChn, stAencChn, pstAudioParam);
     if (ret) {

@@ -276,7 +276,7 @@ EXIT:
 }
 
 int RKADK_IniGetInt(int camId, const char *entry, int default_val) {
-	int ret;
+  int ret;
 
   RKADK_CHECK_CAMERAID(camId, RKADK_FAILURE);
   if (!gCtx.dict[camId]) {
@@ -284,15 +284,39 @@ int RKADK_IniGetInt(int camId, const char *entry, int default_val) {
     return -1;
   }
 
-	pthread_mutex_lock(&gCtx.mutex);
-	ret = iniparser_getint(gCtx.dict[camId], entry, default_val);
-	pthread_mutex_unlock(&gCtx.mutex);
+  pthread_mutex_lock(&gCtx.mutex);
+  ret = iniparser_getint(gCtx.dict[camId], entry, default_val);
+  pthread_mutex_unlock(&gCtx.mutex);
 
-	return ret;
+  return ret;
+}
+
+bool RKADK_IniGetBool(int camId, const char *entry, int default_val) {
+  int ret;
+
+  RKADK_CHECK_CAMERAID(camId, RKADK_FAILURE);
+  if (!gCtx.dict[camId]) {
+    RKADK_LOGE("camId[%d] entry[%s] dict is NULL", camId, entry);
+    return true;
+  }
+
+  if (default_val != 0 && default_val != 1) {
+    RKADK_LOGE("Bool invaild default val[%d]", default_val);
+    return true;
+  }
+
+  pthread_mutex_lock(&gCtx.mutex);
+  ret = iniparser_getboolean(gCtx.dict[camId], entry, default_val);
+  pthread_mutex_unlock(&gCtx.mutex);
+
+  if (ret)
+    return true;
+  else
+    return false;
 }
 
 int RKADK_IniGetDouble(int camId, const char *entry, double default_val) {
-	int ret;
+  int ret;
 
   RKADK_CHECK_CAMERAID(camId, RKADK_FAILURE);
   if (!gCtx.dict[camId]) {
@@ -300,15 +324,15 @@ int RKADK_IniGetDouble(int camId, const char *entry, double default_val) {
     return -1.0;
   }
 
-	pthread_mutex_lock(&gCtx.mutex);
-	ret = iniparser_getdouble(gCtx.dict[camId], entry, default_val);
-	pthread_mutex_unlock(&gCtx.mutex);
+  pthread_mutex_lock(&gCtx.mutex);
+  ret = iniparser_getdouble(gCtx.dict[camId], entry, default_val);
+  pthread_mutex_unlock(&gCtx.mutex);
 
-	return ret;
+  return ret;
 }
 
 const char *RKADK_IniGetString(int camId, const char *entry, const char *default_val) {
-	const char *ret;
+  const char *ret = NULL;
 
   RKADK_CHECK_CAMERAID(camId, NULL);
   if (!gCtx.dict[camId]) {
