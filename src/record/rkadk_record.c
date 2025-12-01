@@ -319,10 +319,9 @@ static int RKADK_RECORD_SetVideoAttr(int index, RKADK_U32 u32CamId,
                                      VENC_CHN_ATTR_S *pstVencAttr) {
   int ret;
   RKADK_U32 u32Gop;
-  RKADK_U32 u32DstFrameRateNum = 0;
+  RKADK_U32 u32SrcFrameRateNum = 0, u32DstFrameRateNum = 0;
   RKADK_PARAM_SENSOR_CFG_S *pstSensorCfg = NULL;
   RKADK_U32 bitrate;
-  RKADK_PARAM_FPS_S stFps;
 
   RKADK_CHECK_POINTER(pstVencAttr, RKADK_FAILURE);
 
@@ -334,6 +333,7 @@ static int RKADK_RECORD_SetVideoAttr(int index, RKADK_U32 u32CamId,
 
   memset(pstVencAttr, 0, sizeof(VENC_CHN_ATTR_S));
 
+  u32SrcFrameRateNum = pstSensorCfg->framerate;
   if(pstRecCfg->record_type == RKADK_REC_TYPE_LAPSE) {
     u32DstFrameRateNum = pstRecCfg->attribute[index].framerate / pstRecCfg->lapse_multiple;
     if (u32DstFrameRateNum < 1)
@@ -342,28 +342,21 @@ static int RKADK_RECORD_SetVideoAttr(int index, RKADK_U32 u32CamId,
       u32DstFrameRateNum = pstRecCfg->attribute[index].framerate;
   } else {
     u32DstFrameRateNum = pstRecCfg->attribute[index].framerate;
+
+#if defined(RV1126B) || defined(RV1103B)
+    if (pstRecCfg->attribute[index].enable_pskip)
+      u32SrcFrameRateNum = u32DstFrameRateNum;
+#endif
   }
+
   bitrate = pstRecCfg->attribute[index].bitrate;
   u32Gop = pstRecCfg->attribute[index].gop;
 
-  if (u32DstFrameRateNum > pstSensorCfg->framerate) {
-    RKADK_LOGW("CamId[%d] record[%d] fps[%d] > sensor fps[%d], use sensor fps",
-                u32CamId, index, u32DstFrameRateNum, pstSensorCfg->framerate);
-
-    if (index == 0)
-      stFps.enStreamType = RKADK_STREAM_TYPE_VIDEO_MAIN;
-    else
-      stFps.enStreamType = RKADK_STREAM_TYPE_VIDEO_SUB;
-    stFps.u32Framerate = pstSensorCfg->framerate;
-    RKADK_PARAM_SetCamParam(u32CamId, RKADK_PARAM_TYPE_FPS, &stFps);
-  }
-
-  pstVencAttr->stRcAttr.enRcMode =
-      RKADK_PARAM_GetRcMode(pstRecCfg->attribute[index].rc_mode,
+  pstVencAttr->stRcAttr.enRcMode = RKADK_PARAM_GetRcMode(pstRecCfg->attribute[index].rc_mode,
                             pstRecCfg->attribute[index].codec_type);
 
   ret = RKADK_MEDIA_SetRcAttr(&pstVencAttr->stRcAttr, u32Gop, bitrate,
-                              pstSensorCfg->framerate, u32DstFrameRateNum);
+                              u32SrcFrameRateNum, u32DstFrameRateNum);
   if (ret) {
     RKADK_LOGE("RKADK_MEDIA_SetRcAttr failed");
     return -1;
@@ -690,6 +683,29 @@ static int RKADK_RECORD_CreateVideoChn(RKADK_RECORD_ATTR_S *pstRecAttr, bool *pb
     RKADK_PARAM_SetVAdvancedParam(pstRecAttr->s32CamID, enStrmType, pstRecCfg->attribute[i]);
     if (pstRecCfg->record_type != RKADK_REC_TYPE_AOV_LAPSE)
       RK_MPI_VENC_SetSceneMode(pstRecCfg->attribute[i].venc_chn, RKADK_ENCODE_SENSE_CVR);
+
+#if defined(RV1126B) || defined(RV1103B)
+    if (pstRecCfg->record_type == RKADK_REC_TYPE_NORMAL && pstRecCfg->attribute[i].enable_pskip) {
+      if (pstSensorCfg->framerate < pstRecCfg->attribute[i].framerate) {
+        RKADK_U32 u32Num = 0, u32Interval = 0;
+
+        if (pstRecCfg->attribute[i].framerate % (pstRecCfg->attribute[i].framerate - pstSensorCfg->framerate) == 0) {
+          u32Num = 1;
+          u32Interval = pstRecCfg->attribute[i].framerate / (pstRecCfg->attribute[i].framerate - pstSensorCfg->framerate);
+        } else {
+          u32Num = pstRecCfg->attribute[i].framerate - pstSensorCfg->framerate;
+          u32Interval = pstRecCfg->attribute[i].framerate;
+        }
+        RKADK_LOGD("venc[%d] enable Pskip[%d, %d]", pstRecCfg->attribute[i].venc_chn, u32Num, u32Interval);
+
+        if (u32Num < u32Interval) {
+          ret = RK_MPI_VENC_RequestPskip(pstRecCfg->attribute[i].venc_chn, u32Num, u32Interval);
+          if (ret)
+            RKADK_LOGE("venc[%d] RK_MPI_VENC_RequestPskip failed[%x]", pstRecCfg->attribute[i].venc_chn, ret);
+        }
+      }
+    }
+#endif
 
     ThumbnailInit(pstRecAttr->s32CamID, enThumbModule, ptsThumbCfg);
 #ifndef THUMB_NORMAL
@@ -1483,7 +1499,6 @@ static bool RKADK_RECORD_ResetVideoAttr(RKADK_U32 u32CamId, RKADK_U32 index,
   RKADK_U32 u32Width;
   RKADK_U32 u32Height;
   RK_CODEC_ID_E enType;
-  RKADK_PARAM_FPS_S stFps;
 
   bitrate = pstRecCfg->attribute[index].bitrate;
   u32Gop = pstRecCfg->attribute[index].gop;
@@ -1497,19 +1512,6 @@ static bool RKADK_RECORD_ResetVideoAttr(RKADK_U32 u32CamId, RKADK_U32 index,
       u32DstFrameRateNum = 1;
     else if (u32DstFrameRateNum > pstRecCfg->attribute[index].framerate)
       u32DstFrameRateNum = pstRecCfg->attribute[index].framerate;
-  }
-
-  if (u32DstFrameRateNum > pstSensorCfg->framerate) {
-    RKADK_LOGW("CamId[%d] record[%d] fps[%d] > sensor fps[%d], use sensor fps",
-                u32CamId, index, u32DstFrameRateNum, pstSensorCfg->framerate);
-    u32DstFrameRateNum = pstSensorCfg->framerate;
-
-    if (index == 0)
-      stFps.enStreamType = RKADK_STREAM_TYPE_VIDEO_MAIN;
-    else
-      stFps.enStreamType = RKADK_STREAM_TYPE_VIDEO_SUB;
-    stFps.u32Framerate = pstSensorCfg->framerate;
-    RKADK_PARAM_SetCamParam(u32CamId, RKADK_PARAM_TYPE_FPS, &stFps);
   }
 
   enType = RKADK_MEDIA_GetRkCodecType(pstRecCfg->attribute[index].codec_type);

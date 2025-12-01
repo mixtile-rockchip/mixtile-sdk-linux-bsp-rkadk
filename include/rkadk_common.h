@@ -207,6 +207,7 @@ typedef struct tagRKADK_PARAM_VENC_ATTR_S {
   RKADK_U32 vpss_chn;
   bool post_aiisp;
   char rc_mode[RKADK_RC_MODE_LEN]; /* options: CBR/VBR/AVBR */
+  bool enable_pskip;
 } RKADK_PARAM_VENC_ATTR_S;
 
 typedef struct {

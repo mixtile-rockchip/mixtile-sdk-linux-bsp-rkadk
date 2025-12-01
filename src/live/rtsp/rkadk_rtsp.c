@@ -108,8 +108,7 @@ static int RKADK_RTSP_SetVencAttr(RKADK_U32 u32CamId,
                                   VENC_CHN_ATTR_S *pstVencAttr) {
   int ret;
   RKADK_PARAM_SENSOR_CFG_S *pstSensorCfg = NULL;
-  RKADK_U32 u32DstFrameRateNum;
-  RKADK_PARAM_FPS_S stFps;
+  RKADK_U32 u32SrcFrameRateNum = 0;
 
   RKADK_CHECK_POINTER(pstVencAttr, RKADK_FAILURE);
   memset(pstVencAttr, 0, sizeof(VENC_CHN_ATTR_S));
@@ -120,23 +119,18 @@ static int RKADK_RTSP_SetVencAttr(RKADK_U32 u32CamId,
     return -1;
   }
 
+  u32SrcFrameRateNum = pstSensorCfg->framerate;
+#if defined(RV1126B) || defined(RV1103B)
+  if (pstLiveCfg->attribute.enable_pskip)
+    u32SrcFrameRateNum = pstLiveCfg->attribute.framerate;
+#endif
+
   pstVencAttr->stRcAttr.enRcMode = RKADK_PARAM_GetRcMode(
       pstLiveCfg->attribute.rc_mode, pstLiveCfg->attribute.codec_type);
 
-  u32DstFrameRateNum = pstLiveCfg->attribute.framerate;
-  if (u32DstFrameRateNum > pstSensorCfg->framerate) {
-    RKADK_LOGW("CamId[%d] rtsp fps[%d] > sensor fps[%d], use sensor fps",
-                u32CamId, u32DstFrameRateNum, pstSensorCfg->framerate);
-    u32DstFrameRateNum = pstSensorCfg->framerate;
-
-    stFps.u32Framerate = pstSensorCfg->framerate;
-    stFps.enStreamType = RKADK_STREAM_TYPE_LIVE;
-    RKADK_PARAM_SetCamParam(u32CamId, RKADK_PARAM_TYPE_FPS, &stFps);
-  }
-
   ret = RKADK_MEDIA_SetRcAttr(&pstVencAttr->stRcAttr, pstLiveCfg->attribute.gop,
                               pstLiveCfg->attribute.bitrate,
-                              pstSensorCfg->framerate, u32DstFrameRateNum);
+                              u32SrcFrameRateNum, pstLiveCfg->attribute.framerate);
   if (ret) {
     RKADK_LOGE("RKADK_MEDIA_SetRcAttr failed");
     return -1;
@@ -686,6 +680,29 @@ RKADK_S32 RKADK_RTSP_Init(RKADK_U32 u32CamId, RKADK_U32 port, const char *path,
 
   RK_MPI_VENC_SetSceneMode(stVencChn.s32ChnId, RKADK_ENCODE_SENSE_CVR);
   RKADK_PARAM_SetVAdvancedParam(u32CamId, RKADK_STREAM_TYPE_LIVE, pstLiveCfg->attribute);
+
+#if defined(RV1126B) || defined(RV1103B)
+  if (pstLiveCfg->attribute.enable_pskip) {
+    if (pstSensorCfg->framerate < pstLiveCfg->attribute.framerate) {
+      RKADK_U32 u32Num = 0, u32Interval = 0;
+
+      if (pstLiveCfg->attribute.framerate % (pstLiveCfg->attribute.framerate - pstSensorCfg->framerate) == 0) {
+        u32Num = 1;
+        u32Interval = pstLiveCfg->attribute.framerate / (pstLiveCfg->attribute.framerate - pstSensorCfg->framerate);
+      } else {
+        u32Num = pstLiveCfg->attribute.framerate - pstSensorCfg->framerate;
+        u32Interval = pstLiveCfg->attribute.framerate;
+      }
+      RKADK_LOGD("venc[%d] enable Pskip[%d, %d]", pstLiveCfg->attribute.venc_chn, u32Num, u32Interval);
+
+      if (u32Num < u32Interval) {
+        ret = RK_MPI_VENC_RequestPskip(pstLiveCfg->attribute.venc_chn, u32Num, u32Interval);
+        if (ret)
+          RKADK_LOGE("venc[%d] RK_MPI_VENC_RequestPskip failed[%x]", pstLiveCfg->attribute.venc_chn, ret);
+      }
+    }
+  }
+#endif
 
   //if use isp, set mirror/flip using aiq
   if (!pstSensorCfg->used_isp) {

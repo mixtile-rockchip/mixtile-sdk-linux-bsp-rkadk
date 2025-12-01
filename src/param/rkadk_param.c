@@ -1165,6 +1165,8 @@ static void RKADK_PARAM_Dump() {
              pstCfg->stMediaCfg[i].stRecCfg.attribute[j].codec_type);
       printf("\t\tsensor[%d] stRecCfg[%d] rc_mode: %s\n", i, j,
              pstCfg->stMediaCfg[i].stRecCfg.attribute[j].rc_mode);
+      printf("\t\tsensor[%d] stRecCfg[%d] enable_pskip: %d\n", i, j,
+             pstCfg->stMediaCfg[i].stRecCfg.attribute[j].enable_pskip);
     }
 
     printf("\tPhoto Config\n");
@@ -1232,6 +1234,8 @@ static void RKADK_PARAM_Dump() {
            pstCfg->stMediaCfg[i].stStreamCfg.attribute.codec_type);
     printf("\t\tsensor[%d] stStreamCfg rc_mode: %s\n", i,
            pstCfg->stMediaCfg[i].stStreamCfg.attribute.rc_mode);
+    printf("\t\tsensor[%d] stStreamCfg enable_pskip: %d\n", i,
+           pstCfg->stMediaCfg[i].stStreamCfg.attribute.enable_pskip);
 
     printf("\tLive Config\n");
     printf("\t\tsensor[%d] stLiveCfg width: %d\n", i,
@@ -1264,6 +1268,8 @@ static void RKADK_PARAM_Dump() {
            pstCfg->stMediaCfg[i].stLiveCfg.attribute.codec_type);
     printf("\t\tsensor[%d] stLiveCfg rc_mode: %s\n", i,
            pstCfg->stMediaCfg[i].stLiveCfg.attribute.rc_mode);
+    printf("\t\tsensor[%d] stLiveCfg enable_pskip: %d\n", i,
+           pstCfg->stMediaCfg[i].stLiveCfg.attribute.enable_pskip);
     printf("\t\tsensor[%d] stLiveCfg enable_audio: %d\n", i,
            pstCfg->stMediaCfg[i].stLiveCfg.enable_audio);
 
@@ -1535,9 +1541,11 @@ static RKADK_S32 RKADK_PARAM_LoadParam(char *path,
       if (j == 0) {
         pstTimeMapTable = RKADK_PARAM_GetMapTable(i, RKADK_PARAM_REC_MAIN_TIME_MAP);
         pstMapTableCfg = RKADK_PARAM_GetMapTable(i, RKADK_PARAM_REC_MAIN_MAP);
+        snprintf(entry, RKADK_BUFFER_LEN, "record.0:enable_pskip");
       } else {
         pstTimeMapTable = RKADK_PARAM_GetMapTable(i, RKADK_PARAM_REC_SUB_TIME_MAP);
         pstMapTableCfg = RKADK_PARAM_GetMapTable(i, RKADK_PARAM_REC_SUB_MAP);
+        snprintf(entry, RKADK_BUFFER_LEN, "record.1:enable_pskip");
       }
 
       if (!pstMapTableCfg || !pstTimeMapTable)
@@ -1557,6 +1565,9 @@ static RKADK_S32 RKADK_PARAM_LoadParam(char *path,
                    i, j);
         return ret;
       }
+
+      // load record enable_pskip
+      pstCfg->stMediaCfg[i].stRecCfg.attribute[j].enable_pskip = RKADK_IniGetBool(i, entry, 0);
     }
     RKADK_PARAM_CheckRecCfg(sensorPath[i], i);
 
@@ -1573,6 +1584,10 @@ static RKADK_S32 RKADK_PARAM_LoadParam(char *path,
       return ret;
     }
 
+    // load preview enable_pskip
+    snprintf(entry, RKADK_BUFFER_LEN, "preview:enable_pskip");
+    pstCfg->stMediaCfg[i].stStreamCfg.attribute.enable_pskip = RKADK_IniGetBool(i, entry, 0);
+
     RKADK_PARAM_CheckStreamCfg(sensorPath[i], i, RKADK_STREAM_TYPE_PREVIEW);
 
     // load live config
@@ -1587,6 +1602,10 @@ static RKADK_S32 RKADK_PARAM_LoadParam(char *path,
       RKADK_LOGW("sensor[%d] live config param not exist, use default", i);
       return ret;
     }
+
+    // load live enable_pskip
+    snprintf(entry, RKADK_BUFFER_LEN, "live:enable_pskip");
+    pstCfg->stMediaCfg[i].stLiveCfg.attribute.enable_pskip = RKADK_IniGetBool(i, entry, 0);
 
     // load live enable_audio
     snprintf(entry, RKADK_BUFFER_LEN, "live:enable_audio");
