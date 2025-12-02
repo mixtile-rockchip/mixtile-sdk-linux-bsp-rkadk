@@ -3333,6 +3333,22 @@ RKADK_S32 RKADK_PLAYER_Stop(RKADK_MW_PTR pPlayer) {
     }
   }
 
+  if (pstPlayer->bVideoExist) {
+    ret = RK_MPI_VO_PauseChn(pstPlayer->stVoCtx.u32VoLay, pstPlayer->stVoCtx.u32VoChn);
+    if (ret != RKADK_SUCCESS) {
+      RKADK_LOGE("RK_MPI_VO_PauseChn failed[%x]", ret);
+      goto __FAILED;
+    }
+
+    RK_MPI_VO_ClearChnBuffer(pstPlayer->stVoCtx.u32VoLay, pstPlayer->stVoCtx.u32VoChn, RKADK_TRUE);
+
+    ret = RK_MPI_VO_ResumeChn(pstPlayer->stVoCtx.u32VoLay, pstPlayer->stVoCtx.u32VoChn);
+    if (ret != RKADK_SUCCESS) {
+      RKADK_LOGE("RK_MPI_VO_ResumeChn failed[%x]", ret);
+      goto __FAILED;
+    }
+  }
+
   if (pstPlayer->pDemuxerCfg)
     RKADK_DEMUXER_ReadPacketStop(pstPlayer->pDemuxerCfg);
   pstPlayer->bStopSendStream = true;
