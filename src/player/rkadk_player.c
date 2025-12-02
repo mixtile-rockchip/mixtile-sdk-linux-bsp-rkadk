@@ -1619,7 +1619,12 @@ __GETVDEC:
                   ret = RK_MPI_VDEC_GetFrame(pstPlayer->stVdecCtx.chnIndex, &sFrame, 0);
                   if (ret == 0) {
                     pstPlayer->frameCount++;
-                    pstPlayer->videoTimeStamp = sFrame.stVFrame.u64PTS;
+                    if (sFrame.stVFrame.u64PTS == 0)
+                      pstPlayer->videoTimeStamp += frameTime;
+                    else
+                      pstPlayer->videoTimeStamp = sFrame.stVFrame.u64PTS;
+                    // RKADK_LOGD("pstPlayer->positionTimeStamp %lld, pstPlayer->videoTimeStamp %lld, sFrame.stVFrame.u64PTS %lld, frameTime %d\n",
+                    //     pstPlayer->positionTimeStamp, pstPlayer->videoTimeStamp, sFrame.stVFrame.u64PTS, frameTime);
                     if (enableSendDataDebug) {
                       debugCount++;
                       clock_gettime(CLOCK_MONOTONIC, &t_end_1);
