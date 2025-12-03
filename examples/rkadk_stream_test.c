@@ -275,8 +275,8 @@ stream:
         pHandle = NULL;
 #ifdef RKAIQ
         SAMPLE_ISP_Stop(u32CamId);
-#endif
         goto stream;
+#endif
 #endif
       }
       RKADK_STREAM_VencStart(pHandle, -1);
@@ -292,8 +292,8 @@ stream:
         pHandle = NULL;
 #ifdef RKAIQ
         SAMPLE_ISP_Stop(u32CamId);
-#endif
         goto stream;
+#endif
 #endif
       }
       RKADK_STREAM_VencStart(pHandle, -1);

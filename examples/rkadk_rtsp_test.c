@@ -302,8 +302,8 @@ rtsp:
         pHandle = NULL;
 #ifdef RKAIQ
         SAMPLE_ISP_Stop(u32CamId);
-#endif
         goto rtsp;
+#endif
 #endif
       }
       RKADK_RTSP_Start(pHandle);
@@ -319,8 +319,8 @@ rtsp:
         pHandle = NULL;
 #ifdef RKAIQ
         SAMPLE_ISP_Stop(u32CamId);
-#endif
         goto rtsp;
+#endif
 #endif
       }
       RKADK_RTSP_Start(pHandle);
