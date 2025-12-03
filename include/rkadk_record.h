@@ -35,6 +35,17 @@ typedef RKADK_S32 (*RKADK_REC_REQUEST_FILE_NAMES_FN)(
     RKADK_MW_PTR pRecorder, RKADK_U32 u32FileCnt,
     RKADK_CHAR (*paszFilename)[RKADK_MAX_FILE_PATH_LEN]);
 
+/** record wbc attribute */
+typedef struct {
+  VO_WBC_SOURCE_TYPE_E enSourceType;  /* WBC source's type */
+  RKADK_U32 u32SourceId;              /* WBC source's ID */
+
+  RKADK_U32 u32Width;
+  RKADK_U32 u32Height;
+  RKADK_FORMAT_E Format;
+  RKADK_S32 s32FrameRate;
+} RKADK_RECORD_WBC_ATTR_S;
+
 /** record task's attribute */
 typedef struct {
   RKADK_S32 s32CamID;                                   /* camera id */
@@ -49,6 +60,7 @@ typedef struct {
   RKADK_U32 u32GetThumbTime[RECORD_FILE_NUM_MAX];       /* get thumbnail delay time(ms) when enbale file cache, default: 3000(ms) */
   RKADK_THIRD_MUXER_ATTR_S *pstThirdMuxerAttr;          /* third party muxer attr */
   RKADK_THUMB_PARAM_S *pstThumbParam;
+  RKADK_RECORD_WBC_ATTR_S *pstWbcAttr;
 } RKADK_RECORD_ATTR_S;
 
 /****************************************************************************/
@@ -87,6 +99,24 @@ RKADK_S32 RKADK_RECORD_Create(RKADK_RECORD_ATTR_S *pstRecAttr,
  * @return others failure
  */
 RKADK_S32 RKADK_RECORD_Destroy(RKADK_MW_PTR pRecorder);
+
+/**
+ * @brief create a new wbc recorder
+ * @param[in]pstRecAttr : the attribute of recorder
+ * @param[out]ppRecorder : pointer of recorder
+ * @return 0 success
+ * @return others failure
+ */
+RKADK_S32 RKADK_RECORD_CreateWbc(RKADK_RECORD_ATTR_S *pstRecAttr,
+                              RKADK_MW_PTR *ppRecorder);
+
+/**
+ * @brief destory a wbc recorder.
+ * @param[in]pRecorder : pointer of recorder
+ * @return 0 success
+ * @return others failure
+ */
+RKADK_S32 RKADK_RECORD_DestroyWbc(RKADK_MW_PTR pRecorder);
 
 /**
  * @brief start recorder

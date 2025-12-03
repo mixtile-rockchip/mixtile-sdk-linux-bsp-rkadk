@@ -242,6 +242,21 @@ endif()
 target_include_directories(rkadk_disp_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
 target_include_directories(rkadk_disp_test PRIVATE ${CMAKE_SOURCE_DIR}/examples/common)
 install(TARGETS rkadk_disp_test DESTINATION "bin")
+
+#--------------------------
+# rkadk_wbc_record_test
+#--------------------------
+add_executable(rkadk_wbc_record_test rkadk_wbc_record_test.c ${ISP_SRC})
+add_dependencies(rkadk_wbc_record_test rkadk)
+target_link_libraries(rkadk_wbc_record_test rkadk)
+
+if(USE_RKAIQ)
+        target_link_libraries(rkadk_wbc_record_test rkaiq)
+endif()
+
+target_include_directories(rkadk_wbc_record_test PRIVATE ${CMAKE_SOURCE_DIR}/include)
+target_include_directories(rkadk_wbc_record_test PRIVATE ${CMAKE_SOURCE_DIR}/examples/common)
+install(TARGETS rkadk_wbc_record_test DESTINATION "bin")
 endif()
 
 #--------------------------

@@ -998,6 +998,9 @@ static bool RKADK_MUXER_GetThumbOther(MUXER_HANDLE_S *pstMuxerHandle) {
   MUXER_THUMB_PARAM *pstThumbParam = NULL;
   RKADK_MUXER_HANDLE_S *pstMuxer = (RKADK_MUXER_HANDLE_S *)pstMuxerHandle->ptr;
 
+  if (pstMuxerHandle->s32ThumbVencChn < 0)
+    return false;
+
   if (pstMuxer->enableFileCache) {
 #ifdef FILE_CACHE
     pstThumbParam = &g_stFileCachehandle[pstMuxerHandle->muxerId].stThumbParam;
@@ -1116,6 +1119,9 @@ static bool RKADK_MUXER_GetThumbMp4(MUXER_HANDLE_S *pstMuxerHandle) {
   VENC_STREAM_S stFrame;
   bool bGetThumb = false;
   RKADK_MUXER_HANDLE_S *pstMuxer = (RKADK_MUXER_HANDLE_S *)pstMuxerHandle->ptr;
+
+  if (pstMuxerHandle->s32ThumbVencChn < 0)
+    return false;
 
   memset(&stFrame, 0, sizeof(stFrame));
   memset(&stPack, 0, sizeof(stPack));
@@ -2228,7 +2234,7 @@ RKADK_S32 RKADK_MUXER_Start(RKADK_MW_PTR pHandle) {
       continue;
     }
 
-    if (pstMuxer->enMuxerType != RKADK_MUXER_TYPE_THIRD_STREAM)
+    if ((pstMuxer->enMuxerType != RKADK_MUXER_TYPE_THIRD_STREAM) && (pstMuxerHandle->s32ThumbVencChn >= 0))
       RK_MPI_VENC_RequestIDR(pstMuxerHandle->s32VencChn, RK_FALSE);
 
     RKADK_MUXER_ForceRequestThumb(pstMuxerHandle);
@@ -2280,7 +2286,7 @@ RKADK_S32 RKADK_MUXER_Single_Start(RKADK_MW_PTR pHandle, int s32MuxerId, int s32
     return -1;
   }
 
-  if (pstMuxer->enMuxerType != RKADK_MUXER_TYPE_THIRD_STREAM)
+  if ((pstMuxer->enMuxerType != RKADK_MUXER_TYPE_THIRD_STREAM) && (pstMuxerHandle->s32ThumbVencChn >= 0))
     RK_MPI_VENC_RequestIDR(pstMuxerHandle->s32VencChn, RK_FALSE);
 
   RKADK_MUXER_ForceRequestThumb(pstMuxerHandle);
@@ -2346,7 +2352,7 @@ RKADK_S32 RKADK_MUXER_ManualSplit(RKADK_MW_PTR pHandle,
     if (!pstMuxerHandle->bEnableStream)
       return -1;
 
-    if (pstMuxer->enMuxerType != RKADK_MUXER_TYPE_THIRD_STREAM)
+    if ((pstMuxer->enMuxerType != RKADK_MUXER_TYPE_THIRD_STREAM) && (pstMuxerHandle->s32ThumbVencChn >= 0))
       RK_MPI_VENC_RequestIDR(pstMuxerHandle->s32VencChn, RK_FALSE);
 
     RKADK_MUXER_ForceRequestThumb(pstMuxerHandle);

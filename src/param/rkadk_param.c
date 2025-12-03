@@ -3596,6 +3596,113 @@ RKADK_PARAM_COMM_CFG_S *RKADK_PARAM_GetCommCfg() {
   return &g_stPARAMCtx.stCfg.stCommCfg;
 }
 
+RKADK_PARAM_WBC_REC_CFG_S *RKADK_PARAM_GetWbcRecCfg() {
+  RKADK_CHECK_INIT(g_stPARAMCtx.bInit, NULL);
+
+  // load wbc record config
+  if (!g_stPARAMCtx.stCfg.pstWbcRecCfg) {
+    RKADK_PARAM_WBC_REC_CFG_S *pstWbcRecCfg = NULL;
+    char entry[RKADK_BUFFER_LEN] = {'\0'};
+
+    pstWbcRecCfg = malloc(sizeof(RKADK_PARAM_WBC_REC_CFG_S));
+    if (!pstWbcRecCfg) {
+      RKADK_LOGE("malloc pstWbcRecCfg failed");
+      return NULL;
+    }
+
+    memset(pstWbcRecCfg, 0, sizeof(RKADK_PARAM_WBC_REC_CFG_S));
+
+    snprintf(entry, RKADK_BUFFER_LEN, "record.wbc:enable_audio");
+    pstWbcRecCfg->enable_audio = RKADK_IniGetBool(-1, entry, 1);
+
+    snprintf(entry, RKADK_BUFFER_LEN, "record.wbc:vo_wbc");
+    pstWbcRecCfg->vo_wbc = RKADK_IniGetInt(-1, entry, 0);
+
+    snprintf(entry, RKADK_BUFFER_LEN, "record.wbc:rotation");
+    pstWbcRecCfg->rotation = RKADK_IniGetInt(-1, entry, 0);
+
+    snprintf(entry, RKADK_BUFFER_LEN, "record.wbc:record_time");
+    pstWbcRecCfg->record_time = RKADK_IniGetInt(-1, entry, 60);
+
+    snprintf(entry, RKADK_BUFFER_LEN, "record.wbc:max_width");
+    pstWbcRecCfg->attribute.max_width = RKADK_IniGetInt(-1, entry, 1280);
+
+    snprintf(entry, RKADK_BUFFER_LEN, "record.wbc:max_height");
+    pstWbcRecCfg->attribute.max_height = RKADK_IniGetInt(-1, entry, 720);
+
+    snprintf(entry, RKADK_BUFFER_LEN, "record.wbc:width");
+    pstWbcRecCfg->attribute.width = RKADK_IniGetInt(-1, entry, 1280);
+
+    snprintf(entry, RKADK_BUFFER_LEN, "record.wbc:height");
+    pstWbcRecCfg->attribute.height = RKADK_IniGetInt(-1, entry, 720);
+
+    snprintf(entry, RKADK_BUFFER_LEN, "record.wbc:bufsize");
+    pstWbcRecCfg->attribute.bufsize = RKADK_IniGetInt(-1, entry, 1382400);  //1280x720x1.5
+
+    snprintf(entry, RKADK_BUFFER_LEN, "record.wbc:bitrate");
+    pstWbcRecCfg->attribute.bitrate = RKADK_IniGetInt(-1, entry, 2097152);  //2M
+
+    snprintf(entry, RKADK_BUFFER_LEN, "record.wbc:framerate");
+    pstWbcRecCfg->attribute.framerate = RKADK_IniGetInt(-1, entry, 30);
+
+    snprintf(entry, RKADK_BUFFER_LEN, "record.wbc:gop");
+    pstWbcRecCfg->attribute.gop = RKADK_IniGetInt(-1, entry, 30);
+
+    snprintf(entry, RKADK_BUFFER_LEN, "record.wbc:profile");
+    pstWbcRecCfg->attribute.profile = RKADK_IniGetInt(-1, entry, 100);
+
+    snprintf(entry, RKADK_BUFFER_LEN, "record.wbc:codec_type");
+    pstWbcRecCfg->attribute.codec_type = RKADK_IniGetInt(-1, entry, 0);
+
+    snprintf(entry, RKADK_BUFFER_LEN, "record.wbc:venc_chn");
+    pstWbcRecCfg->attribute.venc_chn = RKADK_IniGetInt(-1, entry, 0);
+
+    snprintf(entry, RKADK_BUFFER_LEN, "record.wbc:enable_vpss");
+    pstWbcRecCfg->attribute.enable_vpss = RKADK_IniGetBool(-1, entry, 0);
+
+    snprintf(entry, RKADK_BUFFER_LEN, "record.wbc:vpss_grp");
+    pstWbcRecCfg->attribute.vpss_grp = RKADK_IniGetInt(-1, entry, 0);
+
+    snprintf(entry, RKADK_BUFFER_LEN, "record.wbc:vpss_chn");
+    pstWbcRecCfg->attribute.vpss_chn = RKADK_IniGetInt(-1, entry, 0);
+
+    snprintf(entry, RKADK_BUFFER_LEN, "record.wbc:post_aiisp");
+    pstWbcRecCfg->attribute.post_aiisp = RKADK_IniGetBool(-1, entry, 0);
+
+    snprintf(entry, RKADK_BUFFER_LEN, "record.wbc:rc_mode");
+    const char *strings = RKADK_IniGetString(-1, entry, "VBR");
+    memcpy(pstWbcRecCfg->attribute.rc_mode, strings, strlen(strings));
+
+    if (get_log_level() == RKADK_LOG_LEVEL_DEBUG) {
+      printf("Wbc Record Config\n");
+      printf("\tpstWbcRecCfg enable_audio: %d\n", pstWbcRecCfg->enable_audio);
+      printf("\tpstWbcRecCfg vo_wbc: %d\n", pstWbcRecCfg->vo_wbc);
+      printf("\tpstWbcRecCfg record_time: %d\n", pstWbcRecCfg->record_time);
+      printf("\tpstWbcRecCfg rotation: %d\n", pstWbcRecCfg->rotation);
+      printf("\tpstWbcRecCfg width: %d\n", pstWbcRecCfg->attribute.max_width);
+      printf("\tpstWbcRecCfg height: %d\n", pstWbcRecCfg->attribute.max_height);
+      printf("\tpstWbcRecCfg width: %d\n", pstWbcRecCfg->attribute.width);
+      printf("\tpstWbcRecCfg height: %d\n", pstWbcRecCfg->attribute.height);
+      printf("\tpstWbcRecCfg bufsize: %d\n", pstWbcRecCfg->attribute.bufsize);
+      printf("\tpstWbcRecCfg bitrate: %d\n", pstWbcRecCfg->attribute.bitrate);
+      printf("\tpstWbcRecCfg framerate: %d\n", pstWbcRecCfg->attribute.framerate);
+      printf("\tpstWbcRecCfg gop: %d\n", pstWbcRecCfg->attribute.gop);
+      printf("\tpstWbcRecCfg profile: %d\n", pstWbcRecCfg->attribute.profile);
+      printf("\tpstWbcRecCfg venc_chn: %d\n", pstWbcRecCfg->attribute.venc_chn);
+      printf("\tpstWbcRecCfg vpss_grp: %d\n", pstWbcRecCfg->attribute.vpss_grp);
+      printf("\tpstWbcRecCfg vpss_chn: %d\n", pstWbcRecCfg->attribute.vpss_chn);
+      printf("\tpstWbcRecCfg post_aiisp: %d\n",  pstWbcRecCfg->attribute.post_aiisp);
+      printf("\tpstWbcRecCfg codec_type: %d\n", pstWbcRecCfg->attribute.codec_type);
+      printf("\tpstWbcRecCfg rc_mode: %s\n",  pstWbcRecCfg->attribute.rc_mode);
+      printf("\tpstWbcRecCfg enable_pskip: %d\n", pstWbcRecCfg->attribute.enable_pskip);
+    }
+
+    g_stPARAMCtx.stCfg.pstWbcRecCfg = pstWbcRecCfg;
+  }
+
+  return g_stPARAMCtx.stCfg.pstWbcRecCfg;
+}
+
 RKADK_PARAM_REC_CFG_S *RKADK_PARAM_GetRecCfg(RKADK_U32 u32CamId) {
   RKADK_CHECK_INIT(g_stPARAMCtx.bInit, NULL);
   RKADK_CHECK_CAMERAID(u32CamId, NULL);
@@ -5131,6 +5238,11 @@ end:
 }
 
 RKADK_S32 RKADK_PARAM_Deinit() {
+  if (g_stPARAMCtx.stCfg.pstWbcRecCfg) {
+    free(g_stPARAMCtx.stCfg.pstWbcRecCfg);
+    g_stPARAMCtx.stCfg.pstWbcRecCfg = NULL;
+  }
+
   RKADK_IniDeinit();
   g_stPARAMCtx.bInit = false;
   return 0;

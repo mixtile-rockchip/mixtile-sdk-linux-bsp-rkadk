@@ -45,9 +45,9 @@ RKADK_S32 ThumbnailPhotoData(RKADK_U8 *pJpegdata, RKADK_U32 JpegLen,
                              VENC_STREAM_S stThuFrame,
                              RKADK_U8 *pNewPhoto);
 
-RKADK_S32 ThumbnailChnBind(RKADK_U32 u32VencChn, RKADK_U32 u32VencChnTb);
+RKADK_S32 ThumbnailChnBind(RKADK_S32 s32VencChn, RKADK_S32 s32ThumbVencChn);
 
-RKADK_S32 ThumbnailRequest(RKADK_U32 u32VencChnTb);
+RKADK_S32 ThumbnailRequest(RKADK_S32 s32ThumbVencChn);
 
 PIXEL_FORMAT_E ThumbToRKPixFmt(RKADK_THUMB_TYPE_E enType);
 

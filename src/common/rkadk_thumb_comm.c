@@ -534,25 +534,31 @@ RKADK_S32 ThumbnailPhotoData(RKADK_U8 *pu8JpegData, RKADK_U32 u32JpegLen,
   return u32JpegLen + userdata_len;
 }
 
-RKADK_S32 ThumbnailChnBind(RKADK_U32 u32VencChn, RKADK_U32 u32VencChnTb) {
+RKADK_S32 ThumbnailChnBind(RKADK_S32 s32VencChn, RKADK_S32 s32ThumbVencChn) {
   int ret;
 
-  ret = RK_MPI_VENC_ThumbnailBind(u32VencChn, u32VencChnTb);
+  if (s32VencChn < 0 || s32ThumbVencChn < 0)
+    return -1;
+
+  ret = RK_MPI_VENC_ThumbnailBind(s32VencChn, s32ThumbVencChn);
   if (ret != RK_SUCCESS) {
-    RKADK_LOGE("thumbnail bind %d ch venc failed", u32VencChn);
+    RKADK_LOGE("thumbnail bind %d ch venc failed", s32VencChn);
     return ret;
   }
 
   return 0;
 }
 
-RKADK_S32 ThumbnailRequest(RKADK_U32 u32VencChnTb) {
+RKADK_S32 ThumbnailRequest(RKADK_S32 s32ThumbVencChn) {
   int ret;
   VENC_RECV_PIC_PARAM_S stRecvParam;
 
+  if (s32ThumbVencChn < 0)
+    return -1;
+
   memset(&stRecvParam, 0, sizeof(VENC_RECV_PIC_PARAM_S));
   stRecvParam.s32RecvPicNum = 1;
-  ret = RK_MPI_VENC_StartRecvFrame(u32VencChnTb, &stRecvParam);
+  ret = RK_MPI_VENC_StartRecvFrame(s32ThumbVencChn, &stRecvParam);
   if (ret) {
     RKADK_LOGE("Request thumbnail failed %x", ret);
     return -1;
