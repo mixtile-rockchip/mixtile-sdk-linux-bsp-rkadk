@@ -76,6 +76,13 @@ typedef struct {
 } RKADK_MEDIA_INFO_S;
 
 typedef struct {
+  VO_LAYER_MODE_E voLayerBindMode[VO_MAX_LAYER_NUM][VO_MAX_DEV_NUM];
+  RKADK_S32 s32VoLayerDevInitCnt[VO_MAX_LAYER_NUM][VO_MAX_DEV_NUM];
+  RKADK_BOOL bVoLayerInitCnt[VO_MAX_LAYER_NUM];
+  RKADK_BOOL bVoDevInitCnt[VO_MAX_DEV_NUM];
+} RKADK_VO_INFO_S;
+
+typedef struct {
   int dumpDebugInfo;
   pthread_mutex_t aiMutex;
   pthread_mutex_t aencMutex;
@@ -94,6 +101,7 @@ typedef struct {
   RKADK_BIND_INFO_S stViVencInfo[RKADK_VI_VENC_MAX_BIND_CNT];
   RKADK_BIND_INFO_S stViVpssInfo[RKADK_VI_VPSS_MAX_BIND_CNT];
   RKADK_BIND_INFO_S stVpssVencInfo[RKADK_VPSS_VENC_MAX_BIND_CNT];
+  RKADK_VO_INFO_S stVoInitInfo;
 } RKADK_MEDIA_CONTEXT_S;
 
 struct RKADK_FORMAT_MAP {
@@ -129,7 +137,6 @@ static int g_dumpBufinfo = 0;
 static int g_sysInit = 0;
 static RKADK_MEDIA_CONTEXT_S g_stMediaCtx;
 static int g_bVpssGrpInitCnt[VPSS_MAX_GRP_NUM] = {0};
-static int g_bVoLayerDevInitCnt[VO_MAX_LAYER_NUM][VO_MAX_DEV_NUM] = {0};
 
 void RKADK_MEDIA_DumpBufinfo(const char *fmt, const char *fname, const int row, ...) {
   char line[256];
@@ -157,7 +164,11 @@ static int RKADK_MEDIA_CtxInit() {
 
   memset((void *)&g_stMediaCtx, 0, sizeof(RKADK_MEDIA_CONTEXT_S));
   memset(g_bVpssGrpInitCnt, 0, VPSS_MAX_GRP_NUM * sizeof(int));
-  memset(g_bVoLayerDevInitCnt, 0, VO_MAX_LAYER_NUM * VO_MAX_DEV_NUM * sizeof(int));
+
+  for (int i = 0; i < VO_MAX_LAYER_NUM; i++) {
+    for (int j = 0; j < VO_MAX_DEV_NUM; j++)
+      g_stMediaCtx.stVoInitInfo.voLayerBindMode[i][j] = -1;
+  }
 
   g_stMediaCtx.dumpDebugInfo = getenv("rkadk_dump_debug_info") && atoi(getenv("rkadk_dump_debug_info"));
 
@@ -243,67 +254,73 @@ static RKADK_U32 RKADK_MPI_VO_CreateLayDev(RKADK_S32 s32VoLay, RKADK_S32 s32VoDe
   int ret = 0;
   VO_SPLICE_MODE_E enSpliceMode = VO_SPLICE_MODE_RGA;
 
-  if (!g_bVoLayerDevInitCnt[s32VoLay][s32VoDev]) {
+  if (!g_stMediaCtx.stVoInitInfo.s32VoLayerDevInitCnt[s32VoLay][s32VoDev]) {
     //If multiple layer overlay, set one to VO_LAYER_MODE_VIDEO and the other to VO_LAYER_MODE_GRAPHIC
     ret = RK_MPI_VO_BindLayer(s32VoLay, s32VoDev, enLayerBindMode);
+    g_stMediaCtx.stVoInitInfo.voLayerBindMode[s32VoLay][s32VoDev] = enLayerBindMode;
     if (ret) {
       RKADK_LOGE("RK_MPI_VO_BindLayer[%d, %d] failed[%x]", s32VoLay, s32VoDev, ret);
       return ret;
     }
 
-    ret = RK_MPI_VO_SetPubAttr(s32VoDev, pstVoPubAttr);
-    if (ret) {
-      RKADK_LOGE("RK_MPI_VO_SetPubAttr[%d] failed[%x]", s32VoDev, ret);
-      return ret;
+    if (g_stMediaCtx.stVoInitInfo.bVoDevInitCnt[s32VoDev] == RKADK_FALSE) {
+      ret = RK_MPI_VO_SetPubAttr(s32VoDev, pstVoPubAttr);
+      if (ret) {
+        RKADK_LOGE("RK_MPI_VO_SetPubAttr[%d] failed[%x]", s32VoDev, ret);
+        return ret;
+      }
+      ret = RK_MPI_VO_Enable(s32VoDev);
+      if (ret) {
+        RKADK_LOGE("RK_MPI_VO_Enable[%d] failed[%x]", s32VoDev, ret);
+        return ret;
+      }
+      g_stMediaCtx.stVoInitInfo.bVoDevInitCnt[s32VoDev] = RKADK_TRUE;
     }
 
-    ret = RK_MPI_VO_Enable(s32VoDev);
-    if (ret) {
-      RKADK_LOGE("RK_MPI_VO_Enable[%d] failed[%x]", s32VoDev, ret);
-      return ret;
-    }
+    if (g_stMediaCtx.stVoInitInfo.bVoLayerInitCnt[s32VoLay] == RKADK_FALSE) {
+      ret = RK_MPI_VO_GetPubAttr(s32VoDev, pstVoPubAttr);
+      if (ret) {
+        RKADK_LOGE("RK_MPI_VO_GetPubAttr[%d] failed[%x]", s32VoDev, ret);
+        return ret;
+      }
 
-    ret = RK_MPI_VO_GetPubAttr(s32VoDev, pstVoPubAttr);
-    if (ret) {
-      RKADK_LOGE("RK_MPI_VO_GetPubAttr[%d] failed[%x]", s32VoDev, ret);
-      return ret;
-    }
+      if (enVoSpliceMode == SPLICE_MODE_GPU)
+        enSpliceMode = VO_SPLICE_MODE_GPU;
+      else if (enVoSpliceMode == SPLICE_MODE_RGA)
+        enSpliceMode = VO_SPLICE_MODE_RGA;
+  #if !defined(RV1106_1103) && !defined(RV1103B)
+      else if (enVoSpliceMode == SPLICE_MODE_BYPASS)
+        pstLayerAttr->bBypassFrame = RK_TRUE;
+  #endif
 
-    if (enVoSpliceMode == SPLICE_MODE_GPU)
-      enSpliceMode = VO_SPLICE_MODE_GPU;
-    else if (enVoSpliceMode == SPLICE_MODE_RGA)
-      enSpliceMode = VO_SPLICE_MODE_RGA;
-#if !defined(RV1106_1103) && !defined(RV1103B)
-    else if (enVoSpliceMode == SPLICE_MODE_BYPASS)
-      pstLayerAttr->bBypassFrame = RK_TRUE;
-#endif
+      if (enVoSpliceMode != SPLICE_MODE_BYPASS) {
+        pstLayerAttr->stDispRect.s32X = 0;
+        pstLayerAttr->stDispRect.s32Y = 0;
+        pstLayerAttr->stDispRect.u32Width = pstVoPubAttr->stSyncInfo.u16Hact;
+        pstLayerAttr->stDispRect.u32Height = pstVoPubAttr->stSyncInfo.u16Vact;
+      }
+      pstLayerAttr->stImageSize.u32Width = pstVoPubAttr->stSyncInfo.u16Hact;
+      pstLayerAttr->stImageSize.u32Height = pstVoPubAttr->stSyncInfo.u16Vact;
 
-    if (enVoSpliceMode != SPLICE_MODE_BYPASS) {
-      pstLayerAttr->stDispRect.s32X = 0;
-      pstLayerAttr->stDispRect.s32Y = 0;
-      pstLayerAttr->stDispRect.u32Width = pstVoPubAttr->stSyncInfo.u16Hact;
-      pstLayerAttr->stDispRect.u32Height = pstVoPubAttr->stSyncInfo.u16Vact;
-    }
-    pstLayerAttr->stImageSize.u32Width = pstVoPubAttr->stSyncInfo.u16Hact;
-    pstLayerAttr->stImageSize.u32Height = pstVoPubAttr->stSyncInfo.u16Vact;
+      RKADK_MEDIA_CheckVoLayerParam(pstLayerAttr, pstVoPubAttr->stSyncInfo);
 
-    RKADK_MEDIA_CheckVoLayerParam(pstLayerAttr, pstVoPubAttr->stSyncInfo);
+      ret = RK_MPI_VO_SetLayerAttr(s32VoLay, pstLayerAttr);
+      if (ret) {
+        RKADK_LOGE("RK_MPI_VO_SetLayerAttr[%d] failed[%x]", s32VoLay, ret);
+        return ret;
+      }
 
-    ret = RK_MPI_VO_SetLayerAttr(s32VoLay, pstLayerAttr);
-    if (ret) {
-      RKADK_LOGE("RK_MPI_VO_SetLayerAttr[%d] failed[%x]", s32VoLay, ret);
-      return ret;
-    }
+      if (enVoSpliceMode != SPLICE_MODE_BYPASS)
+        RK_MPI_VO_SetLayerSpliceMode(s32VoLay, enSpliceMode);
 
-    if (enVoSpliceMode != SPLICE_MODE_BYPASS)
-      RK_MPI_VO_SetLayerSpliceMode(s32VoLay, enSpliceMode);
+      RK_MPI_VO_SetLayerDispBufLen(s32VoLay, u32DispBufLen);
 
-    RK_MPI_VO_SetLayerDispBufLen(s32VoLay, u32DispBufLen);
-
-    ret = RK_MPI_VO_EnableLayer(s32VoLay);
-    if (ret) {
-      RKADK_LOGE("RK_MPI_VO_EnableLayer[%d] failed[%x]", s32VoLay, ret);
-      return ret;
+      ret = RK_MPI_VO_EnableLayer(s32VoLay);
+      if (ret) {
+        RKADK_LOGE("RK_MPI_VO_EnableLayer[%d] failed[%x]", s32VoLay, ret);
+        return ret;
+      }
+      g_stMediaCtx.stVoInitInfo.bVoLayerInitCnt[s32VoLay] = RKADK_TRUE;
     }
   } else {
     ret = RK_MPI_VO_GetPubAttr(s32VoDev, pstVoPubAttr);
@@ -323,25 +340,31 @@ static RKADK_U32 RKADK_MPI_VO_CreateLayDev(RKADK_S32 s32VoLay, RKADK_S32 s32VoDe
     }
   }
 
-  g_bVoLayerDevInitCnt[s32VoLay][s32VoDev]++;
-  RKADK_LOGD("Vo Layer[%d] Devices[%d] InitCnt[%d]", s32VoLay, s32VoDev, g_bVoLayerDevInitCnt[s32VoLay][s32VoDev]);
+  g_stMediaCtx.stVoInitInfo.s32VoLayerDevInitCnt[s32VoLay][s32VoDev]++;
+  RKADK_LOGD("Vo Layer[%d] Devices[%d] InitCnt[%d]", s32VoLay, s32VoDev, g_stMediaCtx.stVoInitInfo.s32VoLayerDevInitCnt[s32VoLay][s32VoDev]);
   return 0;
 }
 
 static RKADK_U32 RKADK_MPI_VO_DestroyLayDev(RKADK_S32 s32VoLay, RKADK_S32 s32VoDev) {
   int ret;
 
-  if (g_bVoLayerDevInitCnt[s32VoLay][s32VoDev] == 1) {
-    ret = RK_MPI_VO_DisableLayer(s32VoLay);
-    if (ret) {
-      RKADK_LOGE("RK_MPI_VO_DisableLayer[%d] failed[%x]", s32VoLay, ret);
-      return ret;
+  if (g_stMediaCtx.stVoInitInfo.s32VoLayerDevInitCnt[s32VoLay][s32VoDev] == 1) {
+    if (g_stMediaCtx.stVoInitInfo.bVoLayerInitCnt[s32VoLay] == RKADK_TRUE) {
+      ret = RK_MPI_VO_DisableLayer(s32VoLay);
+      if (ret) {
+        RKADK_LOGE("RK_MPI_VO_DisableLayer[%d] failed[%x]", s32VoLay, ret);
+        return ret;
+      }
+      g_stMediaCtx.stVoInitInfo.bVoLayerInitCnt[s32VoLay] = RKADK_FALSE;
     }
 
-    ret = RK_MPI_VO_Disable(s32VoDev);
-    if (ret) {
-      RKADK_LOGE("RK_MPI_VO_Disable[%d] failed[%x]", s32VoDev, ret);
-      return ret;
+    if (g_stMediaCtx.stVoInitInfo.bVoDevInitCnt[s32VoDev] == RKADK_TRUE) {
+      ret = RK_MPI_VO_Disable(s32VoDev);
+      if (ret) {
+        RKADK_LOGE("RK_MPI_VO_Disable[%d] failed[%x]", s32VoDev, ret);
+        return ret;
+      }
+      g_stMediaCtx.stVoInitInfo.bVoDevInitCnt[s32VoDev] = RKADK_FALSE;
     }
 
     ret = RK_MPI_VO_UnBindLayer(s32VoLay, s32VoDev);
@@ -349,10 +372,11 @@ static RKADK_U32 RKADK_MPI_VO_DestroyLayDev(RKADK_S32 s32VoLay, RKADK_S32 s32VoD
       RKADK_LOGE("RK_MPI_VO_UnBindLayer[%d, %d] failed[%x]", s32VoLay, s32VoDev, ret);
       return ret;
     }
+    g_stMediaCtx.stVoInitInfo.voLayerBindMode[s32VoLay][s32VoDev] = -1;
   }
 
-  g_bVoLayerDevInitCnt[s32VoLay][s32VoDev]--;
-  RKADK_LOGD("Vo Layer[%d] Devices[%d] DeInitCnt[%d]", s32VoLay, s32VoDev, g_bVoLayerDevInitCnt[s32VoLay][s32VoDev]);
+  g_stMediaCtx.stVoInitInfo.s32VoLayerDevInitCnt[s32VoLay][s32VoDev]--;
+  RKADK_LOGD("Vo Layer[%d] Devices[%d] DeInitCnt[%d]", s32VoLay, s32VoDev, g_stMediaCtx.stVoInitInfo.s32VoLayerDevInitCnt[s32VoLay][s32VoDev]);
   return 0;
 }
 
@@ -3103,4 +3127,8 @@ VIDEO_MODE_E RKADK_MEDIA_GetRkDecodeMode(RKADK_VDEC_DECODE_MODE_E enMode) {
   }
 
   return enDecodeMode;
+}
+
+VO_LAYER_MODE_E RKADK_MEDIA_GetVoLayerBindMode(RKADK_U32 u32VoLay, RKADK_U32 u32VoDev) {
+  return g_stMediaCtx.stVoInitInfo.voLayerBindMode[u32VoLay][u32VoDev];
 }

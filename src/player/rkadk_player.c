@@ -1246,6 +1246,26 @@ static void SendVideoData(RKADK_VOID *ptr) {
             pstPlayer->positionTimeStamp = sFrame.stVFrame.u64PTS;
         }
 
+        if (RKADK_MEDIA_GetVoLayerBindMode(pstPlayer->stVoCtx.u32VoLay, pstPlayer->stVoCtx.u32VoDev) == VO_LAYER_MODE_GRAPHIC) {
+          clock_gettime(CLOCK_MONOTONIC, &t_end);
+          if (pstPlayer->videoTimeStamp >= 0) {
+            costtime = (t_end.tv_sec - t_begin.tv_sec) * 1000000 + (t_end.tv_nsec - t_begin.tv_nsec) / 1000;
+            if ((RKADK_S64)sFrame.stVFrame.u64PTS - pstPlayer->videoTimeStamp > (RKADK_S64)costtime) {
+              voSendTime = sFrame.stVFrame.u64PTS - pstPlayer->videoTimeStamp - costtime;
+
+              if (!pstPlayer->bIsNetRTStream) {
+#ifndef OS_RTT
+                usleep(voSendTime);
+#else
+                rkos_msleep(voSendTime / 1000);
+#endif
+              }
+            }
+            voSendTime = frameTime;
+          } else {
+            voSendTime = frameTime;
+          }
+        }
         pstPlayer->videoTimeStamp = sFrame.stVFrame.u64PTS;
 
         if (pstPlayer->bEnableBlackBackground)
@@ -1262,6 +1282,16 @@ static void SendVideoData(RKADK_VOID *ptr) {
         if (ret != RK_SUCCESS)
           RKADK_LOGE("send vo failed[%x]", ret);
 
+        if (RKADK_MEDIA_GetVoLayerBindMode(pstPlayer->stVoCtx.u32VoLay, pstPlayer->stVoCtx.u32VoDev) == VO_LAYER_MODE_GRAPHIC) {
+          clock_gettime(CLOCK_MONOTONIC, &t_begin);
+          if (!pstPlayer->bIsNetRTStream) {
+#ifndef OS_RTT
+            usleep(voSendTime);
+#else
+            rkos_msleep(voSendTime / 1000);
+#endif
+          }
+        }
         RK_MPI_VDEC_ReleaseFrame(pstPlayer->stVdecCtx.chnIndex, &sFrame);
       } else {
         //RKADK_LOGW("RK_MPI_VDEC_GetFrame timeout[%x]", ret);

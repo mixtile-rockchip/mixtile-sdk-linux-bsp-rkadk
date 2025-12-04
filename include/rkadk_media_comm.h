@@ -224,6 +224,8 @@ int RKADK_MEDIA_VideoReset(RKADK_U32 u32CamId, RKADK_PRAAM_VI_ATTR_S vi_attr, RK
 
 VIDEO_MODE_E RKADK_MEDIA_GetRkDecodeMode(RKADK_VDEC_DECODE_MODE_E enMode);
 
+VO_LAYER_MODE_E RKADK_MEDIA_GetVoLayerBindMode(RKADK_U32 u32VoLay, RKADK_U32 u32VoDev);
+
 #ifdef __cplusplus
 }
 #endif
