@@ -38,6 +38,8 @@
 #include <unistd.h>
 #include <errno.h>
 
+#define OPT_VDEC_CHN     256
+
 extern int optind;
 extern char *optarg;
 static bool is_quit = false;
@@ -71,6 +73,7 @@ static struct option long_optstr[] = {
     {"decode_mode", required_argument, 0, 'M'},
     {"ao_chn", required_argument, 0, 'N'},
     {"fade_frame", required_argument, 0, 'B'},
+    {"vdec_chn", required_argument, 0, OPT_VDEC_CHN},
     {"mirror", no_argument, 0, 'm'},
     {"flip", no_argument, 0, 'f'},
     {"video_enable", no_argument, 0, 'v'},
@@ -120,6 +123,7 @@ static void print_usage(const RKADK_CHAR *name) {
   printf("\t-N: --ao_chn:               ao sound card channel index, Default: 0\n");
   printf("\t-B: --fade_frame:           fade in config frames, Default: 0\n");
   printf("\t-E: --smooth_loop:          enable smooth loop play, need config loop play count when enable, Default: disable\n");
+  printf("\t--: --vdec_chn:             vdec channel index, Default: 0\n");
   printf("\t-h: --help:                 help\n");
 }
 
@@ -566,6 +570,9 @@ int main(int argc, char *argv[]) {
       break;
     case 'E':
       smooth_loop = 1;
+      break;
+    case OPT_VDEC_CHN:
+      stPlayCfg.stVdecCfg.u32VdecChnId = atoi(optarg);
       break;
     case 'h':
     default:

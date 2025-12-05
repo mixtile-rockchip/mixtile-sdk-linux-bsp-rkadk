@@ -271,7 +271,7 @@ static RKADK_S32 VdecCtxInit(RKADK_PLAYER_VDEC_CTX_S *pstVdecCtx, RKADK_PLAYER_V
   pstVdecCtx->compressMode = COMPRESS_MODE_NONE;
   pstVdecCtx->frameBufferCnt = stVdecCfg.u32FrameBufCnt;
   pstVdecCtx->streamBufferCnt = stVdecCfg.u32StreamBufCnt;
-  pstVdecCtx->chnIndex = 0;
+  pstVdecCtx->chnIndex = stVdecCfg.u32VdecChnId;
   pstVdecCtx->bEnableColmv = RKADK_TRUE;
   pstVdecCtx->outputPixFmt = RK_FMT_YUV420SP;
   pstVdecCtx->eCodecType = RKADK_CODEC_TYPE_H264;
