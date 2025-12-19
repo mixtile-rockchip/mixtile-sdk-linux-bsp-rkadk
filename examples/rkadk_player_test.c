@@ -44,45 +44,83 @@ static bool is_quit = false;
 static bool is_destroy = false;
 static RKADK_CHAR optstr[] = "i:x:y:W:H:r:a:s:P:I:t:F:T:l:c:d:O:S:V:R:w:C:A:M:N:B:mfvbDhE";
 
+static struct option long_optstr[] = {
+    {"input", required_argument, 0, 'i'},
+    {"disp_x", required_argument, 0, 'x'},
+    {"disp_y", required_argument, 0, 'y'},
+    {"disp_width", required_argument, 0, 'W'},
+    {"disp_height", required_argument, 0, 'H'},
+    {"rotation", required_argument, 0, 'r'},
+    {"audio_enable", required_argument, 0, 'a'},
+    {"splice_mode", required_argument, 0, 's'},
+    {"pixel_format", required_argument, 0, 'P'},
+    {"intf_type", required_argument, 0, 'I'},
+    {"protocol", required_argument, 0, 't'},
+    {"disp_framerate", required_argument, 0, 'F'},
+    {"network_timeout", required_argument, 0, 'T'},
+    {"layer_id", required_argument, 0, 'l'},
+    {"loop_count", required_argument, 0, 'c'},
+    {"loop_duration", required_argument, 0, 'd'},
+    {"frame_buffer_count", required_argument, 0, 'O'},
+    {"stream_buffer_count", required_argument, 0, 'S'},
+    {"volume", required_argument, 0, 'V'},
+    {"sample_rate", required_argument, 0, 'R'},
+    {"waterline", required_argument, 0, 'w'},
+    {"sound_card", required_argument, 0, 'C'},
+    {"adec_buffer_count", required_argument, 0, 'A'},
+    {"decode_mode", required_argument, 0, 'M'},
+    {"ao_chn", required_argument, 0, 'N'},
+    {"fade_frame", required_argument, 0, 'B'},
+    {"mirror", no_argument, 0, 'm'},
+    {"flip", no_argument, 0, 'f'},
+    {"video_enable", no_argument, 0, 'v'},
+    {"black_background", no_argument, 0, 'b'},
+    {"demuxer", no_argument, 0, 'D'},
+    {"smooth_loop", no_argument, 0, 'E'},
+    {"help", no_argument, 0, 'h'},
+    {0, 0, 0, 0}
+};
+
 static RKADK_VOID *mDemuxerCfg = NULL;
 static void print_usage(const RKADK_CHAR *name) {
   printf("usage example:\n");
   printf("\t%s [-i xxx.mp4] [-x 180] [-y 320] [-W 360] [-H 640] [-r 90] "
          "[-m] [-f] [-v] [-b]\n",
          name);
-  printf("\t-i: input url, Default: /etc/bsa_file/8k8bpsMono.wav\n");
-  printf("\t-x: display x coordinate, Default: 0\n");
-  printf("\t-y: display y coordinate, Default: 0\n");
-  printf("\t-W: display width, Default: Physical screen width\n");
-  printf("\t-H: display height, Default: Physical screen height\n");
-  printf("\t-r: rotation, option: 0(0), 1(90), 2(180), 3(270), Default: 0\n");
-  printf("\t-m: mirror enable, Default: disable\n");
-  printf("\t-f: flip enable, Default: disable\n");
-  printf("\t-a: set audio enable/disable, option: 0, 1; Default: enable\n");
-  printf("\t-v: video enable, Default: disable\n");
-  printf("\t-s: vo layer splice mode, option: 0(RGA), 1(GPU), 2(ByPass); Default: 0\n");
-  printf("\t-P: display pixel type, option: 0(RGB888), 1(NV12), 2(RGB565), 3(RGB444); Default: 0\n");
-  printf("\t-I: Type of a VO interface, option: 0(DEFAILT), 1(MIPI), 2(LCD); Default: RV1106/RK3506: 0, other chip: 1\n");
-  printf("\t-F: vo display framerete, Default: 30\n");
-  printf("\t-t: rtsp transport protocol, option: 0(udp), 1(tcp); Default: udp\n");
-  printf("\t-b: Black Backgound enable, Default: disable\n");
-  printf("\t-T: rtsp socket I/O timeout(millisecond), option: block\n");
-  printf("\t-l: vo layer id, Default: 0\n");
-  printf("\t-c: loop play count, Default: 0\n");
-  printf("\t-d: loop play once duration(second), Default: file duration\n");
-  printf("\t-O: Vdec output buffer count, Default: 3\n");
-  printf("\t-S: Vdec stream(input) buffer count, Default: 3\n");
-  printf("\t-w: Vdec waterline(frames), Default: 0\n");
-  printf("\t-D: enable third-party demuxer, Default: disable\n");
-  printf("\t-A: adec buffer len, Default: 4\n");
-  printf("\t-M: vdec decode mode, option: 0(frame mode), 1(stream mode), 2(send frame decode slice), 3(send slice decode slice), Default: 0\n");
-  printf("\t-C: Ao sound card name, Default: RV1106/RV1103B/RK3506/RV1126B = hw:0,0, other chip = default\n");
-  printf("\t-V: ao volume, Default: 70\n");
-  printf("\t-A: ao sound card samplerate, Default: 16000\n");
-  printf("\t-N: ao sound card channel index, Default: 0\n");
-  printf("\t-B: fade in config frames, Default: 0\n");
-  printf("\t-E: enable smooth loop play, need config loop play count when enable, Default: disable\n");
-  printf("\t-h: help\n");
+  printf("\t-i: --input:                input url, Default: /etc/bsa_file/8k8bpsMono.wav\n");
+  printf("\t-x: --disp_y:               display x coordinate, Default: 0\n");
+  printf("\t-y: --disp_y:               display y coordinate, Default: 0\n");
+  printf("\t-W: --disp_width:           display width, Default: Physical screen width\n");
+  printf("\t-H: --disp_height:          display height, Default: Physical screen height\n");
+  printf("\t-r: --rotation:             rotation, option: 0(0), 1(90), 2(180), 3(270), Default: 0\n");
+  printf("\t-m: --mirror:               mirror enable, Default: disable\n");
+  printf("\t-f: --flip:                 flip enable, Default: disable\n");
+  printf("\t-a: --audio_enable:         set audio enable/disable, option: 0, 1; Default: enable\n");
+  printf("\t-v: --video_enable:         video enable, Default: disable\n");
+  printf("\t-s: --splice_mode:          vo layer splice mode, option: 0(RGA), 1(GPU), 2(ByPass); Default: 0\n");
+  printf("\t-P: --pixel_format:         display pixel type, option: 0(RGB888), 1(NV12), 2(RGB565), 3(RGB444); Default: 0\n");
+  printf("\t-I: --intf_type:            Type of a VO interface, option: 0(DEFAILT), 1(MIPI), 2(LCD); Default: RV1106/RK3506: 0, other chip: 1\n");
+  printf("\t-F: --disp_framerate:       vo display framerete, Default: 30\n");
+  printf("\t-t: --protocol:             rtsp transport protocol, option: 0(udp), 1(tcp); Default: udp\n");
+  printf("\t-b: --black_background:     Black Backgound enable, Default: disable\n");
+  printf("\t-T: --network_timeout:      rtsp socket I/O timeout(millisecond), option: block\n");
+  printf("\t-l: --layer_id:             vo layer id, Default: 0\n");
+  printf("\t-c: --loop_count:           loop play count, Default: 0\n");
+  printf("\t-d: --loop_duration:        loop play once duration(second), Default: file duration\n");
+  printf("\t-O: --frame_buffer_count:   Vdec output buffer count, Default: 3\n");
+  printf("\t-S: --stream_buffer_count:  Vdec stream(input) buffer count, Default: 3\n");
+  printf("\t-w: --waterline:            Vdec waterline(frames), Default: 0\n");
+  printf("\t-D: --demuxer:              enable third-party demuxer, Default: disable\n");
+  printf("\t-A: --adec_buffer_count:    adec buffer len, Default: 4\n");
+  printf("\t-M: --decode_mode:          vdec decode mode, option: 0(frame mode), 1(stream mode), 2(send frame decode slice),"
+                                        "3(send slice decode slice), Default: 0\n");
+  printf("\t-C: --sound_card:           Ao sound card name, Default: RV1106/RV1103B/RK3506/RV1126B = hw:0,0, other chip = default\n");
+  printf("\t-V: --volume:               ao volume, Default: 70\n");
+  printf("\t-R: --sample_rate:          ao sound card samplerate, Default: 16000\n");
+  printf("\t-N: --ao_chn:               ao sound card channel index, Default: 0\n");
+  printf("\t-B: --fade_frame:           fade in config frames, Default: 0\n");
+  printf("\t-E: --smooth_loop:          enable smooth loop play, need config loop play count when enable, Default: disable\n");
+  printf("\t-h: --help:                 help\n");
 }
 
 static void sigterm_handler(int sig) {
@@ -429,7 +467,7 @@ int main(int argc, char *argv[]) {
   stPlayCfg.stAudioCfg.pSoundCard = "default";
 #endif
 
-  while ((c = getopt(argc, argv, optstr)) != -1) {
+  while ((c = getopt_long(argc, argv, optstr, long_optstr, NULL)) != -1) {
     switch (c) {
     case 'i':
       file = optarg;
