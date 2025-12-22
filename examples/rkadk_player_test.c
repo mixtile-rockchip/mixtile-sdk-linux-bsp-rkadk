@@ -441,7 +441,7 @@ static int DemuxerSetDataParam(RKADK_MW_PTR pPlayer, char *file,
   return 0;
 }
 
-#ifdef OS_LINUX
+#if defined(OS_LINUX) || defined(OS_OPENHARMONY)
 int main(int argc, char *argv[]) {
   int c, ret, transport = 0;
   char *file = "/userdata/16000_2.mp3";

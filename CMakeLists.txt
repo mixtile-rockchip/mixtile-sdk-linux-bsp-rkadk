@@ -58,6 +58,10 @@ if(OS_LINUX)
 	add_definitions(-DOS_LINUX)
 endif()
 
+if(OS_OPENHARMONY)
+	add_definitions(-DOS_OPENHARMONY)
+endif()
+
 add_definitions(-Wall -Wshadow -ffast-math -Wignored-qualifiers -Werror-implicit-function-declaration -D_GNU_SOURCE)
 
 add_subdirectory(src)
