@@ -1291,7 +1291,7 @@ static void RKADK_MUXER_ForceRequestThumb(MUXER_HANDLE_S *pstMuxerHandle) {
 #ifndef THUMB_NORMAL
     RK_MPI_VENC_ThumbnailRequest(pstMuxerHandle->s32VencChn);
 #else
-    ret = RK_MPI_VENC_GetStream(pstMuxerHandle->s32ThumbVencChn, &stFrame, 0);
+    ret = RK_MPI_VENC_GetStream(pstMuxerHandle->s32ThumbVencChn, &stFrame, 1);
     if (ret == RK_SUCCESS) {
       ret = RK_MPI_VENC_ReleaseStream(pstMuxerHandle->s32ThumbVencChn, &stFrame);
       if (ret != RK_SUCCESS)
