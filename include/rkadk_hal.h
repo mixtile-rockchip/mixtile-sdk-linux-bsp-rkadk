@@ -50,16 +50,12 @@ extern "C" {
 #include <byteswap.h>
 #include <semaphore.h>
 #include <sys/prctl.h>
+#include <sys/unistd.h>
 #include <sys/ipc.h>
 #include <sys/msg.h>
 #include <sys/mman.h>
 #include <sys/sysinfo.h>
-#ifdef OS_LINUX
-#include <sys/unistd.h>
 #include <sys/poll.h>
-#elif defined(OS_OPENHARMONY)
-#include <poll.h>
-#endif
 #endif
 
 #ifdef __cplusplus
