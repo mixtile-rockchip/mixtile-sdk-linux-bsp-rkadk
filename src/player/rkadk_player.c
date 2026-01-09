@@ -1350,7 +1350,7 @@ static void SendAudioData(RKADK_VOID *ptr) {
     fclose(fp);
   #endif
 
-  if (pstPlayer->enStatus != RKADK_PLAYER_STATE_STOP) {
+  if ((pstPlayer->enStatus != RKADK_PLAYER_STATE_STOP) && (!ret)) {
     RKADK_LOGD("wait ao eos!");
     RK_MPI_AO_WaitEos(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, s32MilliSec);
   }
