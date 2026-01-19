@@ -37,11 +37,12 @@ static FILE *g_output_file = NULL;
 static FILE *g_output1_file = NULL;
 static FILE *g_pcm_file = NULL;
 static bool is_quit = false;
-static RKADK_CHAR *g_output_path = "/data/ai.pcm";
-static RKADK_CHAR optstr[] = "a:I:M:e:o:p:m:h";
+static RKADK_CHAR *g_output_path = "/data/test.bin";
+static RKADK_CHAR optstr[] = "a:I:M:e:o:p:m:s:h";
 
 //default use ini audio codec type
 static RKADK_CODEC_TYPE_E g_enCodecType = RKADK_CODEC_TYPE_BUTT;
+static int g_vStreamType = 0;
 
 static void print_usage(const RKADK_CHAR *name) {
   printf("usage example:\n");
@@ -53,12 +54,11 @@ static void print_usage(const RKADK_CHAR *name) {
          "without this option aiq should run in other application\n");
   printf("\t-I: Camera id, Default:0\n");
   printf("\t-M: Test mode, Value: audio, video, Default:\"audio\"\n");
-  printf("\t-e: Encode type, Value:pcm, g711a, g711u, mp2, mp3, "
-         "Default:ini audio codec type\n");
-  printf("\t-o: Output path, Default:\"/data/ai.pcm\"\n");
+  printf("\t-e: Encode type, Value:pcm, g711a, g711u, mp2, mp3, Default:ini audio codec type\n");
+  printf("\t-o: Output path, Default: /data/test.bin\"\n");
   printf("\t-p: param ini directory path, Default:/data/rkadk\n");
   printf("\t-m: multiple sensors, Default:0, options: 1(all isp sensors), 2(isp+ahd sensors)\n");
-  ;
+  printf("\t-s: video stream type, Default:0(PREVIEW), options: 0(PREVIEW), 1(LIVE), 2(PREVIEW + LIVE)\n");
 }
 
 static void sigterm_handler(int sig) {
@@ -67,27 +67,21 @@ static void sigterm_handler(int sig) {
 }
 
 static RKADK_S32 VencDataCb(RKADK_VIDEO_STREAM_S *pVStreamData) {
-  if (g_output1_file) {
+  if (g_output1_file && pVStreamData->enStreamType == RKADK_STREAM_TYPE_PREVIEW) {
     if (pVStreamData->u32CamId == 0 && g_output_file) {
-      fwrite(pVStreamData->astPack.apu8Addr, 1, pVStreamData->astPack.au32Len,
-             g_output_file);
-      RKADK_LOGP("#Write u32CamId[0] seq: %d, pts: %lld, size: %zu", pVStreamData->u32Seq,
-                 pVStreamData->astPack.u64PTS, pVStreamData->astPack.au32Len);
+      fwrite(pVStreamData->astPack.apu8Addr, 1, pVStreamData->astPack.au32Len, g_output_file);
     } else if (pVStreamData->u32CamId == 1) {
-      fwrite(pVStreamData->astPack.apu8Addr, 1, pVStreamData->astPack.au32Len,
-             g_output1_file);
-      RKADK_LOGP("#Write u32CamId[1] seq: %d, pts: %lld, size: %zu", pVStreamData->u32Seq,
-                 pVStreamData->astPack.u64PTS, pVStreamData->astPack.au32Len);
+      fwrite(pVStreamData->astPack.apu8Addr, 1, pVStreamData->astPack.au32Len, g_output1_file);
     }
   } else {
-    if (g_output_file) {
-      fwrite(pVStreamData->astPack.apu8Addr, 1, pVStreamData->astPack.au32Len,
-             g_output_file);
-      RKADK_LOGP("#Write seq: %d, pts: %lld, size: %zu", pVStreamData->u32Seq,
-                 pVStreamData->astPack.u64PTS, pVStreamData->astPack.au32Len);
+    if (g_output_file && pVStreamData->enStreamType == RKADK_STREAM_TYPE_PREVIEW) {
+      fwrite(pVStreamData->astPack.apu8Addr, 1, pVStreamData->astPack.au32Len, g_output_file);
     }
   }
 
+  RKADK_LOGD("CamId[%d] enStreamType[%d] seq: %d, pts: %lld, size: %zu",
+              pVStreamData->u32CamId, pVStreamData->enStreamType, pVStreamData->u32Seq,
+              pVStreamData->astPack.u64PTS, pVStreamData->astPack.au32Len);
   return 0;
 }
 
@@ -118,14 +112,76 @@ static int PostIspCallback(RK_VOID *pParam, RK_VOID *pPrivateData) {
   return ret;
 }
 
+static int VideoInitTest(RKADK_U32 u32CamId, RKADK_MW_PTR *pHandle, RKADK_STREAM_TYPE_E enStreamType, RKADK_POST_ISP_ATTR_S *pstPostIspAttr) {
+  int ret;
+  RKADK_STREAM_VIDEO_ATTR_S stVideoAttr;
+  RKADK_VIDEO_INFO_S stVideoInfo;
+
+  if (!pstPostIspAttr) {
+    RKADK_LOGE("pstPostIspAttr is null");
+    return -1;
+  }
+
+  //aiisp param init
+  memset(pstPostIspAttr, 0, sizeof(RKADK_POST_ISP_ATTR_S));
+  pstPostIspAttr->pModelFilePath = "/oem/usr/lib/";
+  pstPostIspAttr->stAiIspCallback.pPrivateData = (void *)u32CamId;
+  pstPostIspAttr->stAiIspCallback.pfUpdateCallback = PostIspCallback;
+  pstPostIspAttr->u32FrameBufCnt = 2;
+
+  memset(&stVideoAttr, 0, sizeof(RKADK_STREAM_VIDEO_ATTR_S));
+  stVideoAttr.pfnDataCB = VencDataCb;
+  stVideoAttr.u32CamId = u32CamId;
+  stVideoAttr.pstPostIspAttr = pstPostIspAttr;
+  stVideoAttr.enStreamType = enStreamType;
+
+  RKADK_STREAM_GetVideoInfoEx(u32CamId, enStreamType, &stVideoInfo);
+  RKADK_LOGP("CamId[%d] enStreamType: %d", u32CamId, enStreamType);
+  RKADK_LOGP("CamId[%d] stVideoInfo.enCodecType: %d", u32CamId, stVideoInfo.enCodecType);
+  RKADK_LOGP("CamId[%d] stVideoInfo.u32BitRate: %d", u32CamId, stVideoInfo.u32BitRate);
+  RKADK_LOGP("CamId[%d] stVideoInfo.u32FrameRate: %d", u32CamId, stVideoInfo.u32FrameRate);
+  RKADK_LOGP("CamId[%d] stVideoInfo.u32Gop: %d", u32CamId, stVideoInfo.u32Gop);
+  RKADK_LOGP("CamId[%d] stVideoInfo.u32Width: %d", u32CamId, stVideoInfo.u32Width);
+  RKADK_LOGP("CamId[%d] stVideoInfo.u32Height: %d", u32CamId, stVideoInfo.u32Height);
+
+  ret = RKADK_STREAM_VideoInit(&stVideoAttr, pHandle);
+  if (ret) {
+    RKADK_LOGE("CamId[%d] enStreamType[%d] RKADK_STREAM_VideoInit failed[%d]", u32CamId, enStreamType, ret);
+    return -1;
+  }
+
+  ret = RKADK_STREAM_VencStart(*pHandle, -1);
+  if (ret) {
+    RKADK_LOGE("CamId[%d] enStreamType[%d] RKADK_STREAM_VencStart failed", u32CamId, enStreamType);
+    RKADK_STREAM_VideoDeInit(*pHandle);
+    return -1;
+  }
+
+  return 0;
+}
+
+static int VideoDeInitTest(RKADK_MW_PTR pHandle) {
+  int ret = 0;
+
+  ret = RKADK_STREAM_VencStop(pHandle);
+  if (ret)
+    RKADK_LOGE("RKADK_STREAM_VencStop failed[%d]", ret);
+
+  ret = RKADK_STREAM_VideoDeInit(pHandle);
+  if (ret)
+    RKADK_LOGE("RKADK_STREAM_VideoDeInit failed[%d]", ret);
+
+  return ret;
+}
+
 static int VideoTest(RKADK_U32 u32CamId, RKADK_CHAR *pIqfilesPath, RKADK_BOOL bMultiCam, RKADK_BOOL bMultiSensor) {
   RKADK_S32 ret;
   RKADK_MW_PTR pHandle = NULL, pHandle1 = NULL;
-  RKADK_STREAM_VIDEO_ATTR_S stVideoAttr;
-  RKADK_VIDEO_INFO_S stVideoInfo;
+  RKADK_MW_PTR pHandleLive = NULL, pHandleLive1 = NULL;
   bool bAiispEnable = false;
-  RKADK_POST_ISP_ATTR_S stPostIspAttr;
   RKADK_PARAM_RES_CFG_S stResCfg;
+  RKADK_POST_ISP_ATTR_S stPostIspAttr;
+  RKADK_STREAM_TYPE_E enStreamType = RKADK_STREAM_TYPE_PREVIEW;
 
   g_output_file = fopen(g_output_path, "w");
   if (!g_output_file) {
@@ -175,29 +231,14 @@ stream:
   }
 #endif
 
-  //aiisp param init
-  memset(&stPostIspAttr, 0, sizeof(RKADK_POST_ISP_ATTR_S));
-  stPostIspAttr.pModelFilePath = "/oem/usr/lib/";
-  stPostIspAttr.stAiIspCallback.pPrivateData = (void *)u32CamId;
-  stPostIspAttr.stAiIspCallback.pfUpdateCallback = PostIspCallback;
-  stPostIspAttr.u32FrameBufCnt = 2;
+  if (g_vStreamType == 1)
+    enStreamType = RKADK_STREAM_TYPE_LIVE;
+  else
+    enStreamType = RKADK_STREAM_TYPE_PREVIEW;
 
-  memset(&stVideoAttr, 0, sizeof(RKADK_STREAM_VIDEO_ATTR_S));
-  stVideoAttr.pfnDataCB = VencDataCb;
-  stVideoAttr.u32CamId = u32CamId;
-  stVideoAttr.pstPostIspAttr = &stPostIspAttr;
-
-  RKADK_STREAM_GetVideoInfo(u32CamId, &stVideoInfo);
-  RKADK_LOGP("stVideoInfo.enCodecType: %d", stVideoInfo.enCodecType);
-  RKADK_LOGP("stVideoInfo.u32BitRate: %d", stVideoInfo.u32BitRate);
-  RKADK_LOGP("stVideoInfo.u32FrameRate: %d", stVideoInfo.u32FrameRate);
-  RKADK_LOGP("stVideoInfo.u32Gop: %d", stVideoInfo.u32Gop);
-  RKADK_LOGP("stVideoInfo.u32Height: %d", stVideoInfo.u32Height);
-  RKADK_LOGP("stVideoInfo.u32Width: %d", stVideoInfo.u32Width);
-
-  ret = RKADK_STREAM_VideoInit(&stVideoAttr, &pHandle);
+  ret = VideoInitTest(u32CamId, &pHandle, enStreamType, &stPostIspAttr);
   if (ret) {
-    RKADK_LOGE("RKADK_STREAM_VideoInit u32CamId[%d] failed[%d]", u32CamId, ret);
+    RKADK_LOGE("VideoInitTest u32CamId[%d] enStreamType[%d] failed", u32CamId, enStreamType);
 #ifdef RKAIQ
     SAMPLE_ISP_Stop(u32CamId);
     if (bMultiCam)
@@ -206,22 +247,26 @@ stream:
     return -1;
   }
 
-  ret = RKADK_STREAM_VencStart(pHandle, -1);
-  if (ret) {
-    RKADK_LOGE("RKADK_STREAM_VencStart u32CamId[%d] failed", u32CamId);
-#ifdef RKAIQ
-    SAMPLE_ISP_Stop(u32CamId);
-    if (bMultiCam)
-      SAMPLE_ISP_Stop(1);
-#endif
-    return -1;
+  if (g_vStreamType == 2) {
+    ret = VideoInitTest(u32CamId, &pHandleLive, RKADK_STREAM_TYPE_LIVE, &stPostIspAttr);
+    if (ret) {
+      RKADK_LOGE("VideoInitTest u32CamId[%d] enStreamType[%d] failed", u32CamId, enStreamType);
+      VideoDeInitTest(pHandle);
+  #ifdef RKAIQ
+      SAMPLE_ISP_Stop(u32CamId);
+      if (bMultiCam)
+        SAMPLE_ISP_Stop(1);
+  #endif
+      return -1;
+    }
   }
 
   if (bMultiSensor) {
-    stVideoAttr.u32CamId = 1;
-    ret = RKADK_STREAM_VideoInit(&stVideoAttr, &pHandle1);
+    ret = VideoInitTest(1, &pHandle1, enStreamType, &stPostIspAttr);
     if (ret) {
-      RKADK_LOGE("RKADK_STREAM_VideoInit u32CamId[1] failed = %d", ret);
+      RKADK_LOGE("VideoInitTest u32CamId[1] enStreamType[%d] failed = %d", enStreamType, ret);
+      VideoDeInitTest(pHandle);
+      VideoDeInitTest(pHandleLive);
 #ifdef RKAIQ
       SAMPLE_ISP_Stop(u32CamId);
       if (bMultiCam)
@@ -230,9 +275,12 @@ stream:
       return -1;
     }
 
-    ret = RKADK_STREAM_VencStart(pHandle1, -1);
+    ret = VideoInitTest(1, &pHandleLive1, RKADK_STREAM_TYPE_LIVE, &stPostIspAttr);
     if (ret) {
-      RKADK_LOGE("RKADK_STREAM_VencStart u32CamId[1] failed");
+      RKADK_LOGE("VideoInitTest u32CamId[1] LIVE failed = %d", ret);
+      VideoDeInitTest(pHandle);
+      VideoDeInitTest(pHandleLive);
+      VideoDeInitTest(pHandle1);
 #ifdef RKAIQ
       SAMPLE_ISP_Stop(u32CamId);
       if (bMultiCam)
@@ -250,7 +298,13 @@ stream:
          "peress any other key to manual split file\n");
 
   while (!is_quit) {
-    fgets(cmd, sizeof(cmd), stdin);
+    memset(cmd, 0, sizeof(cmd));
+    char *fgetsRet = fgets(cmd, sizeof(cmd), stdin);
+    if (fgetsRet == NULL) {
+      RKADK_LOGE("fgets failed");
+      break;
+    }
+
     if (strstr(cmd, "quit") || is_quit) {
       RKADK_LOGP("#Get 'quit' cmd!");
       break;
@@ -260,12 +314,12 @@ stream:
       else
         bAiispEnable = true;
 
-      ret = RKADK_MEDIA_SetPostIspAttr(u32CamId, RKADK_STREAM_TYPE_PREVIEW, bAiispEnable, &stPostIspAttr);
+      ret = RKADK_MEDIA_SetPostIspAttr(u32CamId, enStreamType, bAiispEnable, &stPostIspAttr);
       if (ret)
         RKADK_LOGE("RKADK_MEDIA_SetPostIspAttr failed");
     } else if (strstr(cmd, "720")) {
       stResCfg.enResType = RKADK_RES_720P;
-      stResCfg.enStreamType = RKADK_STREAM_TYPE_PREVIEW;
+      stResCfg.enStreamType = enStreamType;
       RKADK_PARAM_SetCamParam(u32CamId, RKADK_PARAM_TYPE_STREAM_RES, &stResCfg);
       ret = RKADK_STREAM_VideoReset(pHandle);
       if (ret < 0) {
@@ -282,7 +336,7 @@ stream:
       RKADK_STREAM_VencStart(pHandle, -1);
     } else if (strstr(cmd, "480")) {
       stResCfg.enResType = RKADK_RES_480P;
-      stResCfg.enStreamType = RKADK_STREAM_TYPE_PREVIEW;
+      stResCfg.enStreamType = enStreamType;
       RKADK_PARAM_SetCamParam(u32CamId, RKADK_PARAM_TYPE_STREAM_RES, &stResCfg);
       ret = RKADK_STREAM_VideoReset(pHandle);
       if (ret < 0) {
@@ -309,7 +363,7 @@ stream:
       RKADK_PARAM_SetCamParam(u32CamId, RKADK_PARAM_TYPE_FPS, &fpsTest);
 
       // set ini gop
-      stGopCfg.enStreamType = RKADK_STREAM_TYPE_PREVIEW;
+      stGopCfg.enStreamType = enStreamType;
       stGopCfg.u32Gop = fpsTest;
       RKADK_PARAM_SetCamParam(u32CamId, RKADK_PARAM_TYPE_GOP, &stGopCfg);
 
@@ -318,7 +372,7 @@ stream:
 
       // set mpp fps and gop
       s32VencChn =
-          RKADK_PARAM_GetVencChnId(u32CamId, RKADK_STREAM_TYPE_PREVIEW);
+          RKADK_PARAM_GetVencChnId(u32CamId, enStreamType);
       RK_MPI_VENC_SetGop(s32VencChn, stGopCfg.u32Gop);
       RK_MPI_VENC_SetFps(s32VencChn, fpsTest, 1, fpsTest, 1);
 
@@ -334,22 +388,14 @@ stream:
 
   RKADK_LOGP("exit!");
 
-  ret = RKADK_STREAM_VencStop(pHandle);
-  if (ret)
-    RKADK_LOGE("RKADK_STREAM_VencStop u32CamId[%d] failed", u32CamId);
-
-  ret = RKADK_STREAM_VideoDeInit(pHandle);
-  if (ret)
-    RKADK_LOGE("RKADK_STREAM_VideoDeInit u32CamId[%d] failed[%d]", u32CamId, ret);
+  VideoDeInitTest(pHandle);
+  if (g_vStreamType == 2)
+    VideoDeInitTest(pHandleLive);
 
   if (bMultiSensor) {
-    ret = RKADK_STREAM_VencStop(pHandle1);
-    if (ret)
-      RKADK_LOGE("RKADK_STREAM_VencStop u32CamId[1] failed");
-
-    ret = RKADK_STREAM_VideoDeInit(pHandle1);
-    if (ret)
-      RKADK_LOGE("RKADK_STREAM_VideoDeInit u32CamId[1] failed[%d]", ret);
+    VideoDeInitTest(pHandle1);
+    if (g_vStreamType == 2)
+      VideoDeInitTest(pHandleLive1);
   }
 
 #ifdef RKAIQ
@@ -506,16 +552,16 @@ int main(int argc, char *argv[]) {
     case 'e':
       if (!strcmp(optarg, "pcm")) {
         g_enCodecType = RKADK_CODEC_TYPE_PCM;
-        g_output_path = "/data/ai.pcm";
+        g_output_path = "/data/test.pcm";
       } else if (!strcmp(optarg, "g711a")) {
         g_enCodecType = RKADK_CODEC_TYPE_G711A;
-        g_output_path = "/data/aenc.g711a";
+        g_output_path = "/data/test.g711a";
       } else if (!strcmp(optarg, "g711u")) {
         g_enCodecType = RKADK_CODEC_TYPE_G711U;
         g_output_path = "/data/aenc.g711u";
       } else if (!strcmp(optarg, "mp3")) {
         g_enCodecType = RKADK_CODEC_TYPE_MP3;
-        g_output_path = "/data/aenc.mp3";
+        g_output_path = "/data/test.mp3";
       } else {
         RKADK_LOGE("unknow encode type: %s", optarg);
         return 0;
@@ -538,6 +584,9 @@ int main(int argc, char *argv[]) {
       } else if (inCmd == 2)
         bMultiSensor = RKADK_TRUE;
       break;
+    case 's':
+      g_vStreamType = atoi(optarg);
+      break;
     case 'h':
     default:
       print_usage(argv[0]);
@@ -549,6 +598,7 @@ int main(int argc, char *argv[]) {
 
   RKADK_LOGP("#Test mode: %s", pMode);
   RKADK_LOGP("#Out path: %s", g_output_path);
+  RKADK_LOGP("#g_vStreamType: %d", g_vStreamType);
 
   RKADK_MPI_SYS_Init();
 

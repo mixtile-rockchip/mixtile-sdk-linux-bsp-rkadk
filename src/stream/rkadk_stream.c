@@ -33,6 +33,7 @@ typedef struct {
   RKADK_U32 videoSeq;
   RKADK_CODEC_TYPE_E enCodecType;
   RKADK_VENC_DATA_PROC_FUNC pfnVencDataCB;
+  RKADK_STREAM_TYPE_E enStreamType;
 } STREAM_VIDEO_HANDLE_S;
 
 typedef struct {
@@ -97,7 +98,7 @@ static void RKADK_STREAM_VencOutCb(RKADK_MEDIA_VENC_DATA_S stData,
   }
 
   RKADK_PARAM_STREAM_CFG_S *pstStreamCfg =
-      RKADK_PARAM_GetStreamCfg(pstHandle->u32CamId, RKADK_STREAM_TYPE_PREVIEW);
+      RKADK_PARAM_GetStreamCfg(pstHandle->u32CamId, pstHandle->enStreamType);
   if (!pstStreamCfg) {
     RKADK_LOGE("RKADK_PARAM_GetStreamCfg failed");
     return;
@@ -126,6 +127,7 @@ static void RKADK_STREAM_VencOutCb(RKADK_MEDIA_VENC_DATA_S stData,
   }
 
   memset(&vStreamData, 0, sizeof(RKADK_VIDEO_STREAM_S));
+  vStreamData.enStreamType = pstHandle->enStreamType;
   vStreamData.bEndOfStream = (RKADK_BOOL)stData.stFrame.pstPack->bStreamEnd;
   vStreamData.u32CamId = pstHandle->u32CamId;
   vStreamData.u32Seq = pstHandle->videoSeq;
@@ -263,7 +265,12 @@ RKADK_S32 RKADK_STREAM_VideoInit(RKADK_STREAM_VIDEO_ATTR_S *pstVideoAttr,
     return -1;
   }
 
-  RKADK_LOGI("Preview[%d] Video Init Start...", pstVideoAttr->u32CamId);
+  if (pstVideoAttr->enStreamType != RKADK_STREAM_TYPE_PREVIEW && pstVideoAttr->enStreamType != RKADK_STREAM_TYPE_LIVE) {
+    RKADK_LOGD("Unsupported stream type: %d, default to PREVIEW", pstVideoAttr->enStreamType);
+    pstVideoAttr->enStreamType = RKADK_STREAM_TYPE_PREVIEW;
+  }
+
+  RKADK_LOGI("Preview[%d, %d] Video Init Start...", pstVideoAttr->u32CamId, pstVideoAttr->enStreamType);
   RKADK_BUFINFO("enter preview[%d]", pstVideoAttr->u32CamId);
 
   if (!RKADK_MPI_SYS_CHECK()) {
@@ -272,7 +279,7 @@ RKADK_S32 RKADK_STREAM_VideoInit(RKADK_STREAM_VIDEO_ATTR_S *pstVideoAttr,
   }
 
   RKADK_PARAM_STREAM_CFG_S *pstStreamCfg = RKADK_PARAM_GetStreamCfg(
-      pstVideoAttr->u32CamId, RKADK_STREAM_TYPE_PREVIEW);
+      pstVideoAttr->u32CamId, pstVideoAttr->enStreamType);
   if (!pstStreamCfg) {
     RKADK_LOGE("RKADK_PARAM_GetStreamCfg failed");
     return -1;
@@ -292,6 +299,7 @@ RKADK_S32 RKADK_STREAM_VideoInit(RKADK_STREAM_VIDEO_ATTR_S *pstVideoAttr,
   memset(pVideoHandle, 0, sizeof(STREAM_VIDEO_HANDLE_S));
 
   pVideoHandle->bFirstKeyFrame = true;
+  pVideoHandle->enStreamType = pstVideoAttr->enStreamType;
   pVideoHandle->enCodecType = pstStreamCfg->attribute.codec_type;
   pVideoHandle->u32CamId = pstVideoAttr->u32CamId;
   pVideoHandle->pfnVencDataCB = pstVideoAttr->pfnDataCB;
@@ -300,7 +308,7 @@ RKADK_S32 RKADK_STREAM_VideoInit(RKADK_STREAM_VIDEO_ATTR_S *pstVideoAttr,
                            &stVencChn, &stSrcVpssChn,&stDstVpssChn);
 
   enType = RKADK_PARAM_VencChnMux(pVideoHandle->u32CamId, stVencChn.s32ChnId);
-  if (enType != RKADK_STREAM_TYPE_BUTT && enType != RKADK_STREAM_TYPE_PREVIEW) {
+  if (enType != RKADK_STREAM_TYPE_BUTT && enType != pVideoHandle->enStreamType) {
     switch (enType) {
     case RKADK_STREAM_TYPE_VIDEO_MAIN:
       RKADK_LOGI("Preview and Record main venc[%d] mux", stVencChn.s32ChnId);
@@ -312,8 +320,7 @@ RKADK_S32 RKADK_STREAM_VideoInit(RKADK_STREAM_VIDEO_ATTR_S *pstVideoAttr,
       RKADK_LOGI("Preview and Live venc[%d] mux", stVencChn.s32ChnId);
       break;
     default:
-      RKADK_LOGW("Invaild venc[%d] mux, enType[%d]", stVencChn.s32ChnId,
-                 enType);
+      RKADK_LOGW("Invaild venc[%d] mux, enType[%d]", stVencChn.s32ChnId, enType);
       break;
     }
     pVideoHandle->bVencChnMux = true;
@@ -398,7 +405,7 @@ RKADK_S32 RKADK_STREAM_VideoInit(RKADK_STREAM_VIDEO_ATTR_S *pstVideoAttr,
     }
 
     if (pstStreamCfg->attribute.post_aiisp)
-      RKADK_MEDIA_EnablePostIsp(pVideoHandle->u32CamId, RKADK_STREAM_TYPE_PREVIEW, pstVideoAttr->pstPostIspAttr);
+      RKADK_MEDIA_EnablePostIsp(pVideoHandle->u32CamId, pstVideoAttr->enStreamType, pstVideoAttr->pstPostIspAttr);
 
     RKADK_BUFINFO("create vpss[%d, %d]", pstStreamCfg->attribute.vpss_grp, pstStreamCfg->attribute.vpss_chn);
   }
@@ -412,7 +419,7 @@ RKADK_S32 RKADK_STREAM_VideoInit(RKADK_STREAM_VIDEO_ATTR_S *pstVideoAttr,
   RKADK_BUFINFO("create venc[%d]", stVencChn.s32ChnId);
 
   RK_MPI_VENC_SetSceneMode(stVencChn.s32ChnId, RKADK_ENCODE_SENSE_CVR);
-  RKADK_PARAM_SetVAdvancedParam(pVideoHandle->u32CamId, RKADK_STREAM_TYPE_PREVIEW, pstStreamCfg->attribute);
+  RKADK_PARAM_SetVAdvancedParam(pVideoHandle->u32CamId, pstVideoAttr->enStreamType, pstStreamCfg->attribute);
 
 #if defined(RV1126B) || defined(RV1103B)
   if (pstStreamCfg->attribute.enable_pskip) {
@@ -440,9 +447,9 @@ RKADK_S32 RKADK_STREAM_VideoInit(RKADK_STREAM_VIDEO_ATTR_S *pstVideoAttr,
   //if use isp, set mirror/flip using aiq
   if (!pstSensorCfg->used_isp) {
     if (pstSensorCfg->mirror)
-      RKADK_MEDIA_ToggleVencMirror(pstVideoAttr->u32CamId, RKADK_STREAM_TYPE_PREVIEW, pstSensorCfg->mirror);
+      RKADK_MEDIA_ToggleVencMirror(pstVideoAttr->u32CamId, pstVideoAttr->enStreamType, pstSensorCfg->mirror);
     if (pstSensorCfg->flip)
-      RKADK_MEDIA_ToggleVencFlip(pstVideoAttr->u32CamId, RKADK_STREAM_TYPE_PREVIEW, pstSensorCfg->flip);
+      RKADK_MEDIA_ToggleVencFlip(pstVideoAttr->u32CamId, pstVideoAttr->enStreamType, pstSensorCfg->flip);
   }
 
   ret = RKADK_STREAM_VencGetData(pVideoHandle->u32CamId, &stVencChn, pVideoHandle);
@@ -478,7 +485,7 @@ RKADK_S32 RKADK_STREAM_VideoInit(RKADK_STREAM_VIDEO_ATTR_S *pstVideoAttr,
   RKADK_BUFINFO("preview bind[%d, %d, %d]", stViChn.s32ChnId, stSrcVpssChn.s32ChnId, stVencChn.s32ChnId);
 
   *ppHandle = (RKADK_MW_PTR)pVideoHandle;
-  RKADK_LOGI("Preview[%d] Video Init End...", pVideoHandle->u32CamId);
+  RKADK_LOGI("Preview[%d, %d] Video Init End...", pVideoHandle->u32CamId, pstVideoAttr->enStreamType);
   return 0;
 
 failed:
@@ -508,10 +515,9 @@ RKADK_S32 RKADK_STREAM_VideoDeInit(RKADK_MW_PTR pHandle) {
 
   RKADK_LOGI("Preview[%d] Video DeInit Start...", pstHandle->u32CamId);
 
-  RKADK_PARAM_STREAM_CFG_S *pstStreamCfg =
-      RKADK_PARAM_GetStreamCfg(pstHandle->u32CamId, RKADK_STREAM_TYPE_PREVIEW);
+  RKADK_PARAM_STREAM_CFG_S *pstStreamCfg = RKADK_PARAM_GetStreamCfg(pstHandle->u32CamId, pstHandle->enStreamType);
   if (!pstStreamCfg) {
-    RKADK_LOGE("RKADK_PARAM_GetStreamCfg failed");
+    RKADK_LOGE("RKADK_PARAM_GetStreamCfg[%d] failed", pstHandle->enStreamType);
     return -1;
   }
 
@@ -589,8 +595,7 @@ RKADK_S32 RKADK_STREAM_VencStart(RKADK_MW_PTR pHandle, RKADK_S32 s32FrameCnt) {
   if (pstHandle->start)
     return 0;
 
-  pstStreamCfg =
-      RKADK_PARAM_GetStreamCfg(pstHandle->u32CamId, RKADK_STREAM_TYPE_PREVIEW);
+  pstStreamCfg = RKADK_PARAM_GetStreamCfg(pstHandle->u32CamId, pstHandle->enStreamType);
   if (!pstStreamCfg) {
     RKADK_LOGE("RKADK_PARAM_GetStreamCfg failed");
     return -1;
@@ -621,7 +626,7 @@ RKADK_S32 RKADK_STREAM_VencStop(RKADK_MW_PTR pHandle) {
   if (!pstHandle->start)
     return 0;
 
-  pstStreamCfg = RKADK_PARAM_GetStreamCfg(pstHandle->u32CamId, RKADK_STREAM_TYPE_PREVIEW);
+  pstStreamCfg = RKADK_PARAM_GetStreamCfg(pstHandle->u32CamId, pstHandle->enStreamType);
   if (!pstStreamCfg) {
     RKADK_LOGE("RKADK_PARAM_GetStreamCfg failed");
     return -1;
@@ -648,7 +653,7 @@ RKADK_S32 RKADK_STREAM_VideoReset(RKADK_MW_PTR pHandle) {
   pstHandle = (STREAM_VIDEO_HANDLE_S *)pHandle;
   RKADK_CHECK_CAMERAID(pstHandle->u32CamId, RKADK_FAILURE);
 
-  pstStreamCfg = RKADK_PARAM_GetStreamCfg(pstHandle->u32CamId, RKADK_STREAM_TYPE_PREVIEW);
+  pstStreamCfg = RKADK_PARAM_GetStreamCfg(pstHandle->u32CamId, pstHandle->enStreamType);
   if (!pstStreamCfg) {
     RKADK_LOGE("RKADK_PARAM_GetStreamCfg failed");
     return -1;
@@ -669,11 +674,22 @@ RKADK_S32 RKADK_STREAM_VideoReset(RKADK_MW_PTR pHandle) {
 
 RKADK_S32 RKADK_STREAM_GetVideoInfo(RKADK_U32 u32CamId,
                                     RKADK_VIDEO_INFO_S *pstVideoInfo) {
+  return RKADK_STREAM_GetVideoInfoEx(u32CamId, RKADK_STREAM_TYPE_PREVIEW, pstVideoInfo);
+}
+
+RKADK_S32 RKADK_STREAM_GetVideoInfoEx(RKADK_U32 u32CamId,
+                                    RKADK_STREAM_TYPE_E enStreamType,
+                                    RKADK_VIDEO_INFO_S *pstVideoInfo) {
   RKADK_PARAM_STREAM_CFG_S *pstStreamCfg = NULL;
   RKADK_PARAM_SENSOR_CFG_S *pstSensorCfg = NULL;
 
   RKADK_CHECK_POINTER(pstVideoInfo, RKADK_FAILURE);
   RKADK_CHECK_CAMERAID(u32CamId, RKADK_FAILURE);
+
+  if (enStreamType != RKADK_STREAM_TYPE_PREVIEW && enStreamType != RKADK_STREAM_TYPE_LIVE) {
+    RKADK_LOGE("Unsupport stream type[%d]", enStreamType);
+    return -1;
+  }
 
   pstSensorCfg = RKADK_PARAM_GetSensorCfg(u32CamId);
   if (!pstSensorCfg) {
@@ -681,8 +697,7 @@ RKADK_S32 RKADK_STREAM_GetVideoInfo(RKADK_U32 u32CamId,
     return -1;
   }
 
-  pstStreamCfg =
-      RKADK_PARAM_GetStreamCfg(u32CamId, RKADK_STREAM_TYPE_PREVIEW);
+  pstStreamCfg = RKADK_PARAM_GetStreamCfg(u32CamId, enStreamType);
   if (!pstStreamCfg) {
     RKADK_LOGE("RKADK_PARAM_GetStreamCfg failed");
     return -1;

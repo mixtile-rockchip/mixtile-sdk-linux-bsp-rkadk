@@ -48,6 +48,7 @@ typedef struct {
   RKADK_U32 u32Seq;               /* <the list number of stream */
   RKADK_BOOL bEndOfStream;        /* <frame end flag */
   RKADK_U32 u32CamId;
+  RKADK_STREAM_TYPE_E enStreamType;
 } RKADK_VIDEO_STREAM_S;
 
 typedef RKADK_S32 (*RKADK_VENC_DATA_PROC_FUNC)(
@@ -94,6 +95,7 @@ typedef struct {
 
 typedef struct {
   RKADK_U32 u32CamId;
+  RKADK_STREAM_TYPE_E enStreamType;     //only support PREVIEW or LIVE, default PREVIEW
   RKADK_VENC_DATA_PROC_FUNC pfnDataCB;
   RKADK_POST_ISP_ATTR_S *pstPostIspAttr;
 } RKADK_STREAM_VIDEO_ATTR_S;
@@ -110,6 +112,10 @@ RKADK_S32 RKADK_STREAM_VencStop(RKADK_MW_PTR pHandle);
 RKADK_S32 RKADK_STREAM_VideoReset(RKADK_MW_PTR pHandle);
 
 RKADK_S32 RKADK_STREAM_GetVideoInfo(RKADK_U32 u32CamId,
+                                    RKADK_VIDEO_INFO_S *pstVideoInfo);
+
+RKADK_S32 RKADK_STREAM_GetVideoInfoEx(RKADK_U32 u32CamId,
+                                    RKADK_STREAM_TYPE_E enStreamType,
                                     RKADK_VIDEO_INFO_S *pstVideoInfo);
 
 RKADK_S32 RKADK_STREAM_AudioInit(RKADK_STREAM_AUDIO_ATTR_S *pstAudioAttr, RKADK_MW_PTR *ppHandle);
