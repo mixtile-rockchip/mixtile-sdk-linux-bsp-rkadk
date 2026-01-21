@@ -126,7 +126,7 @@ static const struct RKADK_FORMAT_MAP fromat[] = {
 };
 
 static int g_dumpBufinfo = 0;
-static bool g_bSysInit = false;
+static int g_sysInit = 0;
 static RKADK_MEDIA_CONTEXT_S g_stMediaCtx;
 static int g_bVpssGrpInitCnt[VPSS_MAX_GRP_NUM] = {0};
 static int g_bVoLayerDevInitCnt[VO_MAX_LAYER_NUM][VO_MAX_DEV_NUM] = {0};
@@ -463,7 +463,7 @@ static RKADK_S32 RKADK_MEDIA_GetIdx(RKADK_MEDIA_INFO_S *pstInfo, int count,
 RKADK_S32 RKADK_MPI_SYS_Init() {
   int ret = 0;
 
-  if (!g_bSysInit) {
+  if (!g_sysInit) {
     RKADK_VERSION_Dump();
     ret = RKADK_MEDIA_CtxInit();
     if (ret) {
@@ -476,11 +476,10 @@ RKADK_S32 RKADK_MPI_SYS_Init() {
       RKADK_LOGE("RK_MPI_SYS_Init failed[%d]", ret);
       return ret;
     }
-    g_bSysInit = true;
   } else {
-    RKADK_LOGI("System has been initialized");
+    RKADK_LOGD("System has been initialized");
   }
-
+  g_sysInit++;
   RKADK_LOGI("System init success");
   return 0;
 }
@@ -488,7 +487,10 @@ RKADK_S32 RKADK_MPI_SYS_Init() {
 RKADK_S32 RKADK_MPI_SYS_Exit() {
   int ret;
 
-  if (g_bSysInit) {
+  if (!g_sysInit) {
+    RKADK_LOGD("System has been deinitialized");
+    return 0;
+  } else if (g_sysInit == 1) {
     RKADK_MEDIA_CtxDeInit();
     RK_MPI_VO_CloseFd();
 
@@ -497,17 +499,17 @@ RKADK_S32 RKADK_MPI_SYS_Exit() {
       RKADK_LOGE("RK_MPI_SYS_Exit failed[%d]", ret);
       return ret;
     }
-    g_bSysInit = false;
-  } else {
-    RKADK_LOGI("System has been deinitialized");
+    RKADK_LOGI("System deinit success");
   }
-
-  RKADK_LOGI("System deinit success");
+  g_sysInit--;
   return 0;
 }
 
 bool RKADK_MPI_SYS_CHECK() {
-  return g_bSysInit;
+  if (g_sysInit > 0)
+    return true;
+  else
+    return false;
 }
 
 #ifndef OS_RTT
