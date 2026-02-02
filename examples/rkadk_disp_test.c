@@ -56,8 +56,8 @@ static void print_usage(const RKADK_CHAR *name) {
          "without this option aiq should run in other application\n");
   printf("\t-I: camera id, Default 0\n");
   printf("\t-p: param ini directory path, Default:/data/rkadk\n");
-  printf("\t-w: the width of the physical size of the screen, default rk3576/rv1126b = 1080, other chip = 720\n");
-  printf("\t-h: the height of the physical size of the screen, default rk3576/rv1126b = 1920, other chip = 1280\n");
+  printf("\t-w: the width of the physical size of the screen, default rk3576/rk3572/rv1126b = 1080, other chip = 720\n");
+  printf("\t-h: the height of the physical size of the screen, default rk3576/rk3572/rv1126b = 1920, other chip = 1280\n");
   printf("\t-r: rotation, Default: 1(90), options: 0(0), 1(90), 2(180), 3(270)\n");
   printf("\t-H: enable horizontal splicing display, Default: disable\n");
   printf("\t-V: enable vertical splicing display, Default: disable\n");
@@ -150,7 +150,7 @@ int main(int argc, char *argv[]) {
   RKADK_PARAM_CODEC_CFG_S stCodecType;
   DISP_TEST_CTX_S *pCtx = &g_ctx;
 
-#if defined(RK3576) || defined(RV1126B)
+#if defined(RK3576) || defined(RK3572) || defined(RV1126B)
   u32Width = 1080;
   u32Height = 1920;
 #else

@@ -264,7 +264,7 @@ static RKADK_S32 MuxerViInit(RKADK_U32 u32DevId, RKADK_S32 s32ViChnId, VI_CHN_AT
       return ret;
     }
 
-#ifdef RV1126B
+#if defined(RV1126B) || defined(RK3572)
     VI_PARAM_MOD_S stModParam;
     memset(&stModParam, 0, sizeof(stModParam));
     stModParam.enViModType = VI_EXT_CHN_MODE;
@@ -1689,6 +1689,8 @@ int main(int argc, char *argv[]) {
   RKADK_LOGP("pIFile = %s", pIFile);
   RKADK_LOGP("pPFile = %s", pPFile);
   RKADK_LOGP("number: %d", pCtx->number);
+
+  pCtx->stThumbCtx.u32ViChn = pCtx->u32StreamCnt;
 
   if (pCtx->enCodecType > RKADK_CODEC_TYPE_H265) {
     RKADK_LOGE("invalid codec type(%d)", pCtx->enCodecType);

@@ -816,6 +816,7 @@ int RKADK_MUXER_WriteVideoFrame(RKADK_MUXER_DATA_S stData, void *handle) {
   MUXER_BUF_CELL_S cell;
   MUXER_BUF_CELL_S *pstCell;
   RKADK_U32 framerate = 0;
+  RKADK_U64 u64Pts = 0;
   RKADK_ISP_FRAME_MODE enFrameMode = MULTI_FRAME_MODE;
 
   RKADK_CHECK_POINTER(handle, RKADK_FAILURE);
@@ -848,10 +849,14 @@ int RKADK_MUXER_WriteVideoFrame(RKADK_MUXER_DATA_S stData, void *handle) {
   }
 #endif
 
+  u64Pts = stData.u64Pts;
   if (pstMuxerHandle->bFirstKeyFrame && stData.isKeyFrame) {
     RKADK_KLOG("Muxer[%d] venc[%d] first key frame pts: %lld",
                pstMuxerHandle->muxerId, pstMuxerHandle->s32VencChn, stData.u64Pts);
     pstMuxerHandle->bFirstKeyFrame = false;
+
+    if (u64Pts == 0)
+      u64Pts = 1;
   }
 
   cell.buf = (unsigned char *)RK_MPI_MB_Handle2VirAddr(stData.pMbBlk);
@@ -861,7 +866,7 @@ int RKADK_MUXER_WriteVideoFrame(RKADK_MUXER_DATA_S stData, void *handle) {
   }
 
   cell.isKeyFrame = stData.isKeyFrame;
-  cell.pts = stData.u64Pts;
+  cell.pts = u64Pts;
   cell.size = stData.u32Len;
   cell.bIsPool = true;
   cell.pool = &pstMuxerHandle->stVFree;
@@ -875,17 +880,15 @@ int RKADK_MUXER_WriteVideoFrame(RKADK_MUXER_DATA_S stData, void *handle) {
 
 #ifdef RKADK_MUXER_TEST
   if (pstMuxer->enRecType != RKADK_REC_TYPE_NORMAL) {
-    pstMuxerHandle->S64DiffPts = stData.u64Pts - pstMuxerHandle->u32PrePts;
-    pstMuxerHandle->u32PrePts = stData.u64Pts;
-    printf("\n\n");
-    printf("Muxer[%d]: pts: %lld, frameCnt: %d, S64DiffPts: %lld\n\n", pstMuxerHandle->muxerId, stData.u64Pts, pstMuxerHandle->frameCnt, pstMuxerHandle->S64DiffPts);
-
-#if defined(RV1106_1103) || defined(RV1103B) || defined(RV1126B)
+#if defined(RV1106_1103) || defined(RV1103B) || defined(RV1126B)|| defined(RK3572)
     system("cat /proc/rkisp-vir0 | grep frame");
+
+#if defined(RV1126B)|| defined(RK3572)
+    system("cat /proc/rkvpss-vir0");
+#endif
 #else
     system("cat /proc/rkispp0 | grep frame");
 #endif
-
     printf("\n\n");
   }
 
@@ -893,7 +896,7 @@ int RKADK_MUXER_WriteVideoFrame(RKADK_MUXER_DATA_S stData, void *handle) {
   pstMuxerHandle->u32PrePts = stData.u64Pts;
   pstMuxerHandle->u32DiffSeq = cell.seq - pstMuxerHandle->u32PreSeq;
   pstMuxerHandle->u32PreSeq = cell.seq;
-  printf("Muxer[%d]: S64DiffPts: %lld, seq: %d, u32DiffSeq: %d\n", pstMuxerHandle->muxerId, pstMuxerHandle->S64DiffPts, cell.seq, pstMuxerHandle->u32DiffSeq);
+  printf("Muxer[%d]: pts: %lld, S64DiffPts: %lld, seq: %d, u32DiffSeq: %d\n", pstMuxerHandle->muxerId, stData.u64Pts, pstMuxerHandle->S64DiffPts, cell.seq, pstMuxerHandle->u32DiffSeq);
 #endif
 
   RKADK_MUXER_CheckWriteSpeed(pstMuxerHandle);

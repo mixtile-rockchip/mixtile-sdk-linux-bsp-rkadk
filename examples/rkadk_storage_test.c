@@ -181,6 +181,8 @@ RKADK_S32 SetDevAttr(RKADK_STR_DEV_ATTR *pstDevAttr) {
   sprintf(pstDevAttr->cMountPath, "/mnt/sdcard");
 #ifdef RK3576
   sprintf(pstDevAttr->cDevPath, "/dev/mmcblk1p1");
+#elif defined(RK3572)
+  sprintf(pstDevAttr->cDevPath, "/dev/mmcblk0p1");
 #else
   sprintf(pstDevAttr->cDevPath, "/dev/mmcblk2p1");
 #endif

@@ -177,7 +177,7 @@ void param_init(RKADK_PLAYER_FRAME_INFO_S *pstFrmInfo) {
 
   memset(pstFrmInfo, 0, sizeof(RKADK_PLAYER_FRAME_INFO_S));
 #ifndef OS_RTT
-#if defined(RK3576) || defined(RV1126B)
+#if defined(RK3576) || defined(RK3572) || defined(RV1126B)
   pstFrmInfo->u32DispWidth = 1080;
   pstFrmInfo->u32DispHeight = 1920;
 #else
@@ -214,7 +214,7 @@ void param_init(RKADK_PLAYER_FRAME_INFO_S *pstFrmInfo) {
   pstFrmInfo->stSyncInfo.u16Vfb = 194;
   pstFrmInfo->stSyncInfo.u16Vpw = 6;
   pstFrmInfo->enVoSpliceMode = SPLICE_MODE_RGA;
-#ifdef RK3576
+#if defined(RK3576) || defined(RK3572)
   pstFrmInfo->u32VoDev = 1;
   pstFrmInfo->u32VoLay = 5;
 #endif

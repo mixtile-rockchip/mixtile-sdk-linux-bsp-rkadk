@@ -3004,10 +3004,12 @@ RKADK_S32 RKADK_PLAYER_SetDataSource(RKADK_MW_PTR pPlayer,
     }
 
     if (pstPlayer->stDemuxerParam.pVideoCodec != NULL) {
+#if defined(RV1106_1103) || defined(RV1103B)
       if (strcmp(pstPlayer->stDemuxerParam.pVideoCodec, "h264")) {
         RKADK_LOGE("Unsupported video format(%s)", pstPlayer->stDemuxerParam.pVideoCodec);
         goto __FAILED;
       }
+#endif
 
       if (pstPlayer->stDemuxerParam.videoWidth <= 0 || pstPlayer->stDemuxerParam.videoHeigh <= 0) {
         RKADK_LOGE("error: videoWidth = %d\n, videoHeigh = %d\n", pstPlayer->stDemuxerParam.videoWidth,

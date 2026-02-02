@@ -889,6 +889,11 @@ static bool RKADK_PHOTO_EnableJpegSlice(RKADK_U32 u32CamId,
   RKADK_U32 u32ViWidth = pstPhotoCfg->vi_attr.stChnAttr.stSize.u32Width;
   RKADK_U32 u32ViHeight = pstPhotoCfg->vi_attr.stChnAttr.stSize.u32Height;
 
+#if !defined(RV1106_1103) && !defined(RV1103B) && !defined(RV1126B)
+  RKADK_LOGI("Only RV1106_1103 or RV1103B or RV1126B support jpeg slice");
+  return false;
+#endif
+
   if (!pstPhotoCfg->jpeg_slice)
     return false;
 

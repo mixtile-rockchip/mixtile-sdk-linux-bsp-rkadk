@@ -104,6 +104,35 @@ extern "C" {
 #define DEF_WIDTH_VI_2 1920
 #define DEF_HEIGHT_VI_2 1080
 
+#elif defined(RK3572)
+/* isp: rkisp_mainpath rkisp_selfpath
+ * vpss online: rkispp_scale0 rkispp_scale1 rkispp_scale2 rkispp_scale3 rkispp_scale4 rkispp_scale5
+*/
+#define RKADK_ISPP_VI_NODE_CNT 4
+
+/* sensor default parameters */
+#define SENSOR_MAX_WIDTH 3840
+#define SENSOR_MAX_HEIGHT 2160
+
+//default vi device name
+#define DEF_DEVICE_NEME_VI_0 "rkispp_scale0"
+#define DEF_DEVICE_NEME_VI_1 "rkispp_scale1"
+#define DEF_DEVICE_NEME_VI_2 "rkispp_scale2"
+#define DEF_DEVICE_NEME_VI_3 "rkispp_scale3"
+
+// default vi module
+#define DEF_MODULE_VI_0 "RECORD_MAIN|PHOTO"
+#define DEF_MODULE_VI_1 "RECORD_SUB|PREVIEW|LIVE"
+#define DEF_MODULE_VI_2 "DISP"
+#define DEF_MODULE_VI_3 "THUMB"
+
+//default vi resolution
+#define DEF_WIDTH_VI_1 1280
+#define DEF_HEIGHT_VI_1 720
+
+#define DEF_WIDTH_VI_2 1920
+#define DEF_HEIGHT_VI_2 1080
+
 #else
 // rkispp_m_bypass rkispp_scale0 rkispp_scale1 rkispp_scale2
 #define RKADK_ISPP_VI_NODE_CNT 4

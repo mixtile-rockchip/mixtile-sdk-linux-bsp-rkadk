@@ -1970,7 +1970,7 @@ PIXEL_FORMAT_E RKADK_PARAM_GetPixFmt(char *pixFmt,
 
   *enCompressMode = COMPRESS_MODE_NONE;
 
-#ifdef RV1126B
+#if defined(RV1126B) || defined(RK3572)
   if (!strcmp(pixFmt, "RKFBC0")) {
     enPixelFormat = RK_FMT_YUV420SP;
     *enCompressMode = COMPRESS_RFBC_64x4;
@@ -2156,7 +2156,7 @@ static RKADK_S32 RKADK_PARAM_SetStreamViAttr(RKADK_S32 s32CamId,
   pstStreamCfg->vi_attr.stChnAttr.stFrameRate.s32SrcFrameRate = -1;
   pstStreamCfg->vi_attr.stChnAttr.stFrameRate.s32DstFrameRate = -1;
 
-#ifdef RV1126B
+#if defined(RV1126B) || defined(RK3572)
   if (pstStreamCfg->vi_attr.stChnAttr.enCompressMode == COMPRESS_RFBC_64x4 && pstViCfg->chn_id != 2 && pstViCfg->chn_id != 3) {
     RKADK_LOGE("only support chn 2 or 3 channel to use COMPRESS_RFBC_64x4");
     return -1;
@@ -2216,7 +2216,7 @@ static RKADK_S32 RKADK_PARAM_SetPhotoViAttr(RKADK_S32 s32CamId) {
   pstPhotoCfg->vi_attr.stChnAttr.stFrameRate.s32SrcFrameRate = -1;
   pstPhotoCfg->vi_attr.stChnAttr.stFrameRate.s32DstFrameRate = -1;
 
-#ifdef RV1126B
+#if defined(RV1126B) || defined(RK3572)
   if (pstPhotoCfg->vi_attr.stChnAttr.enCompressMode == COMPRESS_RFBC_64x4 && pstViCfg->chn_id != 2 && pstViCfg->chn_id != 3) {
     RKADK_LOGE("only support chn 2 or 3 channel to use COMPRESS_RFBC_64x4");
     return -1;
@@ -2283,7 +2283,7 @@ static RKADK_S32 RKADK_PARAM_SetRecViAttr(RKADK_S32 s32CamId) {
     pstRecCfg->vi_attr[i].stChnAttr.stFrameRate.s32DstFrameRate = -1;
   }
 
-#ifdef RV1126B
+#if defined(RV1126B) || defined(RK3572)
   if (pstRecCfg->vi_attr[i].stChnAttr.enCompressMode == COMPRESS_RFBC_64x4 && pstViCfg->chn_id != 2 && pstViCfg->chn_id != 3) {
     RKADK_LOGE("only support chn 2 or 3 channel to use COMPRESS_RFBC_64x4");
     return -1;
@@ -2350,7 +2350,7 @@ static RKADK_S32 RKADK_PARAM_SetDispViAttr(RKADK_S32 s32CamId) {
   pstDispCfg->vi_attr.stChnAttr.stFrameRate.s32SrcFrameRate = -1;
   pstDispCfg->vi_attr.stChnAttr.stFrameRate.s32DstFrameRate = -1;
 
-#ifdef RV1126B
+#if defined(RV1126B) || defined(RK3572)
   if (pstDispCfg->vi_attr.stChnAttr.enCompressMode == COMPRESS_RFBC_64x4 && pstViCfg->chn_id != 2 && pstViCfg->chn_id != 3) {
     RKADK_LOGE("only support chn 2 or 3 channel to use COMPRESS_RFBC_64x4");
     return -1;
@@ -2403,7 +2403,7 @@ static RKADK_S32 RKADK_PARAM_SetThumbViAttr(RKADK_S32 s32CamId) {
   pstThumbCfg->vi_attr.stChnAttr.stFrameRate.s32SrcFrameRate = -1;
   pstThumbCfg->vi_attr.stChnAttr.stFrameRate.s32DstFrameRate = -1;
 
-#ifdef RV1126B
+#if defined(RV1126B) || defined(RK3572)
   if (pstThumbCfg->vi_attr.stChnAttr.enCompressMode == COMPRESS_RFBC_64x4 && pstViCfg->chn_id != 2 && pstViCfg->chn_id != 3) {
     RKADK_LOGE("only support chn 2 or 3 channel to use COMPRESS_RFBC_64x4");
     return -1;
@@ -3269,11 +3269,7 @@ static RKADK_S32 RKADK_PARAM_SetVencStaticWeight(RKADK_U32 u32CamId, char *modul
   RKADK_S32 s32FrmNum = -1, s32Madp16Th = -1, s32Skip16Weight = -1, s32Skip32Weight = -1;
 
   snprintf(entry, RKADK_BUFFER_LEN, "%s:static_frm_num", module);
-#ifdef RV1126B
   s32FrmNum = RKADK_IniGetInt(u32CamId, entry, -1);
-#else
-  s32FrmNum = RKADK_IniGetInt(u32CamId, entry, -1);
-#endif
 
   snprintf(entry, RKADK_BUFFER_LEN, "%s:madp16_th", module);
   s32Madp16Th = RKADK_IniGetInt(u32CamId, entry, -1);

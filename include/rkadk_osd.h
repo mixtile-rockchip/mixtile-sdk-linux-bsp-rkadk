@@ -23,10 +23,11 @@ extern "C" {
 
 #include "rkadk_common.h"
 
-/*| chip name      | encode type support do osd   |
-  | -------------  | ---------------------------- |
+/*| chip name              | encode type support do osd   |
+  | ---------------------  | ---------------------------- |
   | RV1106/RV1103/RV1126B  | H264/H265/JPEG/MJPEG         |
-  | RV1109/RV1126/RK3576  | H264/H265                    |
+  | RV1109/RV1126          | H264/H265                    |
+  | RK3576/RK3572          | none
 
   if the encoder does not support osd, configure
   the extral mode and use rga to do osd */

@@ -368,7 +368,7 @@ static RKADK_U32 RKADK_MPI_VPSS_CreateGrp(RKADK_S32 s32VpssGrp, VPSS_GRP_ATTR_S 
       return -1;
     }
 
-#ifdef RV1126B
+#if defined(RV1126B)
     pstVpssGrpAttr->enVProcDev = (VIDEO_PROC_DEV_TYPE_E)pstCommCfg->vpss_devcie;
 #endif
 
@@ -879,7 +879,7 @@ static RKADK_S32 RKADK_MPI_VI_DevInit(RKADK_U32 u32CamId, RKADK_U32 u32DevId) {
       return ret;
     }
 
-#ifdef RV1126B
+#if defined(RV1126B) || defined(RK3572)
     VI_PARAM_MOD_S stModParam;
     memset(&stModParam, 0, sizeof(stModParam));
     stModParam.enViModType = VI_EXT_CHN_MODE;
@@ -1373,7 +1373,7 @@ static void RKADK_MEDIA_CheckVoParam(VO_VIDEO_LAYER_ATTR_S *pstLayerAttr, VO_CHN
 
 RKADK_VOID RKADK_MPI_VO_CheckDefaultID(RKADK_S32 *VoDev, RKADK_S32 *VoLayer) {
   if (VoDev && *VoDev == -1) {
-#if defined (RK3576)
+#if defined (RK3576) || defined (RK3572)
     *VoDev = 1;
 #else
     *VoDev = 0;
@@ -1381,7 +1381,7 @@ RKADK_VOID RKADK_MPI_VO_CheckDefaultID(RKADK_S32 *VoDev, RKADK_S32 *VoLayer) {
   }
 
   if (VoLayer && *VoLayer == -1) {
-#if defined (RK3576)
+#if defined (RK3576) || defined (RK3572)
     *VoLayer = 5;
 #elif defined (RK3506)
     *VoLayer = 1;
@@ -1693,9 +1693,9 @@ static void *RKADK_MEDIA_GetVencMb(void *params) {
 
         //dump video info
         if (g_stMediaCtx.dumpDebugInfo) {
-#if defined(RV1106_1103) || defined(RV1103B) || defined(RV1126B)
+#if defined(RV1106_1103) || defined(RV1103B) || defined(RV1126B) || defined(RK3572)
           system("cat /proc/rkisp-vir0 | grep frame");
-#ifdef RV1126B
+#if defined(RV1126B) || defined(RK3572)
           system("cat /proc/rkvpss-vir0");
 #endif
           system("cat /dev/mpi/vsys");
