@@ -2886,7 +2886,7 @@ RKADK_S32 RKADK_PLAYER_SetDataSource(RKADK_MW_PTR pPlayer,
     pstPlayer->stFadeInParam.u32SetDataSourceCnt++;
   }
 
-  if((suffix && !strcmp(suffix, ".mp4")) || (suffix && !strcmp(suffix, ".ts")) || pstPlayer->bIsNetRTStream) {
+  if((suffix && !strcmp(suffix, ".mp4")) || (suffix && !strcmp(suffix, ".ts")) || (suffix && !strcmp(suffix, ".flv")) || pstPlayer->bIsNetRTStream) {
     pstPlayer->stDemuxerParam.pstReadPacketCallback.pfnReadVideoPacketCallback = DoPullDemuxerVideoPacket;
     pstPlayer->stDemuxerParam.pstReadPacketCallback.pfnReadAudioPacketCallback = DoPullDemuxerAudioPacket;
 
