@@ -216,9 +216,6 @@ static bool RKADK_RECORD_EnableAudio(RKADK_S32 s32CamId) {
 
   switch (pstAudioCfg->codec_type) {
   case RKADK_CODEC_TYPE_MP3:
-    bEnable = true;
-    break;
-
   case RKADK_CODEC_TYPE_MP2:
     if (pstRecCfg->file_type == RKADK_MUXER_TYPE_FLV)
       bEnable = false;
