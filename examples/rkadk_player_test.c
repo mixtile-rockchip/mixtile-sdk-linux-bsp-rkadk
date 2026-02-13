@@ -44,7 +44,7 @@ extern int optind;
 extern char *optarg;
 static bool is_quit = false;
 static bool is_destroy = false;
-static RKADK_CHAR optstr[] = "i:x:y:W:H:r:a:s:P:I:t:F:T:l:c:d:O:S:V:R:w:C:A:M:N:B:mfvbDhE";
+static RKADK_CHAR optstr[] = "i:x:y:W:H:r:a:s:P:I:t:F:T:l:c:d:O:S:V:R:w:C:A:M:N:B:z:Z:mfvbDhE";
 
 static struct option long_optstr[] = {
     {"input", required_argument, 0, 'i'},
@@ -80,6 +80,8 @@ static struct option long_optstr[] = {
     {"black_background", no_argument, 0, 'b'},
     {"demuxer", no_argument, 0, 'D'},
     {"smooth_loop", no_argument, 0, 'E'},
+    {"input2", required_argument, 0, 'z'},
+    {"adec_chn_cnt", required_argument, 0, 'Z'},
     {"help", no_argument, 0, 'h'},
     {0, 0, 0, 0}
 };
@@ -124,6 +126,8 @@ static void print_usage(const RKADK_CHAR *name) {
   printf("\t-B: --fade_frame:           fade in config frames, Default: 0\n");
   printf("\t-E: --smooth_loop:          enable smooth loop play, need config loop play count when enable, Default: disable\n");
   printf("\t--: --vdec_chn:             vdec channel index, Default: 0\n");
+  printf("\t-z: --input2:                input url, Default: /etc/bsa_file/8k8bpsMono.wav\n");
+  printf("\t-Z: --adec_chn_cnt:         adec chn count, Default: 0\n");
   printf("\t-h: --help:                 help\n");
 }
 
@@ -445,10 +449,12 @@ static int DemuxerSetDataParam(RKADK_MW_PTR pPlayer, char *file,
 int main(int argc, char *argv[]) {
   int c, ret, transport = 0;
   char *file = "/userdata/16000_2.mp3";
+  char *file1 = "/userdata/16000_2.mp3";
   RKADK_BOOL bVideoEnable = false;
   RKADK_BOOL bAudioEnable = true;
   RKADK_BOOL bBlackBackgroundEnable = false;
   RKADK_MW_PTR pPlayer = NULL;
+  RKADK_MW_PTR pPlayer1 = NULL;
   RKADK_S64 seekTimeInMs = 0, maxSeekTimeInMs = (RKADK_S64)pow(2, 63) / 1000;
   pthread_t getPosition = 0;
   RKADK_U32 duration = 0;
@@ -574,6 +580,12 @@ int main(int argc, char *argv[]) {
     case OPT_VDEC_CHN:
       stPlayCfg.stVdecCfg.u32VdecChnId = atoi(optarg);
       break;
+    case 'z':
+      file1 = optarg;
+      break;
+    case 'Z':
+      stPlayCfg.stAudioCfg.s32AdecChnCnt = atoi(optarg);
+      break;
     case 'h':
     default:
       print_usage(argv[0]);
@@ -648,6 +660,14 @@ int main(int argc, char *argv[]) {
     return -1;
   }
 
+  if (stPlayCfg.stAudioCfg.s32AdecChnCnt > 1) {
+    stPlayCfg.stAudioCfg.u32AdecChnId = 1;
+    if (RKADK_PLAYER_Create(&pPlayer1, &stPlayCfg)) {
+      RKADK_LOGE("RKADK_PLAYER_Create pPlayer1 failed");
+      goto __EXIT;
+    }
+  }
+
   if (smooth_loop)
     RKADK_PLAYER_SmoothPlayEnable(pPlayer);
 
@@ -666,12 +686,26 @@ int main(int argc, char *argv[]) {
       RKADK_LOGE("SetDataSource failed, ret = %d", ret);
       goto __EXIT;
     }
+    if (stPlayCfg.stAudioCfg.s32AdecChnCnt > 1) {
+      ret = RKADK_PLAYER_SetDataSource(pPlayer1, file1);
+      if (ret) {
+        RKADK_LOGE("SetDataSource pPlayer1 failed, ret = %d", ret);
+        goto __EXIT;
+      }
+    }
   }
 
   ret = RKADK_PLAYER_Prepare(pPlayer);
   if (ret) {
     RKADK_LOGE("Prepare failed, ret = %d", ret);
     goto __EXIT;
+  }
+  if (stPlayCfg.stAudioCfg.s32AdecChnCnt > 1) {
+    ret = RKADK_PLAYER_Prepare(pPlayer1);
+    if (ret) {
+      RKADK_LOGE("Prepare pPlayer1 failed, ret = %d", ret);
+      goto __EXIT;
+    }
   }
 
   RKADK_PLAYER_GetDuration(pPlayer, &duration);
@@ -696,6 +730,13 @@ int main(int argc, char *argv[]) {
   if (ret) {
     RKADK_LOGE("Play failed, ret = %d", ret);
     return -1;
+  }
+  if (stPlayCfg.stAudioCfg.s32AdecChnCnt > 1) {
+    ret = RKADK_PLAYER_Play(pPlayer1);
+    if (ret) {
+      RKADK_LOGE("Play pPlayer1 failed, ret = %d", ret);
+      return -1;
+    }
   }
   loop_count--;
 
@@ -924,6 +965,10 @@ __EXIT:
   }
 
   RKADK_PLAYER_Destroy(pPlayer);
+  if (stPlayCfg.stAudioCfg.s32AdecChnCnt > 1) {
+    RKADK_PLAYER_Destroy(pPlayer1);
+    pPlayer1 = NULL;
+  }
 
   if (getPosition)
     pthread_join(getPosition, RKADK_NULL);
@@ -943,11 +988,13 @@ typedef struct {
 static void playerMain(void *arg) {
   int c, ret, transport = 0;
   char *file = "16000_2.mp3";
+  char *file1 = "16000_2.mp3";
   RKADK_BOOL bVideoEnable = false;
   RKADK_BOOL bAudioEnable = true;
   RKADK_BOOL bBlackBackgroundEnable = false;
   RKADK_ARG *argCfg = (RKADK_ARG *)arg;
   RKADK_MW_PTR pPlayer = NULL;
+  RKADK_MW_PTR pPlayer1 = NULL;
   RKADK_S64 seekTimeInMs = 0, maxSeekTimeInMs = (RKADK_S64)pow(2, 63) / 1000;
   pthread_t getPosition = 0;
   RKADK_U32 duration = 0;
@@ -1061,6 +1108,12 @@ static void playerMain(void *arg) {
     case 'E':
       smooth_loop = 1;
       break;
+    case 'z':
+      file1 = optarg;
+      break;
+    case 'Z':
+      stPlayCfg.stAudioCfg.s32AdecChnCnt = atoi(optarg);
+      break;
     case 'h':
     default:
       print_usage(argCfg->argv[0]);
@@ -1149,6 +1202,14 @@ static void playerMain(void *arg) {
       goto __EXIT;
     }
 
+    if (stPlayCfg.stAudioCfg.s32AdecChnCnt > 1) {
+      stPlayCfg.stAudioCfg.u32AdecChnId = 1;
+      if (RKADK_PLAYER_Create(&pPlayer1, &stPlayCfg)) {
+        RKADK_LOGE("RKADK_PLAYER_Create pPlayer1 failed");
+        goto __EXIT;
+      }
+    }
+
     if (smooth_loop && loop_count == tmp_loop_count)
       RKADK_PLAYER_SmoothPlayEnable(pPlayer);
 
@@ -1166,6 +1227,13 @@ static void playerMain(void *arg) {
       if (ret) {
         RKADK_LOGE("SetDataSource failed, ret = %d", ret);
         goto __EXIT;
+      }
+      if (stPlayCfg.stAudioCfg.s32AdecChnCnt > 1) {
+        ret = RKADK_PLAYER_SetDataSource(pPlayer1, file1);
+        if (ret) {
+          RKADK_LOGE("SetDataSource pPlayer1 failed, ret = %d", ret);
+          goto __EXIT;
+        }
       }
     }
 
@@ -1185,6 +1253,14 @@ static void playerMain(void *arg) {
       goto __EXIT;
     }
 
+    if (stPlayCfg.stAudioCfg.s32AdecChnCnt > 1) {
+      ret = RKADK_PLAYER_Prepare(pPlayer1);
+      if (ret) {
+        RKADK_LOGE("Prepare pPlayer1 failed, ret = %d", ret);
+        goto __EXIT;
+      }
+    }
+
     if (stPlayCfg.bEnableThirdDemuxer) {
       ret = RKADK_DEMUXER_ReadPacketStart(mDemuxerCfg, 0);
       if (ret != 0) {
@@ -1197,6 +1273,13 @@ static void playerMain(void *arg) {
     if (ret) {
       RKADK_LOGE("Play failed, ret = %d", ret);
       return -1;
+    }
+    if (stPlayCfg.stAudioCfg.s32AdecChnCnt > 1) {
+      ret = RKADK_PLAYER_Play(pPlayer1);
+      if (ret) {
+        RKADK_LOGE("Play pPlayer1 failed, ret = %d", ret);
+        return -1;
+      }
     }
     loop_count--;
 
@@ -1217,6 +1300,10 @@ static void playerMain(void *arg) {
 
       RKADK_PLAYER_Destroy(pPlayer);
       pPlayer = NULL;
+      if (stPlayCfg.stAudioCfg.s32AdecChnCnt > 1) {
+        RKADK_PLAYER_Destroy(pPlayer1);
+        pPlayer1 = NULL;
+      }
     } else {
       if (loop_count == tmp_loop_count)
         rkos_msleep(loop_duration);

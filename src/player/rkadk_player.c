@@ -27,6 +27,10 @@
 #include <math.h>
 #include "rk_comm_vdec.h"
 #include "rk_mpi_ao.h"
+#if defined(RK3506)
+#include "rk_mpi_af.h"
+#include "rk_mpi_amix.h"
+#endif
 #include "rk_mpi_mb.h"
 #include "rk_mpi_sys.h"
 #ifndef OS_RTT
@@ -65,6 +69,12 @@ typedef enum {
   RKADK_PLAYER_SEEK_VIDEO_DONE,
   RKADK_PLAYER_SEEK_DONE,
 } RKADK_PLAYER_SEEK_STATUS_E;
+
+typedef enum {
+  RKADK_PLAYER_AF_OP_RESAMPLE = 0x0,
+  RKADK_PLAYER_AF_OP_MAP,
+  RKADK_PLAYER_AF_OP_CACHE,
+} RKADK_PLAYER_AF_OP_E;
 
 typedef struct {
   RKADK_U32   srcWidth;
@@ -167,6 +177,33 @@ typedef struct {
 } RKADK_PLAYER_AO_CTX_S;
 
 typedef struct {
+  RKADK_S32      s32GrpId;
+  RKADK_S32      s32PipeId;
+  RKADK_S32      s32ChnId;
+  RKADK_S32      s32PeriodSize;
+  RKADK_S32      s32PipeNum;
+  RKADK_S32      s32ChnNum;
+  RKADK_S32      s32InSampleRate;
+  RKADK_U32      u32InChannel;
+} RKADK_PLAYER_AMIX_CTX_S;
+
+typedef struct {
+  RKADK_S32      s32ChnIndex;
+  RKADK_S32      s32ChnCnt;
+  RKADK_S32      s32InputRate;
+  RKADK_S32      s32InputCh;
+  RKADK_S32      s32InputBitWidth;
+  RKADK_S32      s32OutRate;
+  RKADK_S32      s32OutCh;
+  RKADK_S32      s32OutputBitWidth;
+  RKADK_S32      s32ReSampleIndex;
+  RKADK_S32      s32MapIndex;
+  RKADK_S32      s32CacheIndex;
+  RKADK_S32      s32CacheSize;
+  RKADK_S32      s32InFrameSize;
+} RKADK_PLAYER_AF_CTX_S;
+
+typedef struct {
   PIXEL_FORMAT_E enPixelFormat;
   RKADK_U32 u32Width;
   RKADK_U32 u32Height;
@@ -220,6 +257,8 @@ typedef struct {
   RKADK_BOOL bAudioExist;
   RKADK_PLAYER_ADEC_CTX_S stAdecCtx;
   RKADK_PLAYER_AO_CTX_S stAoCtx;
+  RKADK_PLAYER_AF_CTX_S stAfCtx;
+  RKADK_PLAYER_AMIX_CTX_S stAmixCtx;
 
   RKADK_VOID *pDemuxerCfg;
   RKADK_DEMUXER_PARAM_S stDemuxerParam;
@@ -245,7 +284,18 @@ typedef struct {
   RKADK_U32 u32VdecWaterline; /* frames = left frames waiting for decode + pics waiting for output */
   RKADK_PLAYER_FADEIN_PARAM_S stFadeInParam;
   RKADK_PLAYER_SMOOTHPLAY_PARAM_S stSmoothPlayParam;
+  RKADK_S32 s32AdecChnCnt;
 } RKADK_PLAYER_HANDLE_S;
+
+typedef struct {
+  RKADK_S32 s32PlayerPrepareCnt;
+  RKADK_S32 s32AoSampleRate;
+  RKADK_S32 s32AoChannels;
+  RKADK_S32 s32AoBitWidth;
+  RKADK_S32 s32PtNumPerFrm;
+} RKADK_MULTI_PLAYER_CTX_S;
+
+static RKADK_MULTI_PLAYER_CTX_S gMultiPlayerCtx = {0};
 
 static void RKADK_PLAYER_ProcessEvent(RKADK_PLAYER_HANDLE_S *pstPlayer,
                                             RKADK_PLAYER_EVENT_E enEvent,
@@ -604,6 +654,7 @@ static void AoCtxInit(RKADK_PLAYER_AO_CTX_S *pstAoCtx, RKADK_PLAYER_AUDIO_CFG_S 
     pstAoCtx->sampleRate = 16000;
     RKADK_LOGI("Ao use default sampleRate[16000]");
   }
+  gMultiPlayerCtx.s32AoSampleRate = pstAudioCfg->u32AoSampleRate;
 }
 
 static RKADK_VOID QueryAoFlowGraphStat(AUDIO_DEV aoDevId, AO_CHN aoChn) {
@@ -783,6 +834,420 @@ static RKADK_S32 DestoryDeviceAo(RKADK_PLAYER_AO_CTX_S *ctx) {
     RKADK_LOGE("RK_MPI_AO_Disable failed[%x]", ret);
     return RKADK_FAILURE;
   }
+
+  return RKADK_SUCCESS;
+}
+
+static void AfCtxInit(RKADK_PLAYER_AF_CTX_S *pstAfCtx, RKADK_PLAYER_AUDIO_CFG_S *pstAudioCfg) {
+  memset(pstAfCtx, 0, sizeof(RKADK_PLAYER_AF_CTX_S));
+
+  pstAfCtx->s32InputBitWidth    = 16;
+  pstAfCtx->s32OutRate          = pstAudioCfg->u32AoSampleRate;
+  pstAfCtx->s32OutCh            = pstAudioCfg->u32AoChannle;
+  pstAfCtx->s32OutputBitWidth   = 16;
+  pstAfCtx->s32ReSampleIndex    = -1;
+  pstAfCtx->s32MapIndex         = -1;
+  pstAfCtx->s32CacheIndex       = -1;
+
+  if (pstAudioCfg->u32AoChannle > 0) {
+    pstAfCtx->s32OutCh = pstAudioCfg->u32AoChannle;
+  } else {
+    pstAfCtx->s32OutCh = 2;
+    RKADK_LOGI("Af use default device channle[2]");
+  }
+
+  if (pstAudioCfg->u32AoSampleRate > 0) {
+    pstAfCtx->s32OutRate = pstAudioCfg->u32AoSampleRate;
+  } else {
+    pstAfCtx->s32OutRate = 16000;
+    RKADK_LOGI("Af use default sampleRate[16000]");
+  }
+}
+
+static RKADK_S32 CreateAfOperation(RKADK_PLAYER_AF_CTX_S *ctx, RKADK_PLAYER_AF_OP_E opt) {
+  RKADK_S32 ret = 0;
+
+#if defined(RK3506)
+  AF_ATTR_S attr;
+  RKADK_S32 inputLen = 0, tmpLen = 0;
+
+  memset(&attr, 0, sizeof(AF_ATTR_S));
+  attr.u32InBufCount  = 2;
+  attr.u32OutBufCount = 2;
+  attr.u32Depth = 0;
+  if (ctx->s32InFrameSize > gMultiPlayerCtx.s32PtNumPerFrm)
+    inputLen = ctx->s32InFrameSize;
+  else
+    inputLen = gMultiPlayerCtx.s32PtNumPerFrm;
+
+  switch (opt) {
+    case RKADK_PLAYER_AF_OP_RESAMPLE:
+      attr.enType = AUDIO_FILTER_RESAMPLE;
+
+      attr.stResAttr.u32InRate      = ctx->s32InputRate;
+      attr.stResAttr.u32InChn       = ctx->s32InputCh;
+      attr.stResAttr.enInBitWidth   = FindBitWidth(ctx->s32InputBitWidth);
+
+      attr.stResAttr.u32OutRate     = gMultiPlayerCtx.s32AoSampleRate;
+      attr.stResAttr.u32OutChn      = ctx->s32InputCh;
+      attr.stResAttr.enOutBitWidth  = FindBitWidth(ctx->s32OutputBitWidth);
+
+      ctx->s32ReSampleIndex = ctx->s32ChnIndex + ctx->s32ChnCnt * RKADK_PLAYER_AF_OP_RESAMPLE;
+      attr.u32MaxInputSize = inputLen;
+      ret = RK_MPI_AF_Create(ctx->s32ReSampleIndex, &attr);
+      if (ret != RKADK_SUCCESS)
+        RKADK_LOGE("create af chn %d err:0x%x\n", 0, ret);
+      break;
+    case RKADK_PLAYER_AF_OP_MAP:
+      attr.enType = AUDIO_FILTER_MAP;
+
+      attr.stMapAttr.u32SampleRate = gMultiPlayerCtx.s32AoSampleRate;
+      attr.stMapAttr.enBitWidth    = FindBitWidth(ctx->s32OutputBitWidth);
+      attr.stMapAttr.u32InChn      = ctx->s32InputCh;
+      attr.stMapAttr.u8MapOutChns  = ctx->s32OutCh;
+
+      ctx->s32MapIndex = ctx->s32ChnIndex + ctx->s32ChnCnt * RKADK_PLAYER_AF_OP_MAP;
+      if (gMultiPlayerCtx.s32AoSampleRate / ctx->s32InputRate > 0) {
+        tmpLen = inputLen * ( gMultiPlayerCtx.s32AoSampleRate / ctx->s32InputRate + 1);
+        if (tmpLen > inputLen)
+          inputLen = tmpLen;
+      }
+      attr.u32MaxInputSize = inputLen;
+      ret = RK_MPI_AF_Create(ctx->s32MapIndex, &attr);
+      if (ret != RKADK_SUCCESS)
+        RKADK_LOGE("create af chn %d err:0x%x\n", 0, ret);
+      break;
+    case RKADK_PLAYER_AF_OP_CACHE:
+      attr.enType = AUDIO_FILTER_CACHE;
+
+      attr.stCacheAttr.stBasicAttr.u32SampleRate = gMultiPlayerCtx.s32AoSampleRate;
+      attr.stCacheAttr.stBasicAttr.enBitWidth = FindBitWidth(ctx->s32OutputBitWidth);
+      attr.stCacheAttr.stBasicAttr.u32Channel = ctx->s32OutCh;
+      attr.stCacheAttr.s32Size = ctx->s32CacheSize;
+
+      ctx->s32CacheIndex = ctx->s32ChnIndex + ctx->s32ChnCnt * RKADK_PLAYER_AF_OP_CACHE;
+      if (gMultiPlayerCtx.s32AoSampleRate / ctx->s32InputRate > 0 || ctx->s32OutCh / ctx->s32InputCh > 0) {
+        tmpLen = inputLen * (gMultiPlayerCtx.s32AoSampleRate * ctx->s32OutCh / (ctx->s32InputRate * ctx->s32InputCh) + 1);
+        if (tmpLen > inputLen)
+          inputLen = tmpLen;
+      }
+      attr.u32MaxInputSize = inputLen;
+      ret = RK_MPI_AF_Create(ctx->s32CacheIndex, &attr);
+      if (ret != RKADK_SUCCESS)
+        RKADK_LOGE("create af chn %d err:0x%x\n", 0, ret);
+      break;
+    default:
+      ret = RKADK_FAILURE;
+      break;
+  }
+#endif
+
+  return ret;
+}
+
+static RKADK_S32 CreateAf(RKADK_PLAYER_AF_CTX_S *ctx) {
+  RKADK_S32 ret = 0;
+
+  ret = CreateAfOperation (ctx, RKADK_PLAYER_AF_OP_RESAMPLE);
+  ret = CreateAfOperation (ctx, RKADK_PLAYER_AF_OP_MAP);
+  ret = CreateAfOperation (ctx, RKADK_PLAYER_AF_OP_CACHE);
+
+  return ret;
+}
+
+static RKADK_S32 DestroyAf(RKADK_PLAYER_AF_CTX_S *ctx) {
+  RKADK_S32 ret = 0;
+#if defined(RK3506)
+  if (ctx != RKADK_NULL) {
+    if (ctx->s32ReSampleIndex >= 0)
+      ret = RK_MPI_AF_Destroy(ctx->s32ReSampleIndex);
+    if (ctx->s32MapIndex >= 0)
+      ret = RK_MPI_AF_Destroy(ctx->s32MapIndex);
+    if (ctx->s32CacheIndex >= 0)
+      ret = RK_MPI_AF_Destroy(ctx->s32CacheIndex);
+  }
+#endif
+  return ret;
+}
+
+static void AmixCtxInit(RKADK_PLAYER_AMIX_CTX_S *pstAmixCtx, RKADK_PLAYER_AUDIO_CFG_S *pstAudioCfg) {
+  memset(pstAmixCtx, 0, sizeof(RKADK_PLAYER_AMIX_CTX_S));
+
+  pstAmixCtx->s32PipeNum          = pstAudioCfg->s32AdecChnCnt;
+  pstAmixCtx->s32GrpId            = 0;
+  pstAmixCtx->s32PeriodSize       = 4096;
+  pstAmixCtx->s32InSampleRate     = pstAudioCfg->u32AoSampleRate;
+  pstAmixCtx->u32InChannel        = pstAudioCfg->u32AoChannle;
+  pstAmixCtx->s32ChnNum           = 1;
+
+  if (pstAudioCfg->u32AoChannle > 0) {
+    pstAmixCtx->u32InChannel = pstAudioCfg->u32AoChannle;
+  } else {
+    pstAmixCtx->u32InChannel = 2;
+    RKADK_LOGI("Af use default device channle[2]");
+  }
+
+  if (pstAudioCfg->u32AoSampleRate > 0) {
+    pstAmixCtx->s32InSampleRate = pstAudioCfg->u32AoSampleRate;
+  } else {
+    pstAmixCtx->s32InSampleRate = 16000;
+    RKADK_LOGI("Af use default sampleRate[16000]");
+  }
+}
+
+static RKADK_S32 CreateAmix(RKADK_PLAYER_AMIX_CTX_S *ctx) {
+  RKADK_S32    ret = 0;
+
+#if defined(RK3506)
+  AMIX_GRP  AmixGrp = 0;
+  AMIX_PIPE AmixPipe = 0;
+  AMIX_CHN  AmixChn = 0;
+  AMIX_GRP_ATTR_S   stGrpAttr;
+  AMIX_PIPE_ATTR_S  stPipeAttr[AMIX_MAX_PIPE_NUM];
+  AMIX_CHN_ATTR_S   stChnAttr[AMIX_MAX_CHN_NUM];
+  AUDIO_FRAME_S stFrame;
+  memset(&stGrpAttr,  0, sizeof(stGrpAttr));
+  memset(&stPipeAttr, 0, sizeof(stPipeAttr));
+  memset(&stChnAttr,  0, sizeof(stChnAttr));
+  memset(&stFrame, 0, sizeof(stFrame));
+
+  stGrpAttr.enMode = AMIX_MODE_MIX;
+  stGrpAttr.u32PeriodSize = ctx->s32PeriodSize;
+  // stGrpAttr.u32StartDelay = ctx->s32PeriodSize / ctx->s32InSampleRate;
+  AmixGrp = ctx->s32GrpId;
+  ret = RK_MPI_AMIX_CreateGrp(AmixGrp, &stGrpAttr);
+  if (ret != RKADK_SUCCESS) {
+    RKADK_LOGE("amix [%d, %d] RK_MPI_AMIX_CreateGrp failed: %#x!",
+            AmixGrp, 0, ret);
+    return ret;
+  }
+
+  RKADK_LOGD("amix [%d, %d] RK_MPI_AMIX_CreateGrp already.", AmixGrp, 0);
+  for (AmixPipe = 0; AmixPipe < ctx->s32PipeNum; AmixPipe++) {
+    stPipeAttr[AmixPipe].stAttr.s32SampleRate = ctx->s32InSampleRate;
+    stPipeAttr[AmixPipe].stAttr.u32Channels = ctx->u32InChannel;
+    stPipeAttr[AmixPipe].stAttr.enBitWidth = AUDIO_BIT_WIDTH_16;
+    stPipeAttr[AmixPipe].u32InBufCnt = 4;
+    ret = RK_MPI_AMIX_SetPipeAttr(AmixGrp, AmixPipe, &stPipeAttr[AmixPipe]);
+    if (ret != RKADK_SUCCESS) {
+        RKADK_LOGE("amix [%d, %d] RK_MPI_AMIX_SetPipeAttr failed: %#x!",
+                AmixGrp, AmixPipe, ret);
+        return ret;
+    }
+    RKADK_LOGD("amix [%d, %d] RK_MPI_AMIX_SetPipeAttr already.", AmixGrp, AmixPipe);
+
+    ret = RK_MPI_AMIX_EnablePipe(AmixGrp, AmixPipe);
+    if (ret != RKADK_SUCCESS) {
+        RKADK_LOGE("RK_MPI_AMIX_EnablePipe failed: %#x!", AmixPipe, ret);
+        return ret;
+    }
+    RKADK_LOGD("amix [%d, %d] RK_MPI_AMIX_EnablePipe already.", AmixGrp, AmixPipe);
+  }
+
+  for (AmixChn = 0; AmixChn < ctx->s32ChnNum; AmixChn++) {
+    stChnAttr[AmixChn].stAttr.s32SampleRate = ctx->s32InSampleRate;
+    stChnAttr[AmixChn].stAttr.u32Channels = ctx->u32InChannel;
+    stChnAttr[AmixChn].stAttr.enBitWidth = AUDIO_BIT_WIDTH_16;
+    stChnAttr[AmixChn].u32OutBufCnt = 4;
+    stChnAttr[AmixChn].u32Depth = 1;
+    ctx->s32ChnId = AmixChn;
+    ret = RK_MPI_AMIX_SetChnAttr(AmixGrp, AmixChn, &stChnAttr[AmixChn]);
+    if (ret != RKADK_SUCCESS) {
+        RKADK_LOGE("amix [%d, %d]RK_MPI_AMIX_SetChnAttr failed: %#x!",
+                AmixGrp, AmixChn, ret);
+        return ret;
+    }
+    RKADK_LOGD("amix [%d, %d] RK_MPI_AMIX_SetChnAttr already.", AmixGrp, AmixChn);
+
+    ret = RK_MPI_AMIX_EnableChn(AmixGrp, AmixChn);
+    if (ret != RKADK_SUCCESS) {
+        RKADK_LOGE("RK_MPI_AMIX_EnableChn failed: %#x!", AmixChn, ret);
+        return ret;
+    }
+    RKADK_LOGD("amix [%d, %d] RK_MPI_AMIX_EnableChn already.", AmixGrp, AmixChn);
+  }
+
+  ret = RK_MPI_AMIX_StartGrp(AmixGrp);
+  if (ret != RKADK_SUCCESS) {
+    RKADK_LOGE("RK_MPI_AMIX_StartGrp failed: %#x!", AmixGrp, ret);
+    return ret;
+  }
+  RKADK_LOGD("amix [%d, %d] RK_MPI_AMIX_StartGrp already.", AmixGrp, 0);
+#endif
+
+  return ret;
+}
+
+static RKADK_S32 DestroyAmix(RKADK_PLAYER_AMIX_CTX_S *ctx) {
+  RKADK_S32    ret = 0;
+
+#if defined(RK3506)
+  if (ctx != RKADK_NULL) {
+    ret = RK_MPI_AMIX_StopGrp(ctx->s32GrpId);
+    RKADK_LOGD("RK_MPI_AMIX_StopGrp ret: %#x!", 0, ret);
+    if (ret != RKADK_SUCCESS)
+      RKADK_LOGE("RK_MPI_AMIX_StopGrp failed: %#x!", 0, ret);
+
+    ret = RK_MPI_AMIX_DestroyGrp(ctx->s32GrpId);
+    RKADK_LOGD("RK_MPI_AMIX_DestroyGrp ret: %#x!", 0, ret);
+    if (ret != RKADK_SUCCESS)
+      RKADK_LOGE("RK_MPI_AMIX_DestroyGrp failed: %#x!", 0, ret);
+  }
+#endif
+
+  return ret;
+}
+
+static RKADK_S32 AfBindAmix(RKADK_PLAYER_HANDLE_S *pstPlayer) {
+  RKADK_S32 ret = 0;
+
+#if defined(RK3506)
+  MPP_CHN_S stAfReSampleChn, stAfMapChn, stAfCacheChn, stAmixPipeChn;
+
+  RKADK_CHECK_POINTER(pstPlayer, RKADK_FAILURE);
+
+  stAfReSampleChn.enModId = RK_ID_AF;
+  stAfReSampleChn.s32DevId = 0;
+  stAfReSampleChn.s32ChnId = pstPlayer->stAfCtx.s32ReSampleIndex;
+
+  stAfMapChn.enModId = RK_ID_AF;
+  stAfMapChn.s32DevId = 0;
+  stAfMapChn.s32ChnId = pstPlayer->stAfCtx.s32MapIndex;
+
+  stAfCacheChn.enModId = RK_ID_AF;
+  stAfCacheChn.s32DevId = 0;
+  stAfCacheChn.s32ChnId = pstPlayer->stAfCtx.s32CacheIndex;
+
+  stAmixPipeChn.enModId = RK_ID_AMIX;
+  stAmixPipeChn.s32DevId = 0;
+  stAmixPipeChn.s32ChnId = pstPlayer->stAmixCtx.s32PipeId;
+
+  ret = RK_MPI_SYS_Bind(&stAfReSampleChn, &stAfMapChn);
+  RKADK_LOGI("Bind stAfReSampleChn[%d, %d] to stAfMapChn[%d, %d] ret[%x]", stAfReSampleChn.s32DevId,
+                stAfReSampleChn.s32ChnId, stAfMapChn.s32DevId, stAfMapChn.s32ChnId, ret);
+  if (ret) {
+    RKADK_LOGE("Bind stAfReSampleChn[%d, %d] to stAfReSampleChn[%d] failed[%x]", stAfReSampleChn.s32DevId,
+                stAfReSampleChn.s32ChnId, stAfMapChn.s32ChnId, ret);
+  }
+
+  ret = RK_MPI_SYS_Bind(&stAfMapChn, &stAfCacheChn);
+  RKADK_LOGI("Bind stAfMapChn[%d, %d] to stAfCacheChn[%d, %d] ret[%x]", stAfMapChn.s32DevId,
+                stAfMapChn.s32ChnId, stAfCacheChn.s32DevId, stAfCacheChn.s32ChnId, ret);
+  if (ret) {
+    RKADK_LOGE("Bind stAfMapChn[%d, %d] to stAfCacheChn[%d] failed[%x]", stAfMapChn.s32DevId,
+                stAfMapChn.s32ChnId, stAfCacheChn.s32ChnId, ret);
+  }
+
+  ret = RK_MPI_SYS_Bind(&stAfCacheChn, &stAmixPipeChn);
+  RKADK_LOGI("Bind stAfCacheChn[%d, %d] to stAmixPipeChn[%d, %d] ret[%x]", stAfCacheChn.s32DevId,
+                stAfCacheChn.s32ChnId, stAmixPipeChn.s32DevId, stAmixPipeChn.s32ChnId, ret);
+  if (ret) {
+    RKADK_LOGE("Bind stAfCacheChn[%d, %d] to stAmixPipeChn[%d] failed[%x]", stAfCacheChn.s32DevId,
+                stAfCacheChn.s32ChnId, stAmixPipeChn.s32ChnId, ret);
+  }
+#endif
+
+  return ret;
+}
+
+static RKADK_S32 AfUnBindAmix(RKADK_PLAYER_HANDLE_S *pstPlayer) {
+  RKADK_S32 ret = 0;
+
+#if defined(RK3506)
+  MPP_CHN_S stAfReSampleChn, stAfMapChn, stAfCacheChn, stAmixPipeChn;
+
+  RKADK_CHECK_POINTER(pstPlayer, RKADK_FAILURE);
+
+  stAfReSampleChn.enModId = RK_ID_AF;
+  stAfReSampleChn.s32DevId = 0;
+  stAfReSampleChn.s32ChnId = pstPlayer->stAfCtx.s32ReSampleIndex;
+
+  stAfMapChn.enModId = RK_ID_AF;
+  stAfMapChn.s32DevId = 0;
+  stAfMapChn.s32ChnId = pstPlayer->stAfCtx.s32MapIndex;
+
+  stAfCacheChn.enModId = RK_ID_AF;
+  stAfCacheChn.s32DevId = 0;
+  stAfCacheChn.s32ChnId = pstPlayer->stAfCtx.s32CacheIndex;
+
+  stAmixPipeChn.enModId = RK_ID_AMIX;
+  stAmixPipeChn.s32DevId = 0;
+  stAmixPipeChn.s32ChnId = pstPlayer->stAmixCtx.s32PipeId;
+
+  ret = RK_MPI_SYS_UnBind(&stAfCacheChn, &stAmixPipeChn);
+  RKADK_LOGI("UnBind stAfCacheChn[%d, %d] to stAmixPipeChn[%d, %d] ret[%x]", stAfCacheChn.s32DevId,
+                stAfCacheChn.s32ChnId, stAmixPipeChn.s32DevId, stAmixPipeChn.s32ChnId, ret);
+  if (ret) {
+    RKADK_LOGE("UnBind stAfCacheChn[%d, %d] to stAmixPipeChn[%d] failed[%x]", stAfCacheChn.s32DevId,
+                stAfCacheChn.s32ChnId, stAmixPipeChn.s32ChnId, ret);
+  }
+  ret = RK_MPI_SYS_UnBind(&stAfMapChn, &stAfCacheChn);
+  RKADK_LOGI("UnBind stAfMapChn[%d, %d] to stAfCacheChn[%d, %d] ret[%x]", stAfMapChn.s32DevId,
+                stAfMapChn.s32ChnId, stAfCacheChn.s32DevId, stAfCacheChn.s32ChnId, ret);
+  if (ret) {
+    RKADK_LOGE("UnBind stAfMapChn[%d, %d] to stAfCacheChn[%d] failed[%x]", stAfMapChn.s32DevId,
+                stAfMapChn.s32ChnId, stAfCacheChn.s32ChnId, ret);
+  }
+  ret = RK_MPI_SYS_UnBind(&stAfReSampleChn, &stAfMapChn);
+  RKADK_LOGI("UnBind stAfReSampleChn[%d, %d] to stAfMapChn[%d, %d] ret[%x]", stAfReSampleChn.s32DevId,
+                stAfReSampleChn.s32ChnId, stAfMapChn.s32DevId, stAfMapChn.s32ChnId, ret);
+  if (ret) {
+    RKADK_LOGE("UnBind stAfReSampleChn[%d, %d] to stAfReSampleChn[%d] failed[%x]", stAfReSampleChn.s32DevId,
+                stAfReSampleChn.s32ChnId, stAfMapChn.s32ChnId, ret);
+  }
+#endif
+
+  return ret;
+}
+
+static RKADK_S32 AmixBindAo(RKADK_PLAYER_HANDLE_S *pstPlayer) {
+  RKADK_S32 ret = 0;
+
+#if defined(RK3506)
+  MPP_CHN_S stAmixGrpChn, stAoChn;
+
+  RKADK_CHECK_POINTER(pstPlayer, RKADK_FAILURE);
+
+  stAmixGrpChn.enModId = RK_ID_AMIX;
+  stAmixGrpChn.s32DevId = 0;
+  stAmixGrpChn.s32ChnId = 0;
+
+  stAoChn.enModId = RK_ID_AO;
+  stAoChn.s32DevId = 0;
+  stAoChn.s32ChnId = pstPlayer->stAoCtx.chnIndex;
+
+  ret = RK_MPI_SYS_Bind(&stAmixGrpChn, &stAoChn);
+  if (ret) {
+    RKADK_LOGE("Bind amix grp[%d, %d] to stAoChn[%d] failed[%x]", stAmixGrpChn.s32DevId,
+                stAmixGrpChn.s32ChnId, stAoChn.s32ChnId, ret);
+  }
+#endif
+
+  return RKADK_SUCCESS;
+}
+
+static RKADK_S32 AmixUnBindAo(RKADK_PLAYER_HANDLE_S *pstPlayer) {
+  RKADK_S32 ret = 0;
+
+#if defined(RK3506)
+  MPP_CHN_S stAmixGrpChn, stAoChn;
+
+  RKADK_CHECK_POINTER(pstPlayer, RKADK_FAILURE);
+
+  stAmixGrpChn.enModId = RK_ID_AMIX;
+  stAmixGrpChn.s32DevId = 0;
+  stAmixGrpChn.s32ChnId = 0;
+
+  stAoChn.enModId = RK_ID_AO;
+  stAoChn.s32DevId = 0;
+  stAoChn.s32ChnId = pstPlayer->stAoCtx.chnIndex;
+
+  ret = RK_MPI_SYS_UnBind(&stAmixGrpChn, &stAoChn);
+  if (ret) {
+    RKADK_LOGE("UnBind amix grp[%d, %d] to stAoChn[%d] failed[%x]", stAmixGrpChn.s32DevId,
+                stAmixGrpChn.s32ChnId, stAoChn.s32ChnId, ret);
+  }
+#endif
 
   return RKADK_SUCCESS;
 }
@@ -1317,7 +1782,7 @@ static void SendVideoData(RKADK_VOID *ptr) {
 static void SendAudioData(RKADK_VOID *ptr) {
   RKADK_S32 ret = 0;
   RKADK_PLAYER_HANDLE_S *pstPlayer = (RKADK_PLAYER_HANDLE_S *)ptr;
-  RKADK_S32 s32MilliSec = -1, result = 0, size = 0;
+  RKADK_S32 s32MilliSec = -1, result = 0, size = 0, s32MsSleepTime = 0;
   AUDIO_FRAME_INFO_S stFrmInfo;
 
   memset(&stFrmInfo, 0, sizeof(AUDIO_FRAME_INFO_S));
@@ -1343,10 +1808,20 @@ static void SendAudioData(RKADK_VOID *ptr) {
         if (size > 0)
           pstPlayer->positionTimeStamp = stFrmInfo.pstFrame->u64TimeStamp;
 
-        result = RK_MPI_AO_SendFrame(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, stFrmInfo.pstFrame, s32MilliSec);
-        if (result < 0)
-          RKADK_LOGE("send frame fail, result = %X, TimeStamp = %lld, s32MilliSec = %d",
-                      result, stFrmInfo.pstFrame->u64TimeStamp, s32MilliSec);
+        if (pstPlayer->s32AdecChnCnt > 1) {
+#if defined(RK3506)
+          result = RK_MPI_AF_SendFrame(pstPlayer->stAfCtx.s32ReSampleIndex, &stFrmInfo, s32MilliSec);
+          RKADK_LOGD("RK_MPI_AF_SendFrame chn index %d, ret %x", pstPlayer->stAfCtx.s32ReSampleIndex, ret);
+          if (result < 0)
+            RKADK_LOGE("send af frame fail, result = %X, TimeStamp = %lld, s32MilliSec = %d",
+                        result, stFrmInfo.pstFrame->u64TimeStamp, s32MilliSec);
+#endif
+        } else {
+          result = RK_MPI_AO_SendFrame(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, stFrmInfo.pstFrame, s32MilliSec);
+          if (result < 0)
+            RKADK_LOGE("send frame fail, result = %X, TimeStamp = %lld, s32MilliSec = %d",
+                        result, stFrmInfo.pstFrame->u64TimeStamp, s32MilliSec);
+        }
       }
 
       #ifdef WRITE_DECODER_FILE
@@ -1382,7 +1857,21 @@ static void SendAudioData(RKADK_VOID *ptr) {
 
   if ((pstPlayer->enStatus != RKADK_PLAYER_STATE_STOP) && (!ret)) {
     RKADK_LOGD("wait ao eos!");
-    RK_MPI_AO_WaitEos(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, s32MilliSec);
+    if (pstPlayer->s32AdecChnCnt > 1) {
+      if (gMultiPlayerCtx.s32PlayerPrepareCnt == 1)
+        RK_MPI_AO_WaitEos(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, s32MilliSec);
+      else {
+        s32MsSleepTime = 1000 * pstPlayer->stAfCtx.s32CacheSize /
+            (pstPlayer->stAfCtx.s32OutCh * pstPlayer->stAfCtx.s32OutputBitWidth / 8) / gMultiPlayerCtx.s32AoSampleRate;
+        RKADK_LOGD("wait ao eos s32MsSleepTime %d", s32MsSleepTime);
+#ifndef OS_RTT
+        usleep(s32MsSleepTime * 1000llu);
+#else
+        rkos_msleep(s32MsSleepTime *1llu);
+#endif
+      }
+    } else
+      RK_MPI_AO_WaitEos(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, s32MilliSec);
   }
 
   return;
@@ -1433,7 +1922,7 @@ static void SendData(RKADK_VOID *ptr) {
   RKADK_S32 enableSendDataDebug = 0;
   RKADK_S32 voSendTime = 0;
   RK_U64 debugCount = 0;
-  RK_U32 cacheBufferLen = 0, copySize = 0, secondPartLen = 0;
+  RK_U32 cacheBufferLen = 0, copySize = 0, secondPartLen = 0, s32MsSleepTime = 0;
   RK_U32 bufferOffset = 0, originOffset = 0;
   RK_U64 firstAudioTimeStamp = -1;
   RK_U8 *cacheFrame = RK_NULL, *originFrame = RK_NULL;
@@ -1581,7 +2070,17 @@ static void SendData(RKADK_VOID *ptr) {
           stFrmInfoCache.pstFrame->u32Seq++;
           stFrmInfoCache.pstFrame->bBypassMbBlk = false;
           clock_gettime(CLOCK_MONOTONIC, &t_begin);
-          result = RK_MPI_AO_SendFrame(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, stFrmInfoCache.pstFrame, s32MilliSec);
+          if (pstPlayer->s32AdecChnCnt > 1) {
+#if defined(RK3506)
+            result = RK_MPI_AF_SendFrame(pstPlayer->stAfCtx.s32ReSampleIndex, &stFrmInfoCache, s32MilliSec);
+            RKADK_LOGD("RK_MPI_AF_SendFrame chn index %d, ret %x", pstPlayer->stAfCtx.s32ReSampleIndex, ret);
+            if (result < 0)
+              RKADK_LOGE("send af frame fail, result = %X, TimeStamp = %lld, s32MilliSec = %d",
+                          result, stFrmInfo.pstFrame->u64TimeStamp, s32MilliSec);
+#endif
+          } else {
+            result = RK_MPI_AO_SendFrame(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, stFrmInfoCache.pstFrame, s32MilliSec);
+          }
           clock_gettime(CLOCK_MONOTONIC, &t_end);
           costtime = (t_end.tv_sec - t_begin.tv_sec) * 1000000 + (t_end.tv_nsec - t_begin.tv_nsec) / 1000;
           maxNullFrameCount--;
@@ -1622,7 +2121,17 @@ __RETRY:
             stFrmInfoCache.pstFrame->u64TimeStamp += frameTime;
             stFrmInfoCache.pstFrame->u32Seq++;
             if (pstPlayer->enStatus != RKADK_PLAYER_STATE_STOP) {
-              result = RK_MPI_AO_SendFrame(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, stFrmInfoCache.pstFrame, s32MilliSec);
+              if (pstPlayer->s32AdecChnCnt > 1) {
+#if defined(RK3506)
+                result = RK_MPI_AF_SendFrame(pstPlayer->stAfCtx.s32ReSampleIndex, &stFrmInfoCache, s32MilliSec);
+                RKADK_LOGD("RK_MPI_AF_SendFrame chn index %d, ret %x", pstPlayer->stAfCtx.s32ReSampleIndex, ret);
+                if (result < 0)
+                  RKADK_LOGE("send af frame fail, result = %X, TimeStamp = %lld, s32MilliSec = %d",
+                              result, stFrmInfo.pstFrame->u64TimeStamp, s32MilliSec);
+#endif
+              } else {
+                result = RK_MPI_AO_SendFrame(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, stFrmInfoCache.pstFrame, s32MilliSec);
+              }
               if (pstPlayer->positionTimeStamp == 0)
                 pstPlayer->positionTimeStamp = firstAudioTimeStamp + frameTime;
               else
@@ -1727,7 +2236,17 @@ __GETVDEC:
           flagAudioEnd = 1;
           if (stFrmInfoCache.pstFrame->u32Len > 0) {
             stFrmInfoCache.pstFrame->u64TimeStamp += frameTime;
-            result = RK_MPI_AO_SendFrame(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, stFrmInfoCache.pstFrame, s32MilliSec);
+            if (pstPlayer->s32AdecChnCnt > 1) {
+#if defined(RK3506)
+              result = RK_MPI_AF_SendFrame(pstPlayer->stAfCtx.s32ReSampleIndex, &stFrmInfoCache, s32MilliSec);
+              RKADK_LOGD("RK_MPI_AF_SendFrame chn index %d, ret %x", pstPlayer->stAfCtx.s32ReSampleIndex, ret);
+              if (result < 0)
+                RKADK_LOGE("send af frame fail, result = %X, TimeStamp = %lld, s32MilliSec = %d",
+                            result, stFrmInfo.pstFrame->u64TimeStamp, s32MilliSec);
+#endif
+            } else {
+              result = RK_MPI_AO_SendFrame(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, stFrmInfoCache.pstFrame, s32MilliSec);
+            }
             if (result != 0)
               RKADK_LOGE("send frame to ao fail , %x.", ret);
           }
@@ -1738,7 +2257,17 @@ __GETVDEC:
           stFrmInfoCache.pstFrame->u32Seq++;
           stFrmInfoCache.pstFrame->bBypassMbBlk = false;
           stFrmInfoCache.pstFrame->u32Len = 0;
-          result = RK_MPI_AO_SendFrame(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, stFrmInfoCache.pstFrame, s32MilliSec);
+          if (pstPlayer->s32AdecChnCnt > 1) {
+#if defined(RK3506)
+            result = RK_MPI_AF_SendFrame(pstPlayer->stAfCtx.s32ReSampleIndex, &stFrmInfoCache, s32MilliSec);
+            RKADK_LOGD("RK_MPI_AF_SendFrame chn index %d, ret %x", pstPlayer->stAfCtx.s32ReSampleIndex, ret);
+            if (result < 0)
+              RKADK_LOGE("send af frame fail, result = %X, TimeStamp = %lld, s32MilliSec = %d",
+                          result, stFrmInfo.pstFrame->u64TimeStamp, s32MilliSec);
+#endif
+          } else {
+            result = RK_MPI_AO_SendFrame(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, stFrmInfoCache.pstFrame, s32MilliSec);
+          }
           if (result != 0)
             RKADK_LOGE("send eof frame to ao fail , %x.", ret);
           else
@@ -1845,7 +2374,20 @@ __GETVDEC:
 
   if (pstPlayer->enStatus != RKADK_PLAYER_STATE_STOP && enableSendDataDebug == 0) {
     RKADK_LOGD("wait ao eos!");
-    RK_MPI_AO_WaitEos(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, s32MilliSec);
+    if (pstPlayer->s32AdecChnCnt > 1) {
+      if (gMultiPlayerCtx.s32PlayerPrepareCnt == 1)
+        RK_MPI_AO_WaitEos(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, s32MilliSec);
+      else {
+        s32MsSleepTime = 1000 * pstPlayer->stAfCtx.s32CacheSize /
+            (pstPlayer->stAfCtx.s32OutCh * pstPlayer->stAfCtx.s32OutputBitWidth / 8) / gMultiPlayerCtx.s32AoSampleRate;
+        RKADK_LOGD("wait ao eos s32MsSleepTime %d", s32MsSleepTime);
+#ifndef OS_RTT
+        usleep(s32MsSleepTime * 1000llu);
+#else
+        rkos_msleep(s32MsSleepTime *1llu);
+#endif
+      }
+    }
   }
 
   return;
@@ -2164,9 +2706,11 @@ __RETRY:
 static RKADK_VOID DoPullDemuxerWavPacket(RKADK_VOID* pHandle) {
   RKADK_S32 ret = 0;
   MB_EXT_CONFIG_S stMbExtConfig;
-  RKADK_S32 s32MilliSec = -1;
+  RKADK_S32 s32MilliSec = -1, s32MsSleepTime = 0;
   DemuxerPacket *pstDemuxerPacket = (DemuxerPacket *)pHandle;
   AUDIO_FRAME_S frame;
+  AUDIO_FRAME_INFO_S stFrmInfo;
+  memset(&stFrmInfo, 0, sizeof(AUDIO_FRAME_INFO_S));
   RKADK_PLAYER_HANDLE_S *pstPlayer = (RKADK_PLAYER_HANDLE_S *)pstDemuxerPacket->ptr;
 
   if (pstPlayer->enStatus != RKADK_PLAYER_STATE_STOP) {
@@ -2199,11 +2743,23 @@ static RKADK_VOID DoPullDemuxerWavPacket(RKADK_VOID* pHandle) {
       RK_MPI_SYS_CreateMB(&(frame.pMbBlk), &stMbExtConfig);
 
 __RETRY:
-      ret = RK_MPI_AO_SendFrame(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, &frame, s32MilliSec);
-      if (ret < 0) {
-        RKADK_LOGE("RK_MPI_AO_SendFrame failed[%x], TimeStamp[%lld], s32MilliSec[%d]",
-                  ret, frame.u64TimeStamp, s32MilliSec);
-        goto __RETRY;
+      if (pstPlayer->s32AdecChnCnt > 1) {
+#if defined(RK3506)
+        frame.enSoundMode = FindSoundMode(pstPlayer->stDemuxerParam.audioChannels);
+        stFrmInfo.pstFrame = &frame;
+        ret = RK_MPI_AF_SendFrame(pstPlayer->stAfCtx.s32ReSampleIndex, &stFrmInfo, s32MilliSec);
+        RKADK_LOGD("RK_MPI_AF_SendFrame chn index %d, ret %x", pstPlayer->stAfCtx.s32ReSampleIndex, ret);
+        if (ret < 0)
+          RKADK_LOGE("send af frame fail, result = %X, TimeStamp = %lld, s32MilliSec = %d",
+                      ret, stFrmInfo.pstFrame->u64TimeStamp, s32MilliSec);
+#endif
+      } else {
+        ret = RK_MPI_AO_SendFrame(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, &frame, s32MilliSec);
+        if (ret < 0) {
+          RKADK_LOGE("RK_MPI_AO_SendFrame failed[%x], TimeStamp[%lld], s32MilliSec[%d]",
+                    ret, frame.u64TimeStamp, s32MilliSec);
+          goto __RETRY;
+        }
       }
 
       RK_MPI_MB_ReleaseMB(frame.pMbBlk);
@@ -2214,7 +2770,21 @@ __RETRY:
 
       if (pstDemuxerPacket->s32PacketSize <= 0) {
         RKADK_LOGI("read eos packet, wait ao eos!");
-        RK_MPI_AO_WaitEos(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, s32MilliSec);
+        if (pstPlayer->s32AdecChnCnt > 1) {
+          if (gMultiPlayerCtx.s32PlayerPrepareCnt == 1)
+            RK_MPI_AO_WaitEos(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, s32MilliSec);
+          else {
+            s32MsSleepTime = 1000 * pstPlayer->stAfCtx.s32CacheSize /
+                (pstPlayer->stAfCtx.s32OutCh * pstPlayer->stAfCtx.s32OutputBitWidth / 8) / gMultiPlayerCtx.s32AoSampleRate;
+            RKADK_LOGD("wait ao eos s32MsSleepTime %d", s32MsSleepTime);
+#ifndef OS_RTT
+            usleep(s32MsSleepTime * 1000llu);
+#else
+            rkos_msleep(s32MsSleepTime *1llu);
+#endif
+          }
+        } else
+          RK_MPI_AO_WaitEos(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, s32MilliSec);
 
         if (pstPlayer->duration != 0)
           pstPlayer->positionTimeStamp = (RKADK_S64)(pstPlayer->duration * 1000);
@@ -2236,8 +2806,10 @@ __RETRY:
 static RKADK_S32 SendWavPacket(RKADK_MW_PTR pPlayer, RKADK_PLAYER_PACKET *pstPacket) {
   RKADK_S32 ret = 0;
   MB_EXT_CONFIG_S stMbExtConfig;
-  RKADK_S32 s32MilliSec = -1;
+  RKADK_S32 s32MilliSec = -1, s32MsSleepTime = 0;
   AUDIO_FRAME_S frame;
+  AUDIO_FRAME_INFO_S stFrmInfo;
+  memset(&stFrmInfo, 0, sizeof(AUDIO_FRAME_INFO_S));
   RKADK_PLAYER_HANDLE_S *pstPlayer = (RKADK_PLAYER_HANDLE_S *)pPlayer;
 
   RKADK_CHECK_POINTER(pPlayer, RKADK_FAILURE);
@@ -2275,7 +2847,24 @@ static RKADK_S32 SendWavPacket(RKADK_MW_PTR pPlayer, RKADK_PLAYER_PACKET *pstPac
   }
 
 __RETRY:
-  ret = RK_MPI_AO_SendFrame(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, &frame, s32MilliSec);
+  if (pstPlayer->s32AdecChnCnt > 1) {
+#if defined(RK3506)
+    frame.enSoundMode = FindSoundMode(pstPlayer->stDemuxerParam.audioChannels);
+    stFrmInfo.pstFrame = &frame;
+    ret = RK_MPI_AF_SendFrame(pstPlayer->stAfCtx.s32ReSampleIndex, &stFrmInfo, s32MilliSec);
+    RKADK_LOGD("RK_MPI_AF_SendFrame chn index %d, ret %x", pstPlayer->stAfCtx.s32ReSampleIndex, ret);
+    if (ret < 0)
+      RKADK_LOGE("send af frame fail, result = %X, TimeStamp = %lld, s32MilliSec = %d",
+                  ret, stFrmInfo.pstFrame->u64TimeStamp, s32MilliSec);
+#endif
+  } else {
+    ret = RK_MPI_AO_SendFrame(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, &frame, s32MilliSec);
+    if (ret < 0) {
+      RKADK_LOGE("RK_MPI_AO_SendFrame failed[%x], TimeStamp[%lld], s32MilliSec[%d]",
+                ret, frame.u64TimeStamp, s32MilliSec);
+      goto __RETRY;
+    }
+  }
   if (ret != RK_SUCCESS) {
     if (pstPlayer->enStatus == RKADK_PLAYER_STATE_STOP) {
       RK_MPI_MB_ReleaseMB(frame.pMbBlk);
@@ -2291,7 +2880,21 @@ __RETRY:
 
   if (pstPacket->s32PacketSize <= 0) {
     RKADK_LOGI("read eos packet, wait ao eos!");
-    RK_MPI_AO_WaitEos(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, s32MilliSec);
+    if (pstPlayer->s32AdecChnCnt > 1) {
+      if (gMultiPlayerCtx.s32PlayerPrepareCnt == 1)
+        RK_MPI_AO_WaitEos(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, s32MilliSec);
+      else {
+        s32MsSleepTime = 1000 * pstPlayer->stAfCtx.s32CacheSize /
+            (pstPlayer->stAfCtx.s32OutCh * pstPlayer->stAfCtx.s32OutputBitWidth / 8) / gMultiPlayerCtx.s32AoSampleRate;
+        RKADK_LOGD("wait ao eos s32MsSleepTime %d", s32MsSleepTime);
+#ifndef OS_RTT
+        usleep(s32MsSleepTime * 1000llu);
+#else
+        rkos_msleep(s32MsSleepTime *1llu);
+#endif
+      }
+    } else
+      RK_MPI_AO_WaitEos(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, s32MilliSec);
 
     if (pstPlayer->duration != 0)
       pstPlayer->positionTimeStamp = (RKADK_S64)(pstPlayer->duration * 1000);
@@ -2691,6 +3294,11 @@ RKADK_S32 RKADK_PLAYER_Create(RKADK_MW_PTR *pPlayer,
     }
 
     AoCtxInit(&pstPlayer->stAoCtx, &pstPlayCfg->stAudioCfg);
+    if (pstPlayCfg->stAudioCfg.s32AdecChnCnt > 1) {
+      AmixCtxInit(&pstPlayer->stAmixCtx, &pstPlayCfg->stAudioCfg);
+      AfCtxInit(&pstPlayer->stAfCtx, &pstPlayCfg->stAudioCfg);
+      pstPlayer->s32AdecChnCnt = pstPlayCfg->stAudioCfg.s32AdecChnCnt;
+    }
   }
 
   pthread_mutex_init(&(pstPlayer->mutex), NULL);
@@ -2979,11 +3587,21 @@ RKADK_S32 RKADK_PLAYER_SetDataSource(RKADK_MW_PTR pPlayer,
           goto __FAILED;
         }
 
-        if (pstPlayer->stDemuxerParam.audioFormat == 0)
+        if (pstPlayer->stDemuxerParam.audioFormat == 0) {
           pstPlayer->stAoCtx.bitWidth = 8;
-        else if (pstPlayer->stDemuxerParam.audioFormat == 1)
+          if (pstPlayer->s32AdecChnCnt > 1) {
+            pstPlayer->stAfCtx.s32InputBitWidth = pstPlayer->stAoCtx.bitWidth;
+            if (!gMultiPlayerCtx.s32AoBitWidth)
+              gMultiPlayerCtx.s32AoBitWidth = pstPlayer->stAoCtx.bitWidth;
+          }
+        } else if (pstPlayer->stDemuxerParam.audioFormat == 1) {
           pstPlayer->stAoCtx.bitWidth = 16;
-        else {
+          if (pstPlayer->s32AdecChnCnt > 1) {
+            pstPlayer->stAfCtx.s32InputBitWidth = pstPlayer->stAoCtx.bitWidth;
+            if (!gMultiPlayerCtx.s32AoBitWidth)
+              gMultiPlayerCtx.s32AoBitWidth = pstPlayer->stAoCtx.bitWidth;
+          }
+        } else {
           RKADK_LOGE("Unsupported audioFormat = %d", pstPlayer->stDemuxerParam.audioFormat);
           goto __FAILED;
         }
@@ -3001,6 +3619,21 @@ RKADK_S32 RKADK_PLAYER_SetDataSource(RKADK_MW_PTR pPlayer,
         pstPlayer->stAdecCtx.eCodecType = eAudioCodecType;
         pstPlayer->stAoCtx.reSmpSampleRate = pstPlayer->stDemuxerParam.audioSampleRate;
         pstPlayer->stAoCtx.channel = pstPlayer->stDemuxerParam.audioChannels;
+        if (pstPlayer->s32AdecChnCnt > 1) {
+          if (!gMultiPlayerCtx.s32AoSampleRate)
+            gMultiPlayerCtx.s32AoSampleRate = pstPlayer->stDemuxerParam.audioSampleRate;
+          if (!gMultiPlayerCtx.s32AoChannels)
+            gMultiPlayerCtx.s32AoChannels = pstPlayer->stDemuxerParam.audioChannels;
+          pstPlayer->stAoCtx.reSmpSampleRate = gMultiPlayerCtx.s32AoSampleRate;
+          pstPlayer->stAoCtx.channel = gMultiPlayerCtx.s32AoChannels;
+          pstPlayer->stAfCtx.s32InputRate = pstPlayer->stDemuxerParam.audioSampleRate;
+          pstPlayer->stAfCtx.s32InputCh = pstPlayer->stDemuxerParam.audioChannels;
+          pstPlayer->stAfCtx.s32OutRate = pstPlayer->stDemuxerParam.audioSampleRate;
+          pstPlayer->stAfCtx.s32OutCh = pstPlayer->stDemuxerParam.audioChannels;
+          pstPlayer->stAfCtx.s32OutputBitWidth = gMultiPlayerCtx.s32AoBitWidth;
+          pstPlayer->stAmixCtx.s32InSampleRate = gMultiPlayerCtx.s32AoSampleRate;
+          pstPlayer->stAmixCtx.u32InChannel = gMultiPlayerCtx.s32AoChannels;
+        }
       } else if (pstPlayer->bEnableVideo) {
         RKADK_LOGE("Audio codec not find, try to play video");
       } else {
@@ -3088,10 +3721,21 @@ RKADK_S32 RKADK_PLAYER_SetDataSource(RKADK_MW_PTR pPlayer,
         goto __FAILED;
       }
 
-      if (pstPlayer->stDemuxerParam.audioFormat == 0)
+      if (pstPlayer->stDemuxerParam.audioFormat == 0) {
         pstPlayer->stAoCtx.bitWidth = 8;
-      else if (pstPlayer->stDemuxerParam.audioFormat == 1)
+        if (pstPlayer->s32AdecChnCnt > 1) {
+          pstPlayer->stAfCtx.s32InputBitWidth = pstPlayer->stAoCtx.bitWidth;
+          if (!gMultiPlayerCtx.s32AoBitWidth)
+            gMultiPlayerCtx.s32AoBitWidth = pstPlayer->stAoCtx.bitWidth;
+        }
+      } else if (pstPlayer->stDemuxerParam.audioFormat == 1) {
         pstPlayer->stAoCtx.bitWidth = 16;
+        if (pstPlayer->s32AdecChnCnt > 1) {
+            pstPlayer->stAfCtx.s32InputBitWidth = pstPlayer->stAoCtx.bitWidth;
+            if (!gMultiPlayerCtx.s32AoBitWidth)
+              gMultiPlayerCtx.s32AoBitWidth = pstPlayer->stAoCtx.bitWidth;
+          }
+      }
       else {
         RKADK_LOGE("Unsupported audioFormat = %d", pstPlayer->stDemuxerParam.audioFormat);
         goto __FAILED;
@@ -3111,6 +3755,21 @@ RKADK_S32 RKADK_PLAYER_SetDataSource(RKADK_MW_PTR pPlayer,
 
       pstPlayer->stAoCtx.reSmpSampleRate = pstPlayer->stDemuxerParam.audioSampleRate;
       pstPlayer->stAoCtx.channel = pstPlayer->stDemuxerParam.audioChannels;
+      if (pstPlayer->s32AdecChnCnt > 1) {
+          if (!gMultiPlayerCtx.s32AoSampleRate)
+            gMultiPlayerCtx.s32AoSampleRate = pstPlayer->stDemuxerParam.audioSampleRate;
+          if (!gMultiPlayerCtx.s32AoChannels)
+            gMultiPlayerCtx.s32AoChannels = pstPlayer->stDemuxerParam.audioChannels;
+          pstPlayer->stAoCtx.reSmpSampleRate = gMultiPlayerCtx.s32AoSampleRate;
+          pstPlayer->stAoCtx.channel = gMultiPlayerCtx.s32AoChannels;
+          pstPlayer->stAfCtx.s32InputRate = pstPlayer->stDemuxerParam.audioSampleRate;
+          pstPlayer->stAfCtx.s32InputCh = pstPlayer->stDemuxerParam.audioChannels;
+          pstPlayer->stAfCtx.s32OutRate = pstPlayer->stDemuxerParam.audioSampleRate;
+          pstPlayer->stAfCtx.s32OutCh = pstPlayer->stDemuxerParam.audioChannels;
+          pstPlayer->stAfCtx.s32OutputBitWidth = gMultiPlayerCtx.s32AoBitWidth;
+          pstPlayer->stAmixCtx.s32InSampleRate = gMultiPlayerCtx.s32AoSampleRate;
+          pstPlayer->stAmixCtx.u32InChannel = gMultiPlayerCtx.s32AoChannels;
+        }
     } else {
       RKADK_LOGE("Audio codec not find");
     }
@@ -3200,14 +3859,53 @@ RKADK_S32 RKADK_PLAYER_Prepare(RKADK_MW_PTR pPlayer) {
     }
 
     if (pstPlayer->enSeekStatus == RKADK_PLAYER_SEEK_NO) {
-      ret = CreateDeviceAo(&pstPlayer->stAoCtx);
-      if (ret) {
-        RKADK_LOGE("Create AO failed");
-        goto __FAILED;
+      if (pstPlayer->s32AdecChnCnt > 0) {
+        pstPlayer->stAmixCtx.s32PipeId = gMultiPlayerCtx.s32PlayerPrepareCnt;
+        if (gMultiPlayerCtx.s32PlayerPrepareCnt == 0) {
+          pstPlayer->stAoCtx.channel = gMultiPlayerCtx.s32AoChannels;
+          ret = CreateDeviceAo(&pstPlayer->stAoCtx);
+          if (ret) {
+            RKADK_LOGE("Create Amix failed");
+            goto __FAILED;
+          }
+          pstPlayer->stAmixCtx.u32InChannel = gMultiPlayerCtx.s32AoChannels;
+          // Compute AMIX period size from AO u32PtNumPerFrm
+          gMultiPlayerCtx.s32PtNumPerFrm = pstPlayer->stAoCtx.periodSize;
+          pstPlayer->stAmixCtx.s32PeriodSize = pstPlayer->stAoCtx.periodSize / (pstPlayer->stDemuxerParam.audioChannels * pstPlayer->stAoCtx.bitWidth / 8);
+          ret = CreateAmix(&pstPlayer->stAmixCtx);
+          if (ret) {
+            RKADK_LOGE("Create AO failed");
+            goto __FAILED;
+          }
+        }
+        pstPlayer->stAfCtx.s32ChnIndex = gMultiPlayerCtx.s32PlayerPrepareCnt;
+        pstPlayer->stAfCtx.s32OutRate = gMultiPlayerCtx.s32AoSampleRate;
+        pstPlayer->stAfCtx.s32ChnCnt = pstPlayer->s32AdecChnCnt;
+        pstPlayer->stAfCtx.s32InputCh = pstPlayer->stDemuxerParam.audioChannels;
+        pstPlayer->stAfCtx.s32OutCh = gMultiPlayerCtx.s32AoChannels;
+        // Set AF cache size to the same as AO u32PtNumPerFrm
+        pstPlayer->stAfCtx.s32CacheSize = gMultiPlayerCtx.s32PtNumPerFrm;
+        pstPlayer->stAfCtx.s32InFrameSize = pstPlayer->stAoCtx.periodSize;
+        ret = CreateAf(&pstPlayer->stAfCtx);
+        if (ret) {
+          RKADK_LOGE("Create AF failed");
+          goto __FAILED;
+        }
+        AfBindAmix(pstPlayer);
+        if (gMultiPlayerCtx.s32PlayerPrepareCnt == pstPlayer->s32AdecChnCnt - 1) {
+          AmixBindAo(pstPlayer);
+        }
+      } else {
+        ret = CreateDeviceAo(&pstPlayer->stAoCtx);
+        if (ret) {
+          RKADK_LOGE("Create AO failed");
+          goto __FAILED;
+        }
       }
     }
   }
 
+  gMultiPlayerCtx.s32PlayerPrepareCnt++;
   pstPlayer->enStatus = RKADK_PLAYER_STATE_PREPARED;
   pthread_mutex_unlock(&pstPlayer->mutex);
 
@@ -3420,8 +4118,23 @@ RKADK_S32 RKADK_PLAYER_Stop(RKADK_MW_PTR pPlayer) {
       }
     }
     if (enSeekStatus == RKADK_PLAYER_SEEK_NO) {
+      if (pstPlayer->s32AdecChnCnt > 0) {
+        if (gMultiPlayerCtx.s32PlayerPrepareCnt == pstPlayer->s32AdecChnCnt) {
+          AmixUnBindAo(pstPlayer);
+        }
+        AfUnBindAmix(pstPlayer);
+        RKADK_LOGD("gMultiPlayerCtx.s32PlayerPrepareCnt %d", gMultiPlayerCtx.s32PlayerPrepareCnt);
+        DestroyAf(&pstPlayer->stAfCtx);
+        if (gMultiPlayerCtx.s32PlayerPrepareCnt == 1) {
+          DestroyAmix(&pstPlayer->stAmixCtx);
+          if (DestoryDeviceAo(&pstPlayer->stAoCtx))
+            ret1 |= RKADK_FAILURE;
+        }
+        gMultiPlayerCtx.s32PlayerPrepareCnt--;
+      } else {
         if (DestoryDeviceAo(&pstPlayer->stAoCtx))
           ret1 |= RKADK_FAILURE;
+      }
     }
   }
 
