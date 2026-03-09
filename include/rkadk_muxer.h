@@ -265,6 +265,7 @@ typedef struct {
   RKADK_MUXER_TYPE_E enMuxerType;
   RKADK_U32 u32StreamCnt;                       /* stream cnt */
   RKADK_U32 u32FragKeyFrame;
+  RKADK_U32 u32MoovFront;
   RKADK_MUXER_STREAM_ATTR_S
   astStreamAttr[RKADK_MUXER_STREAM_MAX_CNT];    /* array of stream attr */
   RKADK_MUXER_PRE_RECORD_ATTR_S stPreRecordAttr;
@@ -301,6 +302,7 @@ typedef struct {
   RKADK_MW_PTR pMuxerHandle[RKADK_MUXER_STREAM_MAX_CNT];
   RKADK_U64 u64AudioPts;
   RKADK_U32 u32FragKeyFrame;
+  RKADK_U32 u32MoovFront;
   int enableFileCache;
   RKADK_AOV_ATTR_S stAovAttr;
   RKADK_ISP_FRAME_MODE enFrameMode;

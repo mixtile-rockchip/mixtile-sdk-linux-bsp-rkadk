@@ -50,6 +50,7 @@ typedef struct {
 typedef struct {
   RKADK_S32 s32CamID;                                   /* camera id */
   RKADK_U32 u32FragKeyFrame;
+  RKADK_U32 u32MoovFront;                               /* moov front, default moov back */
   RKADK_REC_REQUEST_FILE_NAMES_FN pfnRequestFileNames;  /* rec callbak */
   RKADK_REC_EVENT_CALLBACK_FN pfnEventCallback;         /* event callbak */
   RKADK_REC_PTS_CALLBACK_FN pfnPtsCallback;             /* pts callbak */

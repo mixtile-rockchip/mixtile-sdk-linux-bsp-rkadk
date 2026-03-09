@@ -38,7 +38,7 @@
 extern int optind;
 extern char *optarg;
 
-static RKADK_CHAR optstr[] = "a:I:p:m:c:t:D:b:f:kTPeh";
+static RKADK_CHAR optstr[] = "a:I:p:m:c:t:D:b:f:kMTPeh";
 
 static const char *g_fileType = "mp4";
 static bool is_quit = false;
@@ -53,6 +53,7 @@ static void print_usage(const RKADK_CHAR *name) {
   printf("\t-I: Camera id, Default:0\n");
   printf("\t-p: param ini directory path, Default:/data/rkadk\n");
   printf("\t-k: key frame fragment, Default: disable\n");
+  printf("\t-M: moov front, Default: disable(moov back)\n");
   printf("\t-m: multiple sensors, Default:0, options: 1(all isp sensors), 2(isp+ahd sensors)\n");
   printf("\t-P: enable pip, Default:disble\n");
   printf("\t-c: pip avs buffer count, Default:2\n");
@@ -315,6 +316,9 @@ int main(int argc, char *argv[]) {
       break;
     case 'k':
       stRecAttr.u32FragKeyFrame = 1;
+      break;
+    case 'M':
+      stRecAttr.u32MoovFront = 1;
       break;
 #ifdef ENABLE_EIS
     case 'e':
