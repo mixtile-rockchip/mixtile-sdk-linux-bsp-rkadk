@@ -1003,7 +1003,7 @@ static int RKADK_PHOTO_CreateVpssChn(RKADK_PARAM_PHOTO_CFG_S *pstPhotoCfg,
 
   stChnAttr.enCompressMode = COMPRESS_MODE_NONE;
   stChnAttr.enDynamicRange = DYNAMIC_RANGE_SDR8;
-  stChnAttr.enPixelFormat = RK_FMT_YUV420SP;
+  stChnAttr.enPixelFormat = pstPhotoCfg->vi_attr.stChnAttr.enPixelFormat;
   stChnAttr.stFrameRate.s32SrcFrameRate = -1;
   stChnAttr.stFrameRate.s32DstFrameRate = -1;
   stChnAttr.u32Width = pstPhotoCfg->max_width;
