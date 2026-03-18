@@ -1766,8 +1766,9 @@ static bool RKADK_MUXER_Proc(void *params) {
 }
 
 static RKADK_S32 RKADK_MUXER_SetAVParam(MUXER_HANDLE_S *pMuxerHandle,
-                                    RKADK_MUXER_STREAM_ATTR_S *pstSrcStreamAttr,
-                                    RKADK_U32 u32FragKeyFrame, RKADK_U32 u32MoovFront) {
+                                        RKADK_MUXER_STREAM_ATTR_S *pstSrcStreamAttr,
+                                        RKADK_U32 u32FragKeyFrame, RKADK_MUXER_MP4_ATTR_S stMp4Attr)
+{
   int i, ret = 0;
   RKADK_MUXER_TRACK_SOURCE_S *pstTrackSource = NULL;
   RKADK_MUXER_HANDLE_S *pstMuxer = (RKADK_MUXER_HANDLE_S *)pMuxerHandle->ptr;
@@ -1788,7 +1789,8 @@ static RKADK_S32 RKADK_MUXER_SetAVParam(MUXER_HANDLE_S *pMuxerHandle,
       pMuxerHandle->stVideo.profile = pstVideoInfo->u16Profile;
       pMuxerHandle->stVideo.level = pstVideoInfo->u16Level;
       pMuxerHandle->stVideo.frag_keyframe = u32FragKeyFrame;
-      pMuxerHandle->stVideo.moov_front = u32MoovFront;
+      pMuxerHandle->stVideo.moov_front = stMp4Attr.u32MoovFront;
+      pMuxerHandle->stVideo.reserved_moov_size = stMp4Attr.u32ReservedMoovSize;
 
       switch (pstVideoInfo->enCodecType) {
       case RKADK_CODEC_TYPE_H264:
@@ -1947,7 +1949,7 @@ RKADK_S32 RKADK_MUXER_Enable(RKADK_MUXER_ATTR_S *pstMuxerAttr,
     pMuxerHandle->s32VencChn = pstSrcStreamAttr->s32VencChn;
     pMuxerHandle->s32ThumbVencChn = pstSrcStreamAttr->s32ThumbVencChn;
     pMuxerHandle->bUseVpss = pstSrcStreamAttr->bUseVpss;
-    if (RKADK_MUXER_SetAVParam(pMuxerHandle, pstSrcStreamAttr, pstMuxer->u32FragKeyFrame, pstMuxer->u32MoovFront)) {
+    if (RKADK_MUXER_SetAVParam(pMuxerHandle, pstSrcStreamAttr, pstMuxer->u32FragKeyFrame, pstMuxer->stMp4Attr)) {
       RKADK_LOGE("RKADK_MUXER_SetAVParam failed");
       free(pMuxerHandle);
       return -1;
@@ -2046,7 +2048,8 @@ RKADK_S32 RKADK_MUXER_Create(RKADK_MUXER_ATTR_S *pstMuxerAttr,
   pstMuxer->enRecType = pstMuxerAttr->enRecType;
   pstMuxer->enMuxerType = pstMuxerAttr->enMuxerType;
   pstMuxer->u32FragKeyFrame = pstMuxerAttr->u32FragKeyFrame;
-  pstMuxer->u32MoovFront = pstMuxerAttr->u32MoovFront;
+  pstMuxer->stMp4Attr.u32MoovFront = pstMuxerAttr->stMp4Attr.u32MoovFront;
+  pstMuxer->stMp4Attr.u32ReservedMoovSize = pstMuxerAttr->stMp4Attr.u32ReservedMoovSize;
   pstMuxer->enFrameMode = MULTI_FRAME_MODE;
   pstMuxer->pfnPtsCallback = pstMuxerAttr->pfnPtsCallback;
   pstMuxer->pfnMountSdcard = pstMuxerAttr->pfnMountSdcard;
@@ -2455,7 +2458,7 @@ RKADK_S32 RKADK_MUXER_ResetParam(RKADK_MUXER_ATTR_S *pstMuxerAttr, RKADK_MW_PTR 
       memset(&pstMuxerHandle->stAudio, 0, sizeof(AudioParam));
 
     ret = RKADK_MUXER_SetAVParam(pstMuxerHandle, &pstMuxerAttr->astStreamAttr[i],
-                                  pstMuxer->u32FragKeyFrame, pstMuxer->u32MoovFront);
+                                 pstMuxer->u32FragKeyFrame, pstMuxer->stMp4Attr);
     if (ret) {
       RKADK_LOGE("RKADK_MUXER_SetAVParam failed");
       return -1;
@@ -2489,7 +2492,7 @@ RKADK_S32 RKADK_MUXER_Single_ResetParam(RKADK_U32 chnId, RKADK_MW_PTR pHandle,
     memset(&pstMuxerHandle->stAudio, 0, sizeof(AudioParam));
 
   ret = RKADK_MUXER_SetAVParam(pstMuxerHandle, &pstMuxerAttr->astStreamAttr[index],
-                               pstMuxer->u32FragKeyFrame, pstMuxer->u32MoovFront);
+                               pstMuxer->u32FragKeyFrame, pstMuxer->stMp4Attr);
   if (ret) {
     RKADK_LOGE("RKADK_MUXER_SetAVParam failed");
     return -1;

@@ -2105,8 +2105,8 @@ RKADK_S32 RKADK_RECORD_Create(RKADK_RECORD_ATTR_S *pstRecAttr,
   }
   stMuxerAttr.pfnEventCallback = pstRecAttr->pfnEventCallback;
   stMuxerAttr.u32FragKeyFrame = pstRecAttr->u32FragKeyFrame;
-  stMuxerAttr.u32MoovFront = pstRecAttr->u32MoovFront;
-  stMuxerAttr.pfnPtsCallback = pstRecAttr->pfnPtsCallback;
+  stMuxerAttr.stMp4Attr.u32MoovFront = pstRecAttr->stMp4Attr.u32MoovFront;
+  stMuxerAttr.stMp4Attr.u32ReservedMoovSize = pstRecAttr->stMp4Attr.u32ReservedMoovSize;
   stMuxerAttr.pfnMountSdcard = pstRecAttr->pfnMountSdcard;
   memcpy(&stMuxerAttr.stAovAttr, &pstRecAttr->stAovAttr, sizeof(RKADK_AOV_ATTR_S));
 

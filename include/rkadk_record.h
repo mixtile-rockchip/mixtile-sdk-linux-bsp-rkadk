@@ -29,6 +29,7 @@ typedef RKADK_MUXER_MANUAL_SPLIT_ATTR_S RKADK_REC_MANUAL_SPLIT_ATTR_S;
 typedef RKADK_MUXER_EVENT_CALLBACK_FN RKADK_REC_EVENT_CALLBACK_FN;
 typedef RKADK_MUXER_PTS_CALLBACK_FN RKADK_REC_PTS_CALLBACK_FN;
 typedef RKADK_MUXER_REC_TYPE_E RKADK_REC_TYPE_E;
+typedef RKADK_MUXER_MP4_ATTR_S RKADK_RECORD_MP4_ATTR_S;
 
 /* record create file function */
 typedef RKADK_S32 (*RKADK_REC_REQUEST_FILE_NAMES_FN)(
@@ -50,7 +51,6 @@ typedef struct {
 typedef struct {
   RKADK_S32 s32CamID;                                   /* camera id */
   RKADK_U32 u32FragKeyFrame;
-  RKADK_U32 u32MoovFront;                               /* moov front, default moov back */
   RKADK_REC_REQUEST_FILE_NAMES_FN pfnRequestFileNames;  /* rec callbak */
   RKADK_REC_EVENT_CALLBACK_FN pfnEventCallback;         /* event callbak */
   RKADK_REC_PTS_CALLBACK_FN pfnPtsCallback;             /* pts callbak */
@@ -62,6 +62,7 @@ typedef struct {
   RKADK_THIRD_MUXER_ATTR_S *pstThirdMuxerAttr;          /* third party muxer attr */
   RKADK_THUMB_PARAM_S *pstThumbParam;
   RKADK_RECORD_WBC_ATTR_S *pstWbcAttr;
+  RKADK_RECORD_MP4_ATTR_S stMp4Attr;
 } RKADK_RECORD_ATTR_S;
 
 /****************************************************************************/

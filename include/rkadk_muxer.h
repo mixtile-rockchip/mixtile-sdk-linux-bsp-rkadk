@@ -258,6 +258,11 @@ typedef struct {
   RKADK_THIRD_MUXER_GET_THUMB_POS_FN pfnGetThumbPos;
 } RKADK_THIRD_MUXER_ATTR_S;
 
+typedef struct {
+  RKADK_U32 u32MoovFront;        /* moov front, default moov back */
+  RKADK_U32 u32ReservedMoovSize; /* reserved moov size(Bytes), default 0, suggest aligning 1024B*/
+} RKADK_MUXER_MP4_ATTR_S;
+
 /* muxer attribute param */
 typedef struct {
   RKADK_U32 u32CamId;
@@ -265,7 +270,6 @@ typedef struct {
   RKADK_MUXER_TYPE_E enMuxerType;
   RKADK_U32 u32StreamCnt;                       /* stream cnt */
   RKADK_U32 u32FragKeyFrame;
-  RKADK_U32 u32MoovFront;
   RKADK_MUXER_STREAM_ATTR_S
   astStreamAttr[RKADK_MUXER_STREAM_MAX_CNT];    /* array of stream attr */
   RKADK_MUXER_PRE_RECORD_ATTR_S stPreRecordAttr;
@@ -277,6 +281,7 @@ typedef struct {
   bool bEnableAiisp;
   RKADK_THIRD_MUXER_ATTR_S *pstThirdMuxerAttr;  /* third party muxer attr */
   RKADK_THUMB_PARAM_S *pstThumbParam;           /* only for ts/flv */
+  RKADK_MUXER_MP4_ATTR_S stMp4Attr;
 } RKADK_MUXER_ATTR_S;
 
 typedef enum {
@@ -302,7 +307,6 @@ typedef struct {
   RKADK_MW_PTR pMuxerHandle[RKADK_MUXER_STREAM_MAX_CNT];
   RKADK_U64 u64AudioPts;
   RKADK_U32 u32FragKeyFrame;
-  RKADK_U32 u32MoovFront;
   int enableFileCache;
   RKADK_AOV_ATTR_S stAovAttr;
   RKADK_ISP_FRAME_MODE enFrameMode;
@@ -313,6 +317,7 @@ typedef struct {
   RKADK_THIRD_MUXER_ATTR_S stThirdMuxerAttr; /* third party muxer attr */
   char cThumbDir[RKADK_MAX_FILE_PATH_LEN];
   bool bBuildInThm;
+  RKADK_MUXER_MP4_ATTR_S stMp4Attr;
 } RKADK_MUXER_HANDLE_S;
 
 /**
