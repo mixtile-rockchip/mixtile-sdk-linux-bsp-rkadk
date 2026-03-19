@@ -1483,6 +1483,7 @@ static bool RKADK_MUXER_CheckEnd(MUXER_HANDLE_S *pstMuxerHandle,
     pstMuxerHandle->stManualSplit.bEnableSplit = false;
     RKADK_MUXER_Close(pstMuxerHandle);
     pstMuxerHandle->stManualSplit.bSplitRecord = true;
+    RKADK_MUXER_ForceRequestThumb(pstMuxerHandle);
     return true;
   }
 
@@ -2363,7 +2364,6 @@ RKADK_S32 RKADK_MUXER_ManualSplit(RKADK_MW_PTR pHandle,
     if ((pstMuxer->enMuxerType != RKADK_MUXER_TYPE_THIRD_STREAM) && (pstMuxerHandle->s32ThumbVencChn >= 0))
       RK_MPI_VENC_RequestIDR(pstMuxerHandle->s32VencChn, RK_FALSE);
 
-    RKADK_MUXER_ForceRequestThumb(pstMuxerHandle);
     if (pstSplitAttr->enManualType == MUXER_PRE_MANUAL_SPLIT)
       pstMuxerHandle->stPreRecParam.stAttr.enPreRecordMode = RKADK_MUXER_PRE_RECORD_MANUAL_SPLIT;
 
