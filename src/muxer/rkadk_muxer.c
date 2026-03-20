@@ -1378,6 +1378,9 @@ static void RKADK_MUXER_Close(MUXER_HANDLE_S *pstMuxerHandle) {
     pstMuxerHandle->stManualSplit.bSplitRecord = false;
   }
 
+  if (pstMuxerHandle->stThumbParam.bRequestThumb)
+    RKADK_MUXER_ForceRequestThumb(pstMuxerHandle);
+
   // Reset muxer
   pstMuxerHandle->realDuration = 0;
   pstMuxerHandle->startTime = 0;
@@ -1387,7 +1390,6 @@ static void RKADK_MUXER_Close(MUXER_HANDLE_S *pstMuxerHandle) {
   pstMuxerHandle->bFirstFile = false;
   pstMuxerHandle->bIOError = false;
   pstMuxerHandle->stThumbParam.bGetThumb = false;
-  pstMuxerHandle->stThumbParam.bRequestThumb = false;
   pstMuxerHandle->stManualSplit.bEnableSplit = false;
   pstMuxerHandle->keyFrameCnt = 0;
 }
@@ -1491,7 +1493,6 @@ static bool RKADK_MUXER_CheckEnd(MUXER_HANDLE_S *pstMuxerHandle,
     pstMuxerHandle->stManualSplit.bEnableSplit = false;
     RKADK_MUXER_Close(pstMuxerHandle);
     pstMuxerHandle->stManualSplit.bSplitRecord = true;
-    RKADK_MUXER_ForceRequestThumb(pstMuxerHandle);
     return true;
   }
 
