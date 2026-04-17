@@ -127,6 +127,8 @@ typedef struct {
   void *userdata;
   RKADK_POST_ISP_ATTR_S *pstPostIspAttr;
   RKADK_PHOTO_FMT_CHANGE_S stFmtChange;
+  /* If jpeg slice is enabled and needs scaling, use TDE (RGA) to resize slices. */
+  RKADK_BOOL bUseTdeJpegSlice;
 } RKADK_PHOTO_ATTR_S;
 
 /****************************************************************************/

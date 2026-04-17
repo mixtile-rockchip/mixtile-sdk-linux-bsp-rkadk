@@ -20,6 +20,7 @@
 #include "rkadk_param.h"
 #include "rkadk_thumb_comm.h"
 #include "rkadk_signal.h"
+#include "rk_mpi_tde.h"
 #include <byteswap.h>
 #include <assert.h>
 #include <malloc.h>
@@ -36,12 +37,18 @@
 
 #include "rkadk_scaler.h"
 
-#define JPG_THM_FIND_NUM_MAX 50
-#define JPG_EXIF_FLAG_LEN 6
-#define JPG_DIRECTORY_ENTRY_LEN 12
-#define JPG_DE_TYPE_COUNT 12
-#define JPG_MP_FLAG_LEN 4
-#define JPG_MP_ENTRY_LEN 16
+#ifndef RKADK_PHOTO_SLICE_TIME_LOG
+#define RKADK_PHOTO_SLICE_TIME_LOG 0
+#endif
+
+#if RKADK_PHOTO_SLICE_TIME_LOG
+static inline RKADK_U64 RKADK_PHOTO_GetTimeUs(void) {
+  struct timeval tv;
+  gettimeofday(&tv, NULL);
+  return (RKADK_U64)tv.tv_sec * 1000000ULL + (RKADK_U64)tv.tv_usec;
+}
+#endif
+
 #define JPG_THUMB_TAG_LEN 4
 
 #define GET_DATA_VDEC_CHN (VDEC_MAX_CHN_NUM - 2)
@@ -227,31 +234,210 @@ static int RKADK_PHOTO_SetSliceParam(RKADK_PHOTO_HANDLE_S *pHandle,
 
 //#define JPEG_SLICE_WRITE
 //#define FULL_IMAGE_TEST
+
+typedef struct {
+  RKADK_PHOTO_HANDLE_S *pHandle;
+  RKADK_PARAM_PHOTO_CFG_S *pstPhotoCfg;
+  RKADK_PARAM_THUMB_CFG_S *ptsThumbCfg;
+
+  RKADK_U32 u32DstBufSize;
+  RKADK_U32 u32PhotoLen;
+  RKADK_U8 *pu8Photo; /* mmap buffer for exif+thumb merge */
+
+  MB_POOL vencMbPool;
+
+  VENC_STREAM_S stStream;
+  VENC_PACK_S stPack;
+
+  VENC_STREAM_S stThumbFrame;
+  VENC_PACK_S stThumbPack;
+
+  bool bGetThumb;
+} RKADK_PHOTO_SLICE_CTX_S;
+
+static RKADK_S32 RKADK_PHOTO_DropFirstFrame(RKADK_S32 vencChn, VENC_STREAM_S *pstStream) {
+  int ret;
+
+  ret = RK_MPI_VENC_GetStream(vencChn, pstStream, 1000);
+  if (ret == RK_SUCCESS) {
+    RK_MPI_VENC_ReleaseStream(vencChn, pstStream);
+  } else {
+    RKADK_LOGE("RK_MPI_VENC_GetStream[%d] timeout[%x]", vencChn, ret);
+  }
+
+  RK_MPI_VENC_StopRecvFrame(vencChn);
+  RK_MPI_VENC_ResetChn(vencChn);
+  return 0;
+}
+
+static RKADK_S32 RKADK_PHOTO_SliceInit(RKADK_PHOTO_SLICE_CTX_S *pstCtx, void *params,
+                                            RKADK_FORMAT_E *enPixelFormat) {
+  MB_POOL_CONFIG_S stMbPoolCfg;
+  RKADK_CHAR mapPath[RKADK_MAX_FILE_PATH_LEN];
+
+  memset(pstCtx, 0, sizeof(*pstCtx));
+  pstCtx->vencMbPool = MB_INVALID_POOLID;
+  pstCtx->pu8Photo = NULL;
+  pstCtx->bGetThumb = false;
+
+  pstCtx->pHandle = (RKADK_PHOTO_HANDLE_S *)params;
+  if (!pstCtx->pHandle) {
+    RKADK_LOGE("Get jpeg thread invalid param");
+    return -1;
+  }
+
+  if (!pstCtx->pHandle->pDataRecvFn) {
+    RKADK_LOGE("u32CamId[%d] don't register callback", pstCtx->pHandle->u32CamId);
+    return -1;
+  }
+
+  pstCtx->pstPhotoCfg = RKADK_PARAM_GetPhotoCfg(pstCtx->pHandle->u32CamId);
+  if (!pstCtx->pstPhotoCfg) {
+    RKADK_LOGE("RKADK_PARAM_GetPhotoCfg failed");
+    return -1;
+  }
+
+  pstCtx->ptsThumbCfg = RKADK_PARAM_GetThumbCfg(pstCtx->pHandle->u32CamId);
+  if (!pstCtx->ptsThumbCfg) {
+    RKADK_LOGE("RKADK_PARAM_GetThumbCfg failed");
+    return -1;
+  }
+
+  if (pstCtx->pstPhotoCfg->vi_attr.stChnAttr.enPixelFormat == RK_FMT_YUV420SP) {
+    pstCtx->u32DstBufSize = pstCtx->pstPhotoCfg->max_slice_width * pstCtx->pstPhotoCfg->max_slice_height * 3 / 2;
+    if (enPixelFormat)
+      *enPixelFormat = RKADK_FMT_YUV420SP;
+  } else if (pstCtx->pstPhotoCfg->vi_attr.stChnAttr.enPixelFormat == RK_FMT_YUV422SP) {
+    pstCtx->u32DstBufSize = pstCtx->pstPhotoCfg->max_slice_width * pstCtx->pstPhotoCfg->max_slice_height * 2;
+    if (enPixelFormat)
+      *enPixelFormat = RKADK_FMT_YUV422SP;
+  } else {
+    RKADK_LOGE("Unsupported format[%d]", pstCtx->pstPhotoCfg->vi_attr.stChnAttr.enPixelFormat);
+    return -1;
+  }
+
+  pstCtx->u32PhotoLen = pstCtx->pHandle->stSliceParam.stVencSlice.s32Witdh * pstCtx->pHandle->stSliceParam.stVencSlice.s32Height
+                        + pstCtx->ptsThumbCfg->thumb_width * pstCtx->ptsThumbCfg->thumb_height;
+
+  snprintf(mapPath, RKADK_MAX_FILE_PATH_LEN, "%s_%d.jpeg", JPG_MMAP_FILE_PATH, pstCtx->pstPhotoCfg->venc_chn);
+  pstCtx->pu8Photo = RKADK_PHOTO_Mmap(mapPath, pstCtx->u32PhotoLen);
+  if (!pstCtx->pu8Photo)
+    return -1;
+
+  memset(&stMbPoolCfg, 0, sizeof(MB_POOL_CONFIG_S));
+  stMbPoolCfg.u64MBSize = pstCtx->u32DstBufSize;
+  stMbPoolCfg.u32MBCnt = 1;
+  stMbPoolCfg.enAllocType = MB_ALLOC_TYPE_DMA;
+  stMbPoolCfg.bPreAlloc = RK_TRUE;
+  pstCtx->vencMbPool = RK_MPI_MB_CreatePool(&stMbPoolCfg);
+  if (pstCtx->vencMbPool == MB_INVALID_POOLID) {
+    RKADK_LOGE("Create venc MB pool failed!");
+    goto Exit;
+  }
+
+  memset(&pstCtx->stStream, 0, sizeof(VENC_STREAM_S));
+  memset(&pstCtx->stPack, 0, sizeof(VENC_PACK_S));
+  memset(&pstCtx->stThumbFrame, 0, sizeof(VENC_STREAM_S));
+  memset(&pstCtx->stThumbPack, 0, sizeof(VENC_PACK_S));
+  pstCtx->stStream.pstPack = &pstCtx->stPack;
+  pstCtx->stThumbFrame.pstPack = &pstCtx->stThumbPack;
+
+  RKADK_PHOTO_DropFirstFrame(pstCtx->pstPhotoCfg->venc_chn, &pstCtx->stStream);
+  RKADK_PHOTO_DropFirstFrame(pstCtx->ptsThumbCfg->photo_venc_chn, &pstCtx->stThumbFrame);
+
+  return 0;
+
+Exit:
+  if (pstCtx->vencMbPool != MB_INVALID_POOLID) {
+    RK_MPI_MB_DestroyPool(pstCtx->vencMbPool);
+    pstCtx->vencMbPool = MB_INVALID_POOLID;
+  }
+  if (pstCtx->pu8Photo) {
+    munmap(pstCtx->pu8Photo, pstCtx->u32PhotoLen);
+    pstCtx->pu8Photo = NULL;
+  }
+  return -1;
+}
+
+static void RKADK_PHOTO_SliceDeinit(RKADK_PHOTO_SLICE_CTX_S *pstCtx) {
+  if (!pstCtx)
+    return;
+
+  if (pstCtx->vencMbPool != MB_INVALID_POOLID) {
+    RK_MPI_MB_DestroyPool(pstCtx->vencMbPool);
+    pstCtx->vencMbPool = MB_INVALID_POOLID;
+  }
+
+  if (pstCtx->pu8Photo) {
+    munmap(pstCtx->pu8Photo, pstCtx->u32PhotoLen);
+    pstCtx->pu8Photo = NULL;
+  }
+}
+
+static RKADK_S32 RKADK_PHOTO_SliceJpeg(RKADK_PHOTO_SLICE_CTX_S *pstCtx) {
+  int ret;
+  RKADK_PHOTO_RECV_DATA_S stData;
+  RKADK_U8 *pu8JpgData;
+
+  pu8JpgData = (RKADK_U8 *)RK_MPI_MB_Handle2VirAddr(pstCtx->stStream.pstPack->pMbBlk);
+  memset(&stData, 0, sizeof(RKADK_PHOTO_RECV_DATA_S));
+  stData.userdata = pstCtx->pHandle->userdata;
+
+  if (!pstCtx->bGetThumb) {
+    ret = RK_MPI_VENC_GetStream(pstCtx->ptsThumbCfg->photo_venc_chn, &pstCtx->stThumbFrame, 1000);
+    if (ret == RK_SUCCESS) {
+      if (pstCtx->stThumbFrame.pstPack->u32Len + 1024 < 65535) { //exif max len: 0xFFFF
+        stData.u32DataLen = ThumbnailPhotoData(pu8JpgData, pstCtx->stStream.pstPack->u32Len, pstCtx->stThumbFrame, pstCtx->pu8Photo);
+        stData.pu8DataBuf = pstCtx->pu8Photo;
+      } else {
+        stData.u32DataLen = pstCtx->stStream.pstPack->u32Len;
+        stData.pu8DataBuf = pu8JpgData;
+      }
+      stData.u32CamId = pstCtx->pHandle->u32CamId;
+      stData.bStreamEnd = pstCtx->stStream.pstPack->bStreamEnd;
+      pstCtx->pHandle->pDataRecvFn(&stData);
+
+      ret = RK_MPI_VENC_ReleaseStream(pstCtx->ptsThumbCfg->photo_venc_chn, &pstCtx->stThumbFrame);
+      if (ret != RK_SUCCESS)
+        RKADK_LOGE("RK_MPI_VENC_ReleaseStream failed[%x]", ret);
+
+      RK_MPI_VENC_ResetChn(pstCtx->ptsThumbCfg->photo_venc_chn);
+    } else {
+      RKADK_LOGW("Get thumb venc frame failed[%x]", ret);
+      RK_MPI_VENC_StopRecvFrame(pstCtx->ptsThumbCfg->photo_venc_chn);
+      stData.pu8DataBuf = pu8JpgData;
+      stData.u32DataLen = pstCtx->stStream.pstPack->u32Len;
+      stData.u32CamId = pstCtx->pHandle->u32CamId;
+      stData.bStreamEnd = pstCtx->stStream.pstPack->bStreamEnd;
+      pstCtx->pHandle->pDataRecvFn(&stData);
+    }
+    pstCtx->bGetThumb = true;
+  } else {
+    stData.pu8DataBuf = pu8JpgData;
+    stData.u32DataLen = pstCtx->stStream.pstPack->u32Len;
+    stData.u32CamId = pstCtx->pHandle->u32CamId;
+    stData.bStreamEnd = pstCtx->stStream.pstPack->bStreamEnd;
+    pstCtx->pHandle->pDataRecvFn(&stData);
+  }
+
+  if (stData.bStreamEnd) {
+    pstCtx->bGetThumb = false;
+    RKADK_LOGD("Photo success, seq = %d, len = %d", pstCtx->stStream.u32Seq, pstCtx->stStream.pstPack->u32Len);
+    RKADK_BUFINFO("take photo[%d]", pstCtx->pstPhotoCfg->venc_chn);
+  }
+
+  return 0;
+}
 static void *RKADK_PHOTO_SliceProc(void *params) {
 #ifdef JPEG_SLICE
   int ret, i = 0;
   int srcOffsetY = 0, srcOffsetUV = 0;
   void *pSrcData = NULL, *pDstBuf = NULL;
-  RKADK_U32 u32DstBufSize;
-  MB_POOL vencMbPool = MB_INVALID_POOLID;
+  RKADK_PHOTO_SLICE_CTX_S stCtx;
   VIDEO_FRAME_INFO_S stViFrame, stFrame;
-  RKADK_PARAM_PHOTO_CFG_S *pstPhotoCfg = NULL;
   MB_BLK pMbBlk = NULL;
-  MB_POOL_CONFIG_S stMbPoolCfg;
-  RKADK_CHAR mapPath[RKADK_MAX_FILE_PATH_LEN];
   RKADK_SCALER_PARAMS stScalerParam;
   RKADK_FORMAT_E format;
-
-  VENC_STREAM_S stStream;
-  VENC_PACK_S stPack;
-  RKADK_PHOTO_RECV_DATA_S stData;
-  RKADK_U8 *pu8JpgData;
-
-  bool bGetThumb = false;
-  VENC_STREAM_S stThumbFrame;
-  VENC_PACK_S stThumbPack;
-  RKADK_U32 u32PhotoLen;
-  RKADK_U8 *pu8Photo = NULL;
 
 #ifdef JPEG_SLICE_WRITE
   FILE *fileSrc = NULL;
@@ -267,64 +453,15 @@ static void *RKADK_PHOTO_SliceProc(void *params) {
   int imageOffsetY = 0, imageOffsetUV = 0;
 #endif
 
-  RKADK_PHOTO_HANDLE_S *pHandle = (RKADK_PHOTO_HANDLE_S *)params;
-  if (!pHandle) {
-    RKADK_LOGE("Get jpeg thread invalid param");
-    return NULL;
-  }
-
-  if (!pHandle->pDataRecvFn) {
-    RKADK_LOGE("u32CamId[%d] don't register callback", pHandle->u32CamId);
-    return NULL;
-  }
-
-  pstPhotoCfg = RKADK_PARAM_GetPhotoCfg(pHandle->u32CamId);
-  if (!pstPhotoCfg) {
-    RKADK_LOGE("RKADK_PARAM_GetPhotoCfg failed");
-    return NULL;
-  }
-
-  RKADK_PARAM_THUMB_CFG_S *ptsThumbCfg = RKADK_PARAM_GetThumbCfg(pHandle->u32CamId);
-  if (!ptsThumbCfg) {
-    RKADK_LOGE("RKADK_PARAM_GetThumbCfg failed");
-    return NULL;
-  }
-
-  if (pstPhotoCfg->vi_attr.stChnAttr.enPixelFormat == RK_FMT_YUV420SP) {
-    format = RKADK_FMT_YUV420SP;
-    u32DstBufSize = pstPhotoCfg->max_slice_width * pstPhotoCfg->max_slice_height * 1.5;
-  } else if (pstPhotoCfg->vi_attr.stChnAttr.enPixelFormat == RK_FMT_YUV422SP) {
-    format = RKADK_FMT_YUV422SP;
-    u32DstBufSize = pstPhotoCfg->max_slice_width * pstPhotoCfg->max_slice_height * 2;
-  } else {
-    RKADK_LOGE("Unsupported format[%d]", pstPhotoCfg->vi_attr.stChnAttr.enPixelFormat);
-    return NULL;
-  }
-
-  u32PhotoLen = pHandle->stSliceParam.stVencSlice.s32Witdh * pHandle->stSliceParam.stVencSlice.s32Height
-                + ptsThumbCfg->thumb_width * ptsThumbCfg->thumb_height;
-
-  snprintf(mapPath, RKADK_MAX_FILE_PATH_LEN, "%s_%d.jpeg", JPG_MMAP_FILE_PATH, pstPhotoCfg->venc_chn);
-  pu8Photo = RKADK_PHOTO_Mmap(mapPath, u32PhotoLen);
-  if (!pu8Photo)
+  ret = RKADK_PHOTO_SliceInit(&stCtx, params, &format);
+  if (ret)
     return NULL;
 
 #ifdef FULL_IMAGE_TEST
-  imageSize = pstPhotoCfg->image_width * pstPhotoCfg->image_height * 1.5;
+  imageSize = stCtx.pstPhotoCfg->image_width * stCtx.pstPhotoCfg->image_height * 1.5;
   imageBuf = (char *)malloc(imageSize);
-  imageOffsetUV = pstPhotoCfg->image_width * pstPhotoCfg->image_height;
+  imageOffsetUV = stCtx.pstPhotoCfg->image_width * stCtx.pstPhotoCfg->image_height;
 #endif
-
-  memset(&stMbPoolCfg, 0, sizeof(MB_POOL_CONFIG_S));
-  stMbPoolCfg.u64MBSize = u32DstBufSize;
-  stMbPoolCfg.u32MBCnt  = 1;
-  stMbPoolCfg.enAllocType = MB_ALLOC_TYPE_DMA;
-  stMbPoolCfg.bPreAlloc = RK_TRUE;
-  vencMbPool = RK_MPI_MB_CreatePool(&stMbPoolCfg);
-  if (vencMbPool == MB_INVALID_POOLID) {
-    RKADK_LOGE("Create venc MB pool failed!");
-    return NULL;
-  }
 
   memset(&stScalerParam, 0, sizeof(RKADK_SCALER_PARAMS));
   stScalerParam.nMethodLuma = 1; //SCALER_METHOD_BILINEAR;
@@ -343,40 +480,16 @@ static void *RKADK_PHOTO_SliceProc(void *params) {
 
   memset(&stViFrame, 0, sizeof(VIDEO_FRAME_INFO_S));
   memset(&stFrame, 0, sizeof(VIDEO_FRAME_INFO_S));
-  memset(&stStream, 0, sizeof(VENC_STREAM_S));
-  memset(&stPack, 0, sizeof(VENC_PACK_S));
-  memset(&stThumbFrame, 0, sizeof(VENC_STREAM_S));
-  memset(&stThumbPack, 0, sizeof(VENC_PACK_S));
 
-  stStream.pstPack = &stPack;
-  stThumbFrame.pstPack = &stThumbPack;
-
-  // drop first frame
-  ret = RK_MPI_VENC_GetStream(pstPhotoCfg->venc_chn, &stStream, 1000);
-  if (ret == RK_SUCCESS) {
-    RK_MPI_VENC_ReleaseStream(pstPhotoCfg->venc_chn, &stStream);
-  } else {
-    RKADK_LOGE("RK_MPI_VENC_GetStream[%d] timeout[%x]", pstPhotoCfg->venc_chn, ret);
-  }
-  RK_MPI_VENC_StopRecvFrame(pstPhotoCfg->venc_chn);
-  RK_MPI_VENC_ResetChn(pstPhotoCfg->venc_chn);
-
-  // drop first thumb frame
-  ret = RK_MPI_VENC_GetStream(ptsThumbCfg->photo_venc_chn, &stThumbFrame, 1000);
-  if (ret == RK_SUCCESS) {
-    RK_MPI_VENC_ReleaseStream(ptsThumbCfg->photo_venc_chn, &stThumbFrame);
-  } else {
-    RKADK_LOGE("RK_MPI_VENC_GetStream[%d] timeout[%x]", ptsThumbCfg->photo_venc_chn, ret);
-  }
-  RK_MPI_VENC_StopRecvFrame(ptsThumbCfg->photo_venc_chn);
-  RK_MPI_VENC_ResetChn(ptsThumbCfg->photo_venc_chn);
-
-  while (pHandle->bGetJpeg) {
-    ret = RK_MPI_VI_GetChnFrame(pHandle->u32CamId, pstPhotoCfg->vi_attr.u32ViChn, &stViFrame, 1000);
+  while (stCtx.pHandle->bGetJpeg) {
+    ret = RK_MPI_VI_GetChnFrame(stCtx.pHandle->u32CamId, stCtx.pstPhotoCfg->vi_attr.u32ViChn, &stViFrame, 1000);
     if (ret == RK_SUCCESS) {
-      if (pHandle->u32PhotoCnt > 0) {
-        if (pHandle->stSliceParam.stViSlice.s32Witdh != stViFrame.stVFrame.u32VirWidth)
-          RKADK_PHOTO_SetViSliceParam(pHandle, pstPhotoCfg, stViFrame.stVFrame.u32VirWidth,
+      if (stCtx.pHandle->u32PhotoCnt > 0) {
+#if RKADK_PHOTO_SLICE_TIME_LOG
+        RKADK_U64 frameStartUs = RKADK_PHOTO_GetTimeUs();
+#endif
+        if (stCtx.pHandle->stSliceParam.stViSlice.s32Witdh != stViFrame.stVFrame.u32VirWidth)
+          RKADK_PHOTO_SetViSliceParam(stCtx.pHandle, stCtx.pstPhotoCfg, stViFrame.stVFrame.u32VirWidth,
                                       stViFrame.stVFrame.u32VirHeight);
 
         pSrcData = RK_MPI_MB_Handle2VirAddr(stViFrame.stVFrame.pMbBlk);
@@ -396,11 +509,11 @@ static void *RKADK_PHOTO_SliceProc(void *params) {
 
 #ifdef FULL_IMAGE_TEST
         imageOffsetY = 0;
-        imageOffsetUV = pstPhotoCfg->image_width * pstPhotoCfg->image_height;
+        imageOffsetUV = stCtx.pstPhotoCfg->image_width * stCtx.pstPhotoCfg->image_height;
 #endif
 #endif
 
-        for (i = 1; i <= pHandle->stSliceParam.u32SliceCount; i++) {
+        for (i = 1; i <= (int)stCtx.pHandle->stSliceParam.u32SliceCount; i++) {
 #ifdef JPEG_SLICE_WRITE
           if (!fileSrc) {
             memset(sliceSrcPath, 0, 128);
@@ -414,21 +527,21 @@ static void *RKADK_PHOTO_SliceProc(void *params) {
 #endif
 
           stScalerParam.nCallCnt = i;
-          if (stScalerParam.nCallCnt == pHandle->stSliceParam.u32SliceCount) {
-            stScalerParam.nSrcWid = pHandle->stSliceParam.stViSlice.s32LastWidth;
-            stScalerParam.nSrcHgt = pHandle->stSliceParam.stViSlice.s32LastHeight;
-            stScalerParam.nDstWid = pHandle->stSliceParam.stVencSlice.s32LastWidth;
-            stScalerParam.nDstHgt = pHandle->stSliceParam.stVencSlice.s32LastHeight;
+          if (stScalerParam.nCallCnt == (RKADK_S32)stCtx.pHandle->stSliceParam.u32SliceCount) {
+            stScalerParam.nSrcWid = stCtx.pHandle->stSliceParam.stViSlice.s32LastWidth;
+            stScalerParam.nSrcHgt = stCtx.pHandle->stSliceParam.stViSlice.s32LastHeight;
+            stScalerParam.nDstWid = stCtx.pHandle->stSliceParam.stVencSlice.s32LastWidth;
+            stScalerParam.nDstHgt = stCtx.pHandle->stSliceParam.stVencSlice.s32LastHeight;
           } else {
-            stScalerParam.nSrcWid = pHandle->stSliceParam.stViSlice.s32Witdh;
+            stScalerParam.nSrcWid = stCtx.pHandle->stSliceParam.stViSlice.s32Witdh;
 
             if (i % 2)
-              stScalerParam.nSrcHgt = pHandle->stSliceParam.stViSlice.s32Height;
+              stScalerParam.nSrcHgt = stCtx.pHandle->stSliceParam.stViSlice.s32Height;
             else
-              stScalerParam.nSrcHgt = pHandle->stSliceParam.stViSlice.s32EvenHeight;
+              stScalerParam.nSrcHgt = stCtx.pHandle->stSliceParam.stViSlice.s32EvenHeight;
 
-            stScalerParam.nDstWid = pHandle->stSliceParam.stVencSlice.s32Witdh;
-            stScalerParam.nDstHgt = pHandle->stSliceParam.stVencSlice.s32Height;
+            stScalerParam.nDstWid = stCtx.pHandle->stSliceParam.stVencSlice.s32Witdh;
+            stScalerParam.nDstHgt = stCtx.pHandle->stSliceParam.stVencSlice.s32Height;
           }
           //Y
           stScalerParam.nSrcWStrides[0] = stScalerParam.nSrcWid;
@@ -451,7 +564,7 @@ static void *RKADK_PHOTO_SliceProc(void *params) {
           stScalerParam.pSrcBufs[0] = (RKADK_U8*)pSrcData + srcOffsetY;
           stScalerParam.pSrcBufs[1] = (RKADK_U8*)pSrcData + srcOffsetUV;
 
-          pMbBlk = RK_MPI_MB_GetMB(vencMbPool, u32DstBufSize, RK_TRUE);
+          pMbBlk = RK_MPI_MB_GetMB(stCtx.vencMbPool, stCtx.u32DstBufSize, RK_TRUE);
           if (RK_NULL == pMbBlk) {
             RKADK_LOGE("RK_MPI_MB_GetMB failed");
             goto Exit;
@@ -472,6 +585,9 @@ static void *RKADK_PHOTO_SliceProc(void *params) {
           }
 #endif
 
+#if RKADK_PHOTO_SLICE_TIME_LOG
+          RKADK_U64 startUs = RKADK_PHOTO_GetTimeUs();
+#endif
           /* call scaler processor */
           ret = RKADK_ScalerProcessor(&(stScalerParam));
           if (ret != 0) {
@@ -480,6 +596,15 @@ static void *RKADK_PHOTO_SliceProc(void *params) {
             goto Exit;
           }
 
+#if RKADK_PHOTO_SLICE_TIME_LOG
+          RKADK_U64 endUs = RKADK_PHOTO_GetTimeUs();
+          RKADK_U64 costUs = (endUs >= startUs) ? (endUs - startUs) : 0;
+          RKADK_LOGD("YuvScaler slice cost: %llu us (%.3f ms), slice[%d/%d], src[%d,%d] -> dst[%d,%d]",
+                     (unsigned long long)costUs, (double)costUs / 1000.0,
+                     i, stCtx.pHandle->stSliceParam.u32SliceCount,
+                     stScalerParam.nSrcWid, stScalerParam.nSrcHgt, stScalerParam.nDstWid, stScalerParam.nDstHgt);
+#endif
+
           srcOffsetY += stScalerParam.nSrcWStrides[0] * stScalerParam.nSrcHStrides[0];
           srcOffsetUV += stScalerParam.nSrcWStrides[1] * stScalerParam.nSrcHStrides[1];
           RK_MPI_SYS_MmzFlushCache(pMbBlk, RK_FALSE);
@@ -487,7 +612,7 @@ static void *RKADK_PHOTO_SliceProc(void *params) {
 #ifdef JPEG_SLICE_WRITE
 #ifndef FULL_IMAGE_TEST
           if (file) {
-            fwrite(pDstBuf, 1, u32DstBufSize, file);
+            fwrite(pDstBuf, 1, stCtx.u32DstBufSize, file);
             fsync(file);
           }
 #else
@@ -506,14 +631,14 @@ static void *RKADK_PHOTO_SliceProc(void *params) {
           stFrame.stVFrame.u32Height = stScalerParam.nDstHgt;
           stFrame.stVFrame.u32VirWidth = stScalerParam.nDstWid;
           stFrame.stVFrame.u32VirHeight = stScalerParam.nDstHgt;
-          stFrame.stVFrame.enPixelFormat = pstPhotoCfg->vi_attr.stChnAttr.enPixelFormat;
+          stFrame.stVFrame.enPixelFormat = stCtx.pstPhotoCfg->vi_attr.stChnAttr.enPixelFormat;
           stFrame.stVFrame.u64PTS = stViFrame.stVFrame.u64PTS + i - 1;
-          if (stScalerParam.nCallCnt == pHandle->stSliceParam.u32SliceCount)
+          if (stScalerParam.nCallCnt == (RKADK_S32)stCtx.pHandle->stSliceParam.u32SliceCount)
             stFrame.stVFrame.u32FrameFlag = FRAME_FLAG_SNAP_END;
           else
             stFrame.stVFrame.u32FrameFlag = 0;
 
-          ret = RK_MPI_VENC_SendFrame(pstPhotoCfg->venc_chn, &stFrame, -1);
+          ret = RK_MPI_VENC_SendFrame(stCtx.pstPhotoCfg->venc_chn, &stFrame, -1);
           if (ret != RK_SUCCESS) {
             RKADK_LOGE("RK_MPI_VENC_SendFrame failed[%x]", ret);
             RK_MPI_MB_ReleaseMB(pMbBlk);
@@ -525,56 +650,11 @@ static void *RKADK_PHOTO_SliceProc(void *params) {
             RKADK_LOGE("RK_MPI_MB_ReleaseMB failed[%x]", ret);
 
           //Get jpeg
-          ret = RK_MPI_VENC_GetStream(pstPhotoCfg->venc_chn, &stStream, -1);
+          ret = RK_MPI_VENC_GetStream(stCtx.pstPhotoCfg->venc_chn, &stCtx.stStream, -1);
           if (ret == RK_SUCCESS) {
-            pu8JpgData = (RKADK_U8 *)RK_MPI_MB_Handle2VirAddr(stStream.pstPack->pMbBlk);
-            memset(&stData, 0, sizeof(RKADK_PHOTO_RECV_DATA_S));
-            stData.userdata = pHandle->userdata;
+            RKADK_PHOTO_SliceJpeg(&stCtx);
 
-            if (!bGetThumb) {
-              ret = RK_MPI_VENC_GetStream(ptsThumbCfg->photo_venc_chn, &stThumbFrame, 1000);
-              if (ret == RK_SUCCESS) {
-                if (stThumbFrame.pstPack->u32Len + 1024 < 65535) { //exif max len: 0xFFFF
-                  stData.u32DataLen = ThumbnailPhotoData(pu8JpgData, stStream.pstPack->u32Len, stThumbFrame, pu8Photo);
-                  stData.pu8DataBuf = pu8Photo;
-                } else {
-                  stData.u32DataLen = stStream.pstPack->u32Len;
-                  stData.pu8DataBuf = pu8JpgData;
-                }
-                stData.u32CamId = pHandle->u32CamId;
-                stData.bStreamEnd = stStream.pstPack->bStreamEnd;
-                pHandle->pDataRecvFn(&stData);
-
-                ret = RK_MPI_VENC_ReleaseStream(ptsThumbCfg->photo_venc_chn, &stThumbFrame);
-                if (ret != RK_SUCCESS)
-                  RKADK_LOGE("RK_MPI_VENC_ReleaseStream failed[%x]", ret);
-
-                RK_MPI_VENC_ResetChn(ptsThumbCfg->photo_venc_chn);
-              } else {
-                RKADK_LOGW("Get thumb venc frame failed[%x]", ret);
-                RK_MPI_VENC_StopRecvFrame(ptsThumbCfg->photo_venc_chn);
-                stData.pu8DataBuf = pu8JpgData;
-                stData.u32DataLen = stStream.pstPack->u32Len;
-                stData.u32CamId = pHandle->u32CamId;
-                stData.bStreamEnd = stStream.pstPack->bStreamEnd;
-                pHandle->pDataRecvFn(&stData);
-              }
-              bGetThumb = true;
-            }else {
-              stData.pu8DataBuf = pu8JpgData;
-              stData.u32DataLen = stStream.pstPack->u32Len;
-              stData.u32CamId = pHandle->u32CamId;
-              stData.bStreamEnd = stStream.pstPack->bStreamEnd;
-              pHandle->pDataRecvFn(&stData);
-            }
-
-            if (stData.bStreamEnd) {
-              bGetThumb = false;
-              RKADK_LOGD("Photo success, seq = %d, len = %d", stStream.u32Seq, stStream.pstPack->u32Len);
-              RKADK_BUFINFO("take photo[%d]", pstPhotoCfg->venc_chn);
-            }
-
-            ret = RK_MPI_VENC_ReleaseStream(pstPhotoCfg->venc_chn, &stStream);
+            ret = RK_MPI_VENC_ReleaseStream(stCtx.pstPhotoCfg->venc_chn, &stCtx.stStream);
             if (ret != RK_SUCCESS)
               RKADK_LOGE("RK_MPI_VENC_ReleaseStream failed[%x]", ret);
           } else {
@@ -582,6 +662,16 @@ static void *RKADK_PHOTO_SliceProc(void *params) {
             goto Exit;
           }
         }
+
+#if RKADK_PHOTO_SLICE_TIME_LOG
+        RKADK_U64 frameEndUs = RKADK_PHOTO_GetTimeUs();
+        RKADK_U64 frameCostUs = (frameEndUs >= frameStartUs) ? (frameEndUs - frameStartUs) : 0;
+        RKADK_LOGD("SliceProc vi frame cost: %llu us (%.3f ms), slice_cnt=%u, vi[%u,%u], venc_dst[%u,%u]",
+                   (unsigned long long)frameCostUs, (double)frameCostUs / 1000.0,
+                   stCtx.pHandle->stSliceParam.u32SliceCount,
+                   stViFrame.stVFrame.u32VirWidth, stViFrame.stVFrame.u32VirHeight,
+                   stCtx.pstPhotoCfg->image_width, stCtx.pstPhotoCfg->image_height);
+#endif
 
 #ifdef JPEG_SLICE_WRITE
         if (file) {
@@ -596,10 +686,10 @@ static void *RKADK_PHOTO_SliceProc(void *params) {
         }
 #endif
 
-        pHandle->u32PhotoCnt -= 1;
+        stCtx.pHandle->u32PhotoCnt -= 1;
       }
 
-      ret = RK_MPI_VI_ReleaseChnFrame(pHandle->u32CamId, pstPhotoCfg->vi_attr.u32ViChn, &stViFrame);
+      ret = RK_MPI_VI_ReleaseChnFrame(stCtx.pHandle->u32CamId, stCtx.pstPhotoCfg->vi_attr.u32ViChn, &stViFrame);
       if (ret)
         RKADK_LOGE("RK_MPI_VI_ReleaseChnFrame failed[%x]", ret);
     } else {
@@ -613,18 +703,230 @@ Exit:
   if (ret)
     RKADK_LOGE("Deinit scaler context failed[%d]", ret);
 
-  if (vencMbPool != MB_INVALID_POOLID)
-    RK_MPI_MB_DestroyPool(vencMbPool);
-
 #ifdef FULL_IMAGE_TEST
   if (imageBuf)
     free(imageBuf);
 #endif
-
-  if (pu8Photo)
-    munmap(pu8Photo, u32PhotoLen);
+  RKADK_PHOTO_SliceDeinit(&stCtx);
 
   RKADK_LOGD("Exit jpeg slice thread");
+  return NULL;
+#else
+  RKADK_LOGE("No define JPEG_SLICE macro");
+  return NULL;
+#endif
+}
+
+static void *RKADK_PHOTO_TdeSliceProc(void *params) {
+#ifdef JPEG_SLICE
+  int ret, i = 0;
+  RKADK_S32 srcYPos = 0;
+  RKADK_PHOTO_SLICE_CTX_S stCtx;
+  VIDEO_FRAME_INFO_S stViFrame, stFrame;
+  MB_BLK pMbBlk = NULL;
+  RKADK_BOOL bTdeOpened = RK_FALSE;
+
+  TDE_HANDLE hHandle = RK_ERR_TDE_INVALID_HANDLE;
+  TDE_SURFACE_S stSrcSurface;
+  TDE_RECT_S stSrcRect;
+  TDE_SURFACE_S stDstSurface;
+  TDE_RECT_S stDstRect;
+
+  ret = RKADK_PHOTO_SliceInit(&stCtx, params, NULL);
+  if (ret)
+    return NULL;
+
+  ret = RK_TDE_Open();
+  if (ret != RK_SUCCESS) {
+    RKADK_LOGE("RK_TDE_Open failed[%x]", ret);
+    goto Exit;
+  }
+  bTdeOpened = RK_TRUE;
+
+  memset(&stViFrame, 0, sizeof(VIDEO_FRAME_INFO_S));
+  memset(&stFrame, 0, sizeof(VIDEO_FRAME_INFO_S));
+
+  while (stCtx.pHandle->bGetJpeg) {
+    ret = RK_MPI_VI_GetChnFrame(stCtx.pHandle->u32CamId, stCtx.pstPhotoCfg->vi_attr.u32ViChn, &stViFrame, 1000);
+    if (ret == RK_SUCCESS) {
+      if (stCtx.pHandle->u32PhotoCnt > 0) {
+#if RKADK_PHOTO_SLICE_TIME_LOG
+        RKADK_U64 frameStartUs = RKADK_PHOTO_GetTimeUs();
+#endif
+        if (stCtx.pHandle->stSliceParam.stViSlice.s32Witdh != stViFrame.stVFrame.u32VirWidth)
+          RKADK_PHOTO_SetViSliceParam(stCtx.pHandle, stCtx.pstPhotoCfg, stViFrame.stVFrame.u32VirWidth,
+                                      stViFrame.stVFrame.u32VirHeight);
+
+        srcYPos = 0;
+        for (i = 1; i <= (int)stCtx.pHandle->stSliceParam.u32SliceCount; i++) {
+          RKADK_S32 srcWid, srcHgt, dstWid, dstHgt;
+          if ((RKADK_U32)i == stCtx.pHandle->stSliceParam.u32SliceCount) {
+            srcWid = stCtx.pHandle->stSliceParam.stViSlice.s32LastWidth;
+            srcHgt = stCtx.pHandle->stSliceParam.stViSlice.s32LastHeight;
+            dstWid = stCtx.pHandle->stSliceParam.stVencSlice.s32LastWidth;
+            dstHgt = stCtx.pHandle->stSliceParam.stVencSlice.s32LastHeight;
+          } else {
+            srcWid = stCtx.pHandle->stSliceParam.stViSlice.s32Witdh;
+            if (i % 2)
+              srcHgt = stCtx.pHandle->stSliceParam.stViSlice.s32Height;
+            else
+              srcHgt = stCtx.pHandle->stSliceParam.stViSlice.s32EvenHeight;
+            dstWid = stCtx.pHandle->stSliceParam.stVencSlice.s32Witdh;
+            dstHgt = stCtx.pHandle->stSliceParam.stVencSlice.s32Height;
+          }
+
+          pMbBlk = RK_MPI_MB_GetMB(stCtx.vencMbPool, stCtx.u32DstBufSize, RK_TRUE);
+          if (RK_NULL == pMbBlk) {
+            RKADK_LOGE("RK_MPI_MB_GetMB failed");
+            goto Exit;
+          }
+
+          memset(&stSrcSurface, 0, sizeof(stSrcSurface));
+          memset(&stDstSurface, 0, sizeof(stDstSurface));
+          memset(&stSrcRect, 0, sizeof(stSrcRect));
+          memset(&stDstRect, 0, sizeof(stDstRect));
+
+          stSrcSurface.pMbBlk = stViFrame.stVFrame.pMbBlk;
+          stSrcSurface.enColorFmt = stCtx.pstPhotoCfg->vi_attr.stChnAttr.enPixelFormat;
+          stSrcSurface.u32Width = stViFrame.stVFrame.u32VirWidth;
+          stSrcSurface.u32Height = stViFrame.stVFrame.u32VirHeight;
+          stSrcSurface.enComprocessMode = COMPRESS_MODE_NONE;
+
+          stSrcRect.s32Xpos = 0;
+          stSrcRect.s32Ypos = srcYPos;
+          stSrcRect.u32Width = srcWid;
+          stSrcRect.u32Height = srcHgt;
+
+          stDstSurface.pMbBlk = pMbBlk;
+          stDstSurface.enColorFmt = stCtx.pstPhotoCfg->vi_attr.stChnAttr.enPixelFormat;
+          stDstSurface.u32Width = dstWid;
+          stDstSurface.u32Height = dstHgt;
+          stDstSurface.enComprocessMode = COMPRESS_MODE_NONE;
+
+          stDstRect.s32Xpos = 0;
+          stDstRect.s32Ypos = 0;
+          stDstRect.u32Width = dstWid;
+          stDstRect.u32Height = dstHgt;
+
+#if RKADK_PHOTO_SLICE_TIME_LOG
+          RKADK_U64 tdeStartUs = RKADK_PHOTO_GetTimeUs();
+#endif
+
+          hHandle = RK_TDE_BeginJob();
+          if (hHandle == RK_ERR_TDE_INVALID_HANDLE) {
+            RKADK_LOGE("RK_TDE_BeginJob failed");
+            RK_MPI_MB_ReleaseMB(pMbBlk);
+            pMbBlk = NULL;
+            goto Exit;
+          }
+
+          ret = RK_TDE_QuickResize(hHandle, &stSrcSurface, &stSrcRect, &stDstSurface, &stDstRect);
+          if (ret != RK_SUCCESS) {
+            RKADK_LOGE("RK_TDE_QuickResize failed[%x]", ret);
+            RK_TDE_CancelJob(hHandle);
+            hHandle = RK_ERR_TDE_INVALID_HANDLE;
+            RK_MPI_MB_ReleaseMB(pMbBlk);
+            pMbBlk = NULL;
+            goto Exit;
+          }
+
+          ret = RK_TDE_EndJob(hHandle, RK_FALSE, RK_TRUE, 10);
+          if (ret != RK_SUCCESS) {
+            RKADK_LOGE("RK_TDE_EndJob failed[%x]", ret);
+            RK_TDE_CancelJob(hHandle);
+            hHandle = RK_ERR_TDE_INVALID_HANDLE;
+            RK_MPI_MB_ReleaseMB(pMbBlk);
+            pMbBlk = NULL;
+            goto Exit;
+          }
+
+          ret = RK_TDE_WaitForDone(hHandle);
+          if (ret != RK_SUCCESS)
+            RKADK_LOGW("RK_TDE_WaitForDone failed[%x]", ret);
+          hHandle = RK_ERR_TDE_INVALID_HANDLE;
+
+#if RKADK_PHOTO_SLICE_TIME_LOG
+          RKADK_U64 tdeEndUs = RKADK_PHOTO_GetTimeUs();
+          RKADK_U64 tdeCostUs = (tdeEndUs >= tdeStartUs) ? (tdeEndUs - tdeStartUs) : 0;
+          RKADK_LOGD("TDE slice cost: %llu us (%.3f ms), slice[%d/%d], src[%d,%d]@y=%d -> dst[%d,%d]",
+                     (unsigned long long)tdeCostUs, (double)tdeCostUs / 1000.0,
+                     i, stCtx.pHandle->stSliceParam.u32SliceCount,
+                     srcWid, srcHgt, srcYPos, dstWid, dstHgt);
+#endif
+
+          srcYPos += srcHgt;
+          RK_MPI_SYS_MmzFlushCache(pMbBlk, RK_FALSE);
+
+          //Send venc frame
+          stFrame.stVFrame.pMbBlk = pMbBlk;
+          stFrame.stVFrame.u32Width = dstWid;
+          stFrame.stVFrame.u32Height = dstHgt;
+          stFrame.stVFrame.u32VirWidth = dstWid;
+          stFrame.stVFrame.u32VirHeight = dstHgt;
+          stFrame.stVFrame.enPixelFormat = stCtx.pstPhotoCfg->vi_attr.stChnAttr.enPixelFormat;
+          stFrame.stVFrame.u64PTS = stViFrame.stVFrame.u64PTS + i - 1;
+          if ((RKADK_U32)i == stCtx.pHandle->stSliceParam.u32SliceCount)
+            stFrame.stVFrame.u32FrameFlag = FRAME_FLAG_SNAP_END;
+          else
+            stFrame.stVFrame.u32FrameFlag = 0;
+
+          ret = RK_MPI_VENC_SendFrame(stCtx.pstPhotoCfg->venc_chn, &stFrame, -1);
+          if (ret != RK_SUCCESS) {
+            RKADK_LOGE("RK_MPI_VENC_SendFrame failed[%x]", ret);
+            RK_MPI_MB_ReleaseMB(pMbBlk);
+            pMbBlk = NULL;
+            goto Exit;
+          }
+
+          ret = RK_MPI_MB_ReleaseMB(pMbBlk);
+          pMbBlk = NULL;
+          if (ret != RK_SUCCESS)
+            RKADK_LOGE("RK_MPI_MB_ReleaseMB failed[%x]", ret);
+
+          //Get jpeg
+          ret = RK_MPI_VENC_GetStream(stCtx.pstPhotoCfg->venc_chn, &stCtx.stStream, -1);
+          if (ret == RK_SUCCESS) {
+            RKADK_PHOTO_SliceJpeg(&stCtx);
+
+            ret = RK_MPI_VENC_ReleaseStream(stCtx.pstPhotoCfg->venc_chn, &stCtx.stStream);
+            if (ret != RK_SUCCESS)
+              RKADK_LOGE("RK_MPI_VENC_ReleaseStream failed[%x]", ret);
+          } else {
+            RKADK_LOGE("RK_MPI_VENC_GetStream failed[%x]", ret);
+            goto Exit;
+          }
+        }
+
+#if RKADK_PHOTO_SLICE_TIME_LOG
+        RKADK_U64 frameEndUs = RKADK_PHOTO_GetTimeUs();
+        RKADK_U64 frameCostUs = (frameEndUs >= frameStartUs) ? (frameEndUs - frameStartUs) : 0;
+        RKADK_LOGD("TdeSliceProc vi frame cost: %llu us (%.3f ms), slice_cnt=%u, vi[%u,%u], venc_dst[%u,%u]",
+                   (unsigned long long)frameCostUs, (double)frameCostUs / 1000.0,
+                   stCtx.pHandle->stSliceParam.u32SliceCount,
+                   stViFrame.stVFrame.u32VirWidth, stViFrame.stVFrame.u32VirHeight,
+                   stCtx.pstPhotoCfg->image_width, stCtx.pstPhotoCfg->image_height);
+#endif
+
+        stCtx.pHandle->u32PhotoCnt -= 1;
+      }
+
+      ret = RK_MPI_VI_ReleaseChnFrame(stCtx.pHandle->u32CamId, stCtx.pstPhotoCfg->vi_attr.u32ViChn, &stViFrame);
+      if (ret)
+        RKADK_LOGE("RK_MPI_VI_ReleaseChnFrame failed[%x]", ret);
+    } else {
+      RKADK_LOGE("RK_MPI_VI_GetChnFrame failed[%x]", ret);
+    }
+  }
+
+Exit:
+  if (hHandle != RK_ERR_TDE_INVALID_HANDLE)
+    RK_TDE_CancelJob(hHandle);
+
+  if (bTdeOpened)
+    RK_TDE_Close();
+  RKADK_PHOTO_SliceDeinit(&stCtx);
+
+  RKADK_LOGD("Exit jpeg tde slice thread");
   return NULL;
 #else
   RKADK_LOGE("No define JPEG_SLICE macro");
@@ -1058,6 +1360,16 @@ static int RKADK_PHOTO_CreateFmtChangeChn(RKADK_PHOTO_HANDLE_S *pHandle, RKADK_U
   RKADK_U32 u32BitRate = pHandle->stFmtChange.u32BitRate;
   RKADK_U32 u32Profile = pHandle->stFmtChange.u32Profile;
   VENC_RECV_PIC_PARAM_S stRecvParam;
+
+  if (pHandle->stFmtChange.u32VencChn >= VENC_MAX_CHN_NUM) {
+    RKADK_LOGE("Invalid FMT vencChn[%d], max value[%d]", pHandle->stFmtChange.u32VencChn, VENC_MAX_CHN_NUM);
+    return -1;
+  }
+
+  if (pHandle->stFmtChange.u32VdecChn >= VDEC_MAX_CHN_NUM) {
+    RKADK_LOGE("Invalid FMT vdecChn[%d], max value[%d]", pHandle->stFmtChange.u32VdecChn, VDEC_MAX_CHN_NUM);
+    return -1;
+  }
 
   pstPhotoCfg = RKADK_PARAM_GetPhotoCfg(pHandle->u32CamId);
   if (!pstPhotoCfg) {
@@ -1615,16 +1927,6 @@ RKADK_S32 RKADK_PHOTO_Init(RKADK_PHOTO_ATTR_S *pstPhotoAttr, RKADK_MW_PTR *ppHan
   RKADK_CHECK_POINTER(pstPhotoAttr, RKADK_FAILURE);
   RKADK_CHECK_CAMERAID(pstPhotoAttr->u32CamId, RKADK_FAILURE);
 
-  if (pstPhotoAttr->stFmtChange.u32VencChn >= VENC_MAX_CHN_NUM) {
-    RKADK_LOGE("Invalid FMT vencChn[%d], max value[%d]", pstPhotoAttr->stFmtChange.u32VencChn, VENC_MAX_CHN_NUM);
-    return -1;
-  }
-
-  if (pstPhotoAttr->stFmtChange.u32VdecChn >= VDEC_MAX_CHN_NUM) {
-    RKADK_LOGE("Invalid FMT vdecChn[%d], max value[%d]", pstPhotoAttr->stFmtChange.u32VdecChn, VDEC_MAX_CHN_NUM);
-    return -1;
-  }
-
   if (*ppHandle) {
     RKADK_LOGE("Photo[%d] has been initialized", pstPhotoAttr->u32CamId);
     return -1;
@@ -1666,7 +1968,10 @@ RKADK_S32 RKADK_PHOTO_Init(RKADK_PHOTO_ATTR_S *pstPhotoAttr, RKADK_MW_PTR *ppHan
 
   if (pHandle->stSliceParam.bJpegSlice) {
     pHandle->bGetJpeg = true;
-    ret = pthread_create(&pHandle->stSliceParam.sliceTid, NULL, RKADK_PHOTO_SliceProc, pHandle);
+    if (pstPhotoAttr->bUseTdeJpegSlice)
+      ret = pthread_create(&pHandle->stSliceParam.sliceTid, NULL, RKADK_PHOTO_TdeSliceProc, pHandle);
+    else
+      ret = pthread_create(&pHandle->stSliceParam.sliceTid, NULL, RKADK_PHOTO_SliceProc, pHandle);
     if (ret) {
       RKADK_LOGE("Create slice(%d) thread failed [%d]", pstPhotoAttr->u32CamId, ret);
       goto failed;

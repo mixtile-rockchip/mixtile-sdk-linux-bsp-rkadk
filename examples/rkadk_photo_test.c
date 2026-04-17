@@ -33,7 +33,7 @@ extern int optind;
 extern char *optarg;
 
 static bool is_quit = false;
-static RKADK_CHAR optstr[] = "a:I:p:m:o:W:H:i:t:sh";
+static RKADK_CHAR optstr[] = "a:I:p:m:o:W:H:i:t:T:sh";
 
 #define IQ_FILE_PATH "/etc/iqfiles"
 
@@ -50,6 +50,7 @@ static void print_usage(const RKADK_CHAR *name) {
   printf("\t-H: osd height or input file data height, Default: 1080\n");
   printf("\t-i: input jpeg file, Default:null\n");
   printf("\t-t: input jpeg file data type, default NV12, options: NV12, RGB565, RGBA8888, BGRA8888\n");
+  printf("\t-T: use tde for jpeg slice resize, Default:0, options: 0(disable), 1(enable)\n");
   printf("\t-m: multiple sensors, Default:0, options: 1(all isp sensors), 2(isp+ahd sensors)\n");
   printf("\t-s: Whether the vdec channels is created and destroyed separately\n");
 }
@@ -144,6 +145,7 @@ int main(int argc, char *argv[]) {
   RKADK_U32 u32SliceHeight;
   RKADK_PARAM_INPUT_FMT_S stInputFmt;
   RKADK_PHOTO_DATA_CHN_ATTR_S stDataChnAttr;
+  RKADK_BOOL bUseTdeJpegSlice = RKADK_FALSE;
 
   //aiisp
   bool bAiispEnable = true;
@@ -235,6 +237,9 @@ int main(int argc, char *argv[]) {
     case 's':
       stDataAttr.bChnExCreate = RKADK_TRUE;
       break;
+    case 'T':
+      bUseTdeJpegSlice = (RKADK_BOOL)atoi(optarg);
+      break;
     case 'h':
     default:
       print_usage(argv[0]);
@@ -250,6 +255,7 @@ int main(int argc, char *argv[]) {
   RKADK_LOGP("#camera id: %d, bMultiCam: %d, bMultiSensor: %d", u32CamId, bMultiCam, bMultiSensor);
   RKADK_LOGP("osdfile: %s, width: %d, height: %d", osdfile, u32OsdWidth, u32OsdHeight);
   RKADK_LOGP("bChnExCreate: %d", stDataAttr.bChnExCreate);
+  RKADK_LOGP("bUseTdeJpegSlice: %d", bUseTdeJpegSlice);
 
   RKADK_MPI_SYS_Init();
 
@@ -361,6 +367,7 @@ photo:
   stPhotoAttr.stThumbAttr.stMPFAttr.sCfg.astLargeThumbSize[0].u32Width = 320;
   stPhotoAttr.stThumbAttr.stMPFAttr.sCfg.astLargeThumbSize[0].u32Height = 180;
   stPhotoAttr.pstPostIspAttr = &stPostIspAttr;
+  stPhotoAttr.bUseTdeJpegSlice = bUseTdeJpegSlice;
 
   //fbc0 format change
   stPhotoAttr.stFmtChange.u32VencChn = 12;
