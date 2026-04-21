@@ -3150,7 +3150,13 @@ static RKADK_S32 CreateDeviceVo(RKADK_PLAYER_HANDLE_S *pstPlayer, RKADK_PLAYER_F
     pstFrameInfo->u32DispBufLen = 3;
 
   stChnAttr.u32Priority = pstPlayer->stVoCtx.u32ChnPriority;
-  ret = RKADK_MPI_VO_Init(pstPlayer->stVoCtx.u32VoLay, pstPlayer->stVoCtx.u32VoDev,
+  if (pstPlayer->bIsNetRTStream)
+    ret = RKADK_MPI_VO_Init(pstPlayer->stVoCtx.u32VoLay, pstPlayer->stVoCtx.u32VoDev,
+                        pstPlayer->stVoCtx.u32VoChn, &stPubAttr, &stLayerAttr, &stChnAttr,
+                        pstFrameInfo->enVoSpliceMode, pstFrameInfo->u32DispBufLen,
+                        VO_LAYER_MODE_GRAPHIC);
+  else
+    ret = RKADK_MPI_VO_Init(pstPlayer->stVoCtx.u32VoLay, pstPlayer->stVoCtx.u32VoDev,
                         pstPlayer->stVoCtx.u32VoChn, &stPubAttr, &stLayerAttr, &stChnAttr,
                         pstFrameInfo->enVoSpliceMode, pstFrameInfo->u32DispBufLen,
                         VO_LAYER_MODE_VIDEO);
