@@ -593,8 +593,8 @@ static RKADK_S32 CreateAdec(RKADK_PLAYER_ADEC_CTX_S *pstAdecCtx) {
     pstChnAttr.u32BufCount = pstAdecCtx->adecBufCnt;
     pstChnAttr.u32Depth = pstAdecCtx->adecBufCnt;
   } else {
-    pstChnAttr.u32BufCount = 4;
-    pstChnAttr.u32Depth = 4;
+    pstChnAttr.u32BufCount = 8;
+    pstChnAttr.u32Depth = 8;
   }
   pstChnAttr.u32BufSize = 50 * 1024;
 
@@ -2079,7 +2079,9 @@ static void SendData(RKADK_VOID *ptr) {
                           result, stFrmInfo.pstFrame->u64TimeStamp, s32MilliSec);
 #endif
           } else {
-            result = RK_MPI_AO_SendFrame(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, stFrmInfoCache.pstFrame, s32MilliSec);
+            result = RK_MPI_AO_SendFrame(pstPlayer->stAoCtx.devId, pstPlayer->stAoCtx.chnIndex, stFrmInfoCache.pstFrame, 1);
+            if (result)
+              break;
           }
           clock_gettime(CLOCK_MONOTONIC, &t_end);
           costtime = (t_end.tv_sec - t_begin.tv_sec) * 1000000 + (t_end.tv_nsec - t_begin.tv_nsec) / 1000;
