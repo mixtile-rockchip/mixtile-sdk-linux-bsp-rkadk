@@ -2159,6 +2159,8 @@ __RETRY:
 __GETVDEC:
                   ret = RK_MPI_VDEC_GetFrame(pstPlayer->stVdecCtx.chnIndex, &sFrame, 0);
                   if (ret == 0) {
+                    if (pstPlayer->bIsNetRTStream && (sFrame.stVFrame.u64PTS - pstPlayer->videoTimeStamp > 5 * frameTime))
+                      pstPlayer->positionTimeStamp = sFrame.stVFrame.u64PTS;
                     pstPlayer->frameCount++;
                     if (sFrame.stVFrame.u64PTS == 0)
                       pstPlayer->videoTimeStamp += frameTime;
@@ -2178,7 +2180,7 @@ __GETVDEC:
                       flagVideoEnd = 1;
                     } else {
                       if (pstPlayer->bIsNetRTStream) {
-                        if ((pstPlayer->videoStreamCount - pstPlayer->frameCount) >= (pstPlayer->stVdecCtx.streamBufferCnt + pstPlayer->stVdecCtx.frameBufferCnt - 1)) {
+                        if ((pstPlayer->videoStreamCount - pstPlayer->frameCount) >= (RKADK_S32)(pstPlayer->stVdecCtx.streamBufferCnt + pstPlayer->stVdecCtx.frameBufferCnt - 1)) {
                           RK_MPI_VDEC_ReleaseFrame(pstPlayer->stVdecCtx.chnIndex, &sFrame);
                           goto __GETVDEC;
                         }
@@ -2570,16 +2572,18 @@ static RKADK_VOID DoPullDemuxerVideoPacket(RKADK_VOID* pHandle) {
 
 __RETRY:
     if (pstPlayer->bIsNetRTStream) {
-      if (!pstPlayer->bVideoSendStreamFail || pstDemuxerPacket->s8SpecialFlag)
-        ret = RK_MPI_VDEC_SendStream(pstPlayer->stVdecCtx.chnIndex, &stStream, 0);
-      else
+      if (!pstPlayer->bVideoSendStreamFail || pstDemuxerPacket->s8SpecialFlag) {
+        if (pstPlayer->enStatus != RKADK_PLAYER_STATE_PAUSE)
+          ret = RK_MPI_VDEC_SendStream(pstPlayer->stVdecCtx.chnIndex, &stStream, 0);
+      } else
         ret = RKADK_FAILURE;
 
       if (ret) {
         pstPlayer->bVideoSendStreamFail = true;
       } else {
         pstPlayer->bVideoSendStreamFail = false;
-        pstPlayer->videoStreamCount++;
+        if (pstPlayer->enStatus != RKADK_PLAYER_STATE_PAUSE)
+          pstPlayer->videoStreamCount++;
       }
       RK_MPI_MB_ReleaseMB(stStream.pMbBlk);
     } else {
@@ -2689,9 +2693,13 @@ static RKADK_VOID DoPullDemuxerAudioPacket(RKADK_VOID* pHandle) {
 
 __RETRY:
     if (pstPlayer->bIsNetRTStream) {
-      ret = RK_MPI_ADEC_SendStream(pstPlayer->stAdecCtx.chnIndex, &stAudioStream, RK_FALSE);
-      if (ret != RK_SUCCESS)
-        RKADK_LOGE("RK_MPI_ADEC_SendStream failed[%x]", ret);
+      if (pstPlayer->enStatus == RKADK_PLAYER_STATE_PAUSE) {
+
+      } else {
+        ret = RK_MPI_ADEC_SendStream(pstPlayer->stAdecCtx.chnIndex, &stAudioStream, RK_FALSE);
+        if (ret != RK_SUCCESS)
+          RKADK_LOGE("RK_MPI_ADEC_SendStream failed[%x]", ret);
+      }
     } else {
       ret = RK_MPI_ADEC_SendStream(pstPlayer->stAdecCtx.chnIndex, &stAudioStream, RK_TRUE);
       if (ret != RK_SUCCESS) {
@@ -4201,6 +4209,7 @@ RKADK_S32 RKADK_PLAYER_Pause(RKADK_MW_PTR pPlayer) {
 
   pstPlayer->enStatus = RKADK_PLAYER_STATE_PAUSE;
   pstPlayer->frameCount = 0;
+  pstPlayer->videoStreamCount = 0;
   pthread_mutex_unlock(&pstPlayer->mutex);
   RKADK_PLAYER_ProcessEvent(pPlayer, RKADK_PLAYER_EVENT_PAUSED, NULL);
   RKADK_LOGI("Pause end...");
