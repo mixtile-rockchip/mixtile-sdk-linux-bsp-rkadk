@@ -935,11 +935,14 @@ int RKADK_MUXER_WriteAudioFrame(RKADK_MUXER_DATA_S stData, void *handle) {
   int headerSize = 0; // aenc header size
   MUXER_BUF_CELL_S cell;
   MUXER_BUF_CELL_S *pstCell;
+  bool bRawData = true;
 
   RKADK_CHECK_POINTER(handle, RKADK_FAILURE);
 
   pstMuxer = (RKADK_MUXER_HANDLE_S *)handle;
   for (int i = 0; i < (int)pstMuxer->u32StreamCnt; i++) {
+    bRawData = true;
+
     pstMuxerHandle = (MUXER_HANDLE_S *)pstMuxer->pMuxerHandle[i];
     if (!pstMuxerHandle)
       continue;
@@ -954,14 +957,20 @@ int RKADK_MUXER_WriteAudioFrame(RKADK_MUXER_DATA_S stData, void *handle) {
       return -1;
     }
 
-    if (!strcmp(pstMuxerHandle->stAudio.codec, "ACC")) {
+#ifdef RKMUXER_MEDIA_SERVER
+    //media-server flv/ts support header audio data
+    if (strcmp(pstMuxerHandle->cOutputFmt, "mp4")) {
+      bRawData = false;
+    }
+#endif
+
+    if (!strcmp(pstMuxerHandle->stAudio.codec, "ACC") && bRawData) {
       if (stData.u32Len >= 2 && base[0] == 0xFF && ((base[1] & 0xF0) == 0xF0)) {
         headerSize = (base[1] & 0x01) ? 7 : 9;
         if (stData.u32Len < (RKADK_U32)headerSize)
           headerSize = 0;
       }
     }
-
     cell.buf = base + headerSize;
 
     cell.size = stData.u32Len - headerSize;
@@ -1863,7 +1872,11 @@ static RKADK_S32 RKADK_MUXER_SetAVParam(MUXER_HANDLE_S *pMuxerHandle,
 
       switch (pstAudioInfo->enCodecType) {
       case RKADK_CODEC_TYPE_MP3:
+#ifdef RKMUXER_MEDIA_SERVER
+        memcpy(pMuxerHandle->stAudio.codec, "MP3", strlen("MP3"));
+#else
         memcpy(pMuxerHandle->stAudio.codec, "MP2", strlen("MP2"));
+#endif
         break;
       case RKADK_CODEC_TYPE_MP2:
         memcpy(pMuxerHandle->stAudio.codec, "MP2", strlen("MP2"));
@@ -2119,12 +2132,24 @@ RKADK_S32 RKADK_MUXER_Create(RKADK_MUXER_ATTR_S *pstMuxerAttr,
 #ifdef FILE_CACHE
   pstMuxer->enableFileCache = getenv("file_cache_env") && atoi(getenv("file_cache_env"));
 
-  if (pstMuxer->enableFileCache && pstMuxer->u32FragKeyFrame) {
-    RKADK_LOGW("file cache unsupported key frame fragment");
-    pstMuxer->u32FragKeyFrame = 0;
-  }
-
   if (pstMuxer->enableFileCache) {
+#ifdef RKMUXER_MEDIA_SERVER
+    if (pstMuxer->stMp4Attr.u32MoovFront) {
+      RKADK_LOGW("mp4 moov front unsupported file cache");
+      pstMuxer->enableFileCache = false;
+    }
+
+    if (pstMuxerAttr->enFileType == RKADK_MUXER_TYPE_FLV) {
+      RKADK_LOGW("flv unsupported file cache");
+      pstMuxer->enableFileCache = false;
+    }
+#endif
+
+    if (pstMuxer->u32FragKeyFrame) {
+      RKADK_LOGW("file cache unsupported key frame fragment");
+      pstMuxer->u32FragKeyFrame = 0;
+    }
+
     if (pstMuxer->enRecType == RKADK_REC_TYPE_AOV_LAPSE)
       file_cache_set_mode(AOV_MODE);
     else
