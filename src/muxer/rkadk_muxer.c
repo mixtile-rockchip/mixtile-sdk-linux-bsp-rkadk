@@ -947,14 +947,22 @@ int RKADK_MUXER_WriteAudioFrame(RKADK_MUXER_DATA_S stData, void *handle) {
     if (pstMuxerHandle->bReseting)
       continue;
 
-    if (!strcmp(pstMuxerHandle->stAudio.codec, "ACC"))
-      headerSize = 7; //ACC header size
-
-    cell.buf = (unsigned char *)RK_MPI_MB_Handle2VirAddr(stData.pMbBlk) + headerSize;
-    if (NULL == cell.buf) {
+    headerSize = 0;
+    unsigned char *base = (unsigned char *)RK_MPI_MB_Handle2VirAddr(stData.pMbBlk);
+    if (NULL == base) {
       RKADK_LOGE("Muxer[%d]: RK_MPI_MB_Handle2VirAddr failed", pstMuxerHandle->muxerId);
       return -1;
     }
+
+    if (!strcmp(pstMuxerHandle->stAudio.codec, "ACC")) {
+      if (stData.u32Len >= 2 && base[0] == 0xFF && ((base[1] & 0xF0) == 0xF0)) {
+        headerSize = (base[1] & 0x01) ? 7 : 9;
+        if (stData.u32Len < (RKADK_U32)headerSize)
+          headerSize = 0;
+      }
+    }
+
+    cell.buf = base + headerSize;
 
     cell.size = stData.u32Len - headerSize;
     cell.isKeyFrame = 0;
@@ -1858,6 +1866,9 @@ static RKADK_S32 RKADK_MUXER_SetAVParam(MUXER_HANDLE_S *pMuxerHandle,
         break;
       case RKADK_CODEC_TYPE_MP2:
         memcpy(pMuxerHandle->stAudio.codec, "MP2", strlen("MP2"));
+        break;
+      case RKADK_CODEC_TYPE_ACC:
+        memcpy(pMuxerHandle->stAudio.codec, "ACC", strlen("ACC"));
         break;
       default:
         RKADK_LOGE("not support enCodecType: %d", pstAudioInfo->enCodecType);

@@ -223,6 +223,10 @@ static bool RKADK_RECORD_EnableAudio(RKADK_S32 s32CamId) {
       bEnable = true;
     break;
 
+  case RKADK_CODEC_TYPE_ACC:
+    bEnable = true;
+    break;
+
   default:
     bEnable = false;
     break;
