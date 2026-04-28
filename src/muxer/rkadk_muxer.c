@@ -1906,19 +1906,18 @@ RKADK_S32 RKADK_MUXER_Enable(RKADK_MUXER_ATTR_S *pstMuxerAttr,
     }
     memset(pMuxerHandle, 0, sizeof(MUXER_HANDLE_S));
 
-#ifdef FILE_CACHE
-    if (pstMuxer->enableFileCache && pstMuxer->u32FragKeyFrame) {
-      RKADK_LOGW("file cache don't support key frame fragment");
-      pstMuxer->u32FragKeyFrame = 0;
-    }
-#endif
-
     pMuxerHandle->u32CamId = pstMuxerAttr->u32CamId;
     pMuxerHandle->pcbRequestFileNames = pstMuxerAttr->pcbRequestFileNames;
     pMuxerHandle->pfnEventCallback = pstMuxerAttr->pfnEventCallback;
     pMuxerHandle->bReseting = false;
 
     pstSrcStreamAttr = &(pstMuxerAttr->astStreamAttr[i]);
+    if (pstMuxerAttr->enFileType != pstSrcStreamAttr->enType) {
+      RKADK_LOGE("enFileType[%d] != stream enType[%d]", pstMuxerAttr->enFileType, pstSrcStreamAttr->enType);
+      free(pMuxerHandle);
+      return -1;
+    }
+
     pMuxerHandle->duration = pstSrcStreamAttr->u32TimeLenSec;
     pMuxerHandle->bFirstFile = true;
     pMuxerHandle->bFirstKeyFrame = true;
@@ -2093,6 +2092,12 @@ RKADK_S32 RKADK_MUXER_Create(RKADK_MUXER_ATTR_S *pstMuxerAttr,
 
 #ifdef FILE_CACHE
   pstMuxer->enableFileCache = getenv("file_cache_env") && atoi(getenv("file_cache_env"));
+
+  if (pstMuxer->enableFileCache && pstMuxer->u32FragKeyFrame) {
+    RKADK_LOGW("file cache unsupported key frame fragment");
+    pstMuxer->u32FragKeyFrame = 0;
+  }
+
   if (pstMuxer->enableFileCache) {
     if (pstMuxer->enRecType == RKADK_REC_TYPE_AOV_LAPSE)
       file_cache_set_mode(AOV_MODE);

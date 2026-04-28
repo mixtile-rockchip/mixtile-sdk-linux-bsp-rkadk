@@ -266,6 +266,7 @@ typedef struct {
 /* muxer attribute param */
 typedef struct {
   RKADK_U32 u32CamId;
+  RKADK_MUXER_FILE_TYPE_E enFileType;
   RKADK_MUXER_REC_TYPE_E enRecType;
   RKADK_MUXER_TYPE_E enMuxerType;
   RKADK_U32 u32StreamCnt;                       /* stream cnt */

@@ -1561,6 +1561,7 @@ static RKADK_S32 RKADK_RECORD_SetMuxerAttr(RKADK_U32 u32CamId, bool *pbUseVpss,
   memset(pstMuxerAttr, 0, sizeof(RKADK_MUXER_ATTR_S));
 
   pstMuxerAttr->enMuxerType = RKADK_MUXER_TYPE_RECORD;
+  pstMuxerAttr->enFileType = pstRecCfg->file_type;
   pstMuxerAttr->enRecType = pstRecCfg->record_type;
   pstMuxerAttr->u32CamId = u32CamId;
   pstMuxerAttr->u32StreamCnt = pstRecCfg->file_num;

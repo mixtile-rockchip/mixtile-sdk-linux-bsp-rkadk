@@ -968,6 +968,7 @@ static int MuxerInit(RKADK_U32 u32CamId, RKADK_MW_PTR *ppHandle) {
 
   memset(&pCtx->stMuxerAttr, 0, sizeof(RKADK_MUXER_ATTR_S));
 
+  pCtx->stMuxerAttr.enFileType = RKADK_MUXER_TYPE_MP4;
   pCtx->stMuxerAttr.enRecType = RKADK_REC_TYPE_NORMAL;
   pCtx->stMuxerAttr.enMuxerType = RKADK_MUXER_TYPE_THIRD_STREAM;
   pCtx->stMuxerAttr.u32CamId = u32CamId;
