@@ -1900,25 +1900,46 @@ RKADK_S32 RKADK_MUXER_Enable(RKADK_MUXER_ATTR_S *pstMuxerAttr,
   RKADK_LOGI("Enable Muxer[%d] Start...", pstMuxer->u32CamId);
 
   for (i = 0; i < (int)pstMuxerAttr->u32StreamCnt; i++) {
+    pMuxerHandle = NULL;
+    pstSrcStreamAttr = &(pstMuxerAttr->astStreamAttr[i]);
+    if (pstSrcStreamAttr->s32MuxerId >= (RKADK_MUXER_STREAM_MAX_CNT * RKADK_MAX_SENSOR_CNT)) {
+      RKADK_LOGE("Invalid muxerId[%d] >= max[%d]", pstSrcStreamAttr->s32MuxerId,
+                 RKADK_MUXER_STREAM_MAX_CNT * RKADK_MAX_SENSOR_CNT);
+      goto disable;
+    }
+
+    if (pstMuxerAttr->enFileType != pstSrcStreamAttr->enType) {
+      RKADK_LOGE("enFileType[%d] != stream enType[%d]", pstMuxerAttr->enFileType, pstSrcStreamAttr->enType);
+      goto disable;
+    }
+
     pMuxerHandle = (MUXER_HANDLE_S *)malloc(sizeof(MUXER_HANDLE_S));
     if (!pMuxerHandle) {
       RKADK_LOGE("malloc muxer handle failed");
-      return -1;
+      goto disable;
     }
     memset(pMuxerHandle, 0, sizeof(MUXER_HANDLE_S));
+
+    switch (pstSrcStreamAttr->enType) {
+      case RKADK_MUXER_TYPE_MP4:
+        pMuxerHandle->cOutputFmt = "mp4";
+        break;
+      case RKADK_MUXER_TYPE_MPEGTS:
+        pMuxerHandle->cOutputFmt = "mpegts";
+        break;
+      case RKADK_MUXER_TYPE_FLV:
+        pMuxerHandle->cOutputFmt = "flv";
+        break;
+      default:
+        RKADK_LOGE("not support type: %d", pstSrcStreamAttr->enType);
+        free(pMuxerHandle);
+        goto disable;
+    }
 
     pMuxerHandle->u32CamId = pstMuxerAttr->u32CamId;
     pMuxerHandle->pcbRequestFileNames = pstMuxerAttr->pcbRequestFileNames;
     pMuxerHandle->pfnEventCallback = pstMuxerAttr->pfnEventCallback;
     pMuxerHandle->bReseting = false;
-
-    pstSrcStreamAttr = &(pstMuxerAttr->astStreamAttr[i]);
-    if (pstMuxerAttr->enFileType != pstSrcStreamAttr->enType) {
-      RKADK_LOGE("enFileType[%d] != stream enType[%d]", pstMuxerAttr->enFileType, pstSrcStreamAttr->enType);
-      free(pMuxerHandle);
-      return -1;
-    }
-
     pMuxerHandle->duration = pstSrcStreamAttr->u32TimeLenSec;
     pMuxerHandle->bFirstFile = true;
     pMuxerHandle->bFirstKeyFrame = true;
@@ -1936,23 +1957,22 @@ RKADK_S32 RKADK_MUXER_Enable(RKADK_MUXER_ATTR_S *pstMuxerAttr,
     if (ret) {
       RKADK_LOGE("preRecord mutex init failed[%d]", ret);
       free(pMuxerHandle);
-      return -1;
+      goto disable;
     }
 
-    switch (pstSrcStreamAttr->enType) {
-    case RKADK_MUXER_TYPE_MP4:
-      pMuxerHandle->cOutputFmt = "mp4";
-      break;
-    case RKADK_MUXER_TYPE_MPEGTS:
-      pMuxerHandle->cOutputFmt = "mpegts";
-      break;
-    case RKADK_MUXER_TYPE_FLV:
-      pMuxerHandle->cOutputFmt = "flv";
-      break;
-    default:
-      RKADK_LOGE("not support type: %d", pstSrcStreamAttr->enType);
-      free(pMuxerHandle);
-      return -1;
+    ret = pthread_mutex_init(&pMuxerHandle->mutex, NULL);
+    if (ret) {
+      RKADK_LOGE("handle mutex init failed[%d]", ret);
+      pthread_mutex_destroy(&pMuxerHandle->stPreRecParam.mutex);
+      goto fail_1;
+    }
+
+    ret = pthread_mutex_init(&pMuxerHandle->paramMutex, NULL);
+    if (ret) {
+      RKADK_LOGE("param mutex init failed[%d]", ret);
+      pthread_mutex_destroy(&pMuxerHandle->mutex);
+      pthread_mutex_destroy(&pMuxerHandle->stPreRecParam.mutex);
+      goto fail_1;
     }
 
     pMuxerHandle->ptr = (RKADK_MW_PTR)pstMuxer;
@@ -1963,22 +1983,7 @@ RKADK_S32 RKADK_MUXER_Enable(RKADK_MUXER_ATTR_S *pstMuxerAttr,
     pMuxerHandle->bUseVpss = pstSrcStreamAttr->bUseVpss;
     if (RKADK_MUXER_SetAVParam(pMuxerHandle, pstSrcStreamAttr, pstMuxer->u32FragKeyFrame, pstMuxer->stMp4Attr)) {
       RKADK_LOGE("RKADK_MUXER_SetAVParam failed");
-      free(pMuxerHandle);
-      return -1;
-    }
-
-    ret = pthread_mutex_init(&pMuxerHandle->mutex, NULL);
-    if (ret) {
-      RKADK_LOGE("handle mutex init failed[%d]", ret);
-      free(pMuxerHandle);
-      return -1;
-    }
-
-    ret = pthread_mutex_init(&pMuxerHandle->paramMutex, NULL);
-    if (ret) {
-      RKADK_LOGE("param mutex init failed[%d]", ret);
-      free(pMuxerHandle);
-      return -1;
+      goto fail;
     }
 
     // Init List
@@ -1988,17 +1993,14 @@ RKADK_S32 RKADK_MUXER_Enable(RKADK_MUXER_ATTR_S *pstMuxerAttr,
     pMuxerHandle->pSignal = RKADK_SIGNAL_Create(0, 1);
     if (!pMuxerHandle->pSignal) {
       RKADK_LOGE("RKADK_SIGNAL_Create failed");
-      free(pMuxerHandle);
-      return -1;
+      goto fail;
     }
     snprintf(name, sizeof(name), "Muxer_%d", pMuxerHandle->muxerId);
 
     pMuxerHandle->pThread = RKADK_THREAD_Create(RKADK_MUXER_Proc, pMuxerHandle, name);
     if (!pMuxerHandle->pThread) {
       RKADK_LOGE("RKADK_THREAD_Create failed");
-      RKADK_SIGNAL_Destroy(pMuxerHandle->pSignal);
-      free(pMuxerHandle);
-      return -1;
+      goto fail;
     }
 
     if (pstMuxer->enableFileCache) {
@@ -2014,16 +2016,14 @@ RKADK_S32 RKADK_MUXER_Enable(RKADK_MUXER_ATTR_S *pstMuxerAttr,
       ret = pthread_mutex_init(&pstFileCachehandle->stThumbParam.mutex, NULL);
       if (ret) {
         RKADK_LOGE("thumb mutex init failed[%d]", ret);
-        free(pMuxerHandle);
-        return -1;
+        goto fail;
       }
 #endif
     } else {
       ret = pthread_mutex_init(&pMuxerHandle->stThumbParam.mutex, NULL);
       if (ret) {
         RKADK_LOGE("thumb mutex init failed[%d]", ret);
-        free(pMuxerHandle);
-        return -1;
+        goto fail;
       }
     }
 
@@ -2032,6 +2032,31 @@ RKADK_S32 RKADK_MUXER_Enable(RKADK_MUXER_ATTR_S *pstMuxerAttr,
 
   RKADK_LOGI("Enable Muxer[%d] End...", pstMuxer->u32CamId);
   return 0;
+
+  // Clean up the current muxer resources
+fail:
+  pthread_mutex_destroy(&pMuxerHandle->paramMutex);
+  pthread_mutex_destroy(&pMuxerHandle->mutex);
+  pthread_mutex_destroy(&pMuxerHandle->stPreRecParam.mutex);
+
+fail_1:
+  if (pMuxerHandle->pSignal)
+    RKADK_SIGNAL_Destroy(pMuxerHandle->pSignal);
+
+  if (pMuxerHandle->pThread)
+    RKADK_THREAD_Destory(pMuxerHandle->pThread);
+
+  if (pMuxerHandle->stVideo.thumb.data)
+    free(pMuxerHandle->stVideo.thumb.data);
+
+  if (pMuxerHandle)
+    free(pMuxerHandle);
+
+disable:
+  // Clean up other muxer resources
+  RKADK_MUXER_Disable(pHandle);
+  RKADK_LOGI("Enable Muxer[%d] failed", pstMuxer->u32CamId);
+  return -1;
 }
 
 RKADK_S32 RKADK_MUXER_Create(RKADK_MUXER_ATTR_S *pstMuxerAttr,
@@ -2184,6 +2209,14 @@ RKADK_S32 RKADK_MUXER_Disable(RKADK_MW_PTR pHandle) {
     } else {
       pthread_mutex_destroy(&pstMuxerHandle->stThumbParam.mutex);
     }
+
+    if (pstMuxerHandle->stVideo.thumb.data) {
+      free(pstMuxerHandle->stVideo.thumb.data);
+      pstMuxerHandle->stVideo.thumb.data = NULL;
+    }
+
+    free(pstMuxer->pMuxerHandle[i]);
+    pstMuxer->pMuxerHandle[i] = NULL;
   }
 
 #ifdef ENABLE_AOV
@@ -2209,23 +2242,6 @@ RKADK_S32 RKADK_MUXER_Destroy(RKADK_MW_PTR pHandle) {
   RKADK_CHECK_STREAM_CNT(pstMuxer->u32StreamCnt);
 
   RKADK_LOGI("Destory Muxer[%d] Start...", pstMuxer->u32CamId);
-
-  for (int i = 0; i < (int)pstMuxer->u32StreamCnt; i++) {
-    pstMuxerHandle = (MUXER_HANDLE_S *)pstMuxer->pMuxerHandle[i];
-
-    if (!pstMuxerHandle) {
-      RKADK_LOGD("Muxer Handle[%d] is NULL", i);
-      continue;
-    }
-
-    if (pstMuxerHandle->stVideo.thumb.data) {
-      free(pstMuxerHandle->stVideo.thumb.data);
-      pstMuxerHandle->stVideo.thumb.data = NULL;
-    }
-
-    free(pstMuxer->pMuxerHandle[i]);
-    pstMuxer->pMuxerHandle[i] = NULL;
-  }
 
 #ifdef ENABLE_AOV
   RKADK_MUXER_AovDeinit();
