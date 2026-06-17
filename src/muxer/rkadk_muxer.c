@@ -683,7 +683,7 @@ static void RKADK_MUXER_PreRecPush(MUXER_HANDLE_S *pstMuxerHandle,
   RKADK_MUXER_HANDLE_S *pstMuxer = (RKADK_MUXER_HANDLE_S *)pstMuxerHandle->ptr;
 
   //lapse record unsupport prerecord
-  if (pstMuxer->enRecType != RKADK_REC_TYPE_NORMAL) {
+  if (pstMuxer->enRecType == RKADK_REC_TYPE_LAPSE || pstMuxer->enRecType == RKADK_REC_TYPE_AOV_LAPSE) {
     RKADK_MUTEX_LOCK(pstMuxerHandle->stPreRecParam.mutex);
     if (RKADK_MUXER_GetListSize(pstList) > 0)
       RKADK_MUXER_ListRelease(pstMuxerHandle, pstList);
@@ -879,7 +879,7 @@ int RKADK_MUXER_WriteVideoFrame(RKADK_MUXER_DATA_S stData, void *handle) {
     return 0;
 
 #ifdef RKADK_MUXER_TEST
-  if (pstMuxer->enRecType != RKADK_REC_TYPE_NORMAL) {
+  if (pstMuxer->enRecType == RKADK_REC_TYPE_LAPSE || pstMuxer->enRecType == RKADK_REC_TYPE_AOV_LAPSE) {
 #if defined(RV1106_1103) || defined(RV1103B) || defined(RV1126B)|| defined(RK3572)
     system("cat /proc/rkisp-vir0 | grep frame");
 
@@ -1387,7 +1387,7 @@ static void RKADK_MUXER_Close(MUXER_HANDLE_S *pstMuxerHandle) {
     pstMuxerHandle->stManualSplit.bSplitRecord = false;
   }
 
-  if (pstMuxerHandle->stThumbParam.bRequestThumb)
+  if (pstMuxerHandle->stThumbParam.bRequestThumb && pstMuxer->enRecType != RKADK_REC_TYPE_SINGLE)
     RKADK_MUXER_ForceRequestThumb(pstMuxerHandle);
 
   // Reset muxer
@@ -1523,7 +1523,7 @@ static int RKADK_MUXER_PreRecProc(MUXER_HANDLE_S *pstMuxerHandle) {
   RKADK_MUXER_PRE_RECORD_ATTR_S *pstAttr;
   RKADK_MUXER_HANDLE_S *pstMuxer = (RKADK_MUXER_HANDLE_S *)pstMuxerHandle->ptr;
 
-  if (pstMuxer->enRecType != RKADK_REC_TYPE_NORMAL)
+  if (pstMuxer->enRecType == RKADK_REC_TYPE_LAPSE || pstMuxer->enRecType == RKADK_REC_TYPE_AOV_LAPSE)
     return 0;
 
   RKADK_MUTEX_LOCK(pstMuxerHandle->stPreRecParam.mutex);
@@ -1615,7 +1615,7 @@ static bool RKADK_MUXER_Proc(void *params) {
     // Create muxer
     if (pstMuxerHandle->bEnableStream) {
       pts = cell->pts;
-      if (pstMuxer->enRecType != RKADK_REC_TYPE_NORMAL) {
+      if (pstMuxer->enRecType == RKADK_REC_TYPE_LAPSE || pstMuxer->enRecType == RKADK_REC_TYPE_AOV_LAPSE) {
         if (pstMuxerHandle->startTime != 0 && cell->pool == &pstMuxerHandle->stVFree) {
           u32LapseFrameInterval = 1000000 / pstMuxerHandle->stVideo.frame_rate_num; // us
           pstMuxerHandle->lapseTimeStamp += u32LapseFrameInterval;
@@ -1623,7 +1623,14 @@ static bool RKADK_MUXER_Proc(void *params) {
         }
       }
 
-      RKADK_MUXER_CheckEnd(pstMuxerHandle, cell);
+      if (RKADK_MUXER_CheckEnd(pstMuxerHandle, cell)) {
+        if (pstMuxer->enRecType == RKADK_REC_TYPE_SINGLE) {
+          pstMuxerHandle->bEnableStream = false;
+          RKADK_MUXER_CellFree(pstMuxerHandle, cell);
+          RKADK_MUXER_ListRelease(pstMuxerHandle, &pstMuxerHandle->stProcList);
+          break;
+        }
+      }
 
       if (pstMuxerHandle->stManualSplit.bSplitRecord)
         u32Duration = pstMuxerHandle->stManualSplit.u32SplitDurationSec;
@@ -1731,7 +1738,8 @@ static bool RKADK_MUXER_Proc(void *params) {
             if(cell->isKeyFrame)
               pstMuxerHandle->keyFrameCnt++;
 
-            RKADK_MUXER_RequestThumb(pstMuxerHandle, cell);
+            if (pstMuxer->enRecType != RKADK_REC_TYPE_SINGLE)
+              RKADK_MUXER_RequestThumb(pstMuxerHandle, cell);
 
             if (pstMuxerHandle->stThumbParam.bGetThumb) {
               if (pstMuxer->enableFileCache) {
@@ -2512,7 +2520,7 @@ RKADK_S32 RKADK_MUXER_ResetParam(RKADK_MUXER_ATTR_S *pstMuxerAttr, RKADK_MW_PTR 
 
     pstMuxer->enRecType = pstMuxerAttr->enRecType;
     pstMuxerHandle->duration = pstMuxerAttr->astStreamAttr[i].u32TimeLenSec;
-    if (pstMuxer->enRecType != RKADK_REC_TYPE_NORMAL)
+    if (pstMuxer->enRecType == RKADK_REC_TYPE_LAPSE || pstMuxer->enRecType == RKADK_REC_TYPE_AOV_LAPSE)
       memset(&pstMuxerHandle->stAudio, 0, sizeof(AudioParam));
 
     ret = RKADK_MUXER_SetAVParam(pstMuxerHandle, &pstMuxerAttr->astStreamAttr[i],
@@ -2546,7 +2554,7 @@ RKADK_S32 RKADK_MUXER_Single_ResetParam(RKADK_U32 chnId, RKADK_MW_PTR pHandle,
 
   pstMuxer->enRecType = pstMuxerAttr->enRecType;
   pstMuxerHandle->duration = pstMuxerAttr->astStreamAttr[index].u32TimeLenSec;
-  if (pstMuxer->enRecType != RKADK_REC_TYPE_NORMAL)
+  if (pstMuxer->enRecType == RKADK_REC_TYPE_LAPSE || pstMuxer->enRecType == RKADK_REC_TYPE_AOV_LAPSE)
     memset(&pstMuxerHandle->stAudio, 0, sizeof(AudioParam));
 
   ret = RKADK_MUXER_SetAVParam(pstMuxerHandle, &pstMuxerAttr->astStreamAttr[index],
